@@ -1,0 +1,45 @@
+# Local dev + e2e stack for LoopTrace M0 walking skeleton.
+#
+# Two services: a plain Postgres (no pgvector — M0 has no embeddings, blueprint D2)
+# and the API. Usage:
+#   docker compose up -d postgres   # DB only (for integration tests)
+#   docker compose up -d            # full stack (for e2e / local run)
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: looptrace_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${LOOPTRACE_PG_USER:-looptrace}
+      POSTGRES_PASSWORD: ${LOOPTRACE_PG_PASSWORD:-looptrace}
+      POSTGRES_DB: ${LOOPTRACE_PG_DB:-looptrace}
+    ports:
+      - "${LOOPTRACE_PG_PORT:-5432}:5432"
+    volumes:
+      - looptrace_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${LOOPTRACE_PG_USER:-looptrace} -d ${LOOPTRACE_PG_DB:-looptrace}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: looptrace_api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      LOOPTRACE_PG_URI: postgresql://${LOOPTRACE_PG_USER:-looptrace}:${LOOPTRACE_PG_PASSWORD:-looptrace}@postgres:5432/${LOOPTRACE_PG_DB:-looptrace}
+      LOOPTRACE_PORT: "4318"
+    ports:
+      - "${LOOPTRACE_API_PORT:-4318}:4318"
+
+volumes:
+  looptrace_pgdata:
+    name: looptrace_pgdata
