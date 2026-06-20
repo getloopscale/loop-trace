@@ -13,6 +13,9 @@ export default defineConfig({
       "looptrace-core": fileURLToPath(
         new URL("./packages/core/src/index.ts", import.meta.url),
       ),
+      "looptrace-api": fileURLToPath(
+        new URL("./packages/api/src/index.ts", import.meta.url),
+      ),
     },
   },
   test: {
