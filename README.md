@@ -1,0 +1,105 @@
+# LoopTrace
+
+**See what your AI agents actually did.** LoopTrace is an OpenTelemetry-native
+trace explorer for AI agents — instrument an agent in a few lines, send its
+spans over OTLP, and explore every execution, session replay, cost, and
+tool-call breakdown in a UI. Think "Jaeger for AI agents".
+
+One command brings up the whole thing — API, database, and UI — at
+**http://localhost:4318**.
+
+## Quickstart — zero to your first trace
+
+You need Docker and Node ≥ 20 (with `pnpm`).
+
+### 1. Start the stack
+
+```bash
+git clone https://github.com/getloopscale/loop-trace.git
+cd looptrace
+docker compose up -d
+```
+
+`docker compose up` brings up Postgres + the API, applies the database
+migrations on boot, and serves the Trace Explorer UI from the API at the same
+origin. Open **http://localhost:4318** — the UI is there, ready and empty.
+
+### 2. Instrument an agent
+
+The SDK instruments a TS/Node agent in ≤ 10 lines. The runnable example lives at
+[`examples/agent/index.ts`](examples/agent/index.ts):
+
+```ts
+import { initLoopTrace, startAgent, recordToolCall } from "looptrace-sdk";
+
+const loopscale = initLoopTrace({ endpoint: "http://localhost:4318", serviceName: "example-agent" });
+const traceId = await startAgent(loopscale.tracer, "checkout", async (span) => {
+  span.setModel("gpt-4o").setProvider("openai").setUsage({ inputTokens: 12, outputTokens: 8 });
+  recordToolCall(span, "search-products", { query: "running shoes" });
+  return span.raw.spanContext().traceId;
+});
+await loopscale.shutdown();
+```
+
+Run the example against the running stack:
+
+```bash
+LOOPTRACE_ENDPOINT=http://localhost:4318 pnpm tsx examples/agent/index.ts
+```
+
+### 3. See the trace
+
+Refresh **http://localhost:4318** — your execution appears in the list. Click in
+to explore the span tree, step through the session replay, and view cost +
+tool analytics.
+
+That's the whole loop: **install the SDK → instrument → `docker compose up` →
+see the trace.**
+
+## Installing the SDK in your own project
+
+The SDK packs into a local tarball you can install anywhere:
+
+```bash
+pnpm --filter looptrace-sdk pack --pack-destination .
+npm install ./getloopscale-looptrace-sdk-0.0.0.tgz
+```
+
+(Within this monorepo, packages reference the SDK via the pnpm workspace.)
+
+## How it works
+
+- **SDK** (`looptrace-sdk`) emits OTLP `gen_ai` spans over HTTP.
+- **API** (`looptrace-api`, [Hono](https://hono.dev)) ingests OTLP
+  (`POST /v1/traces`, JSON + protobuf), persists spans to Postgres via
+  [Drizzle](https://orm.drizzle.team), and exposes read endpoints under `/v1/*`.
+  It also serves the built UI same-origin, so there is one port and no CORS.
+- **UI** (`looptrace-web`, React + Vite) is the Trace Explorer: execution
+  list, span tree, session replay, cost view, and tool analytics.
+- **Storage** is plain Postgres 16. Spans are the source of truth; traces and
+  sessions are aggregates recomputed from spans.
+
+## Configuration
+
+| Env var | Default | Purpose |
+|---|---|---|
+| `LOOPTRACE_PG_URI` | (required by the API) | Postgres connection string |
+| `LOOPTRACE_PORT` | `4318` | Port the API + UI listen on |
+| `LOOPTRACE_WEB_DIST` | `packages/web/dist` | CWD-relative path to the built UI bundle |
+| `LOOPTRACE_PG_PORT` | `5432` | Host port mapped to Postgres in compose |
+| `LOOPTRACE_API_PORT` | `4318` | Host port mapped to the API in compose |
+
+## Development
+
+```bash
+pnpm install
+pnpm build                 # typecheck + compile the libraries
+pnpm test                  # contract tests (no Postgres needed)
+pnpm test:integration      # integration tests (needs LOOPTRACE_PG_URI)
+pnpm test:e2e              # end-to-end against a composed stack
+pnpm --filter looptrace-web dev   # UI dev server (calls the API on :4318)
+```
+
+## License
+
+Apache-2.0
