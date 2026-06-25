@@ -1,6 +1,7 @@
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Sidebar, TopNav, Tabs } from "loopzero-ui";
 import { CommandPalette } from "./CommandPalette.js";
+import { DateRangePicker } from "./DateRangePicker.js";
 import {
   ListTree,
   Layers,
@@ -86,6 +87,9 @@ export function AppShell() {
           <TopNav.Left>
             <span className="text-label font-display">LoopTrace</span>
           </TopNav.Left>
+          <TopNav.Right>
+            <DateRangePicker />
+          </TopNav.Right>
         </TopNav>
 
         <Tabs
