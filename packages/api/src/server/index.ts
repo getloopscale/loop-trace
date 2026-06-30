@@ -6,6 +6,8 @@ import { createSpanRepository, migrateLatest, parseRetentionConfig } from "loopt
 import type pg from "pg";
 
 import { createApp } from "./app.js";
+import { parseRequireCredentialEnv } from "./auth/middleware.js";
+import { ApiKeyAuthVerifier } from "./auth/api-key-verifier.js";
 import { runPrune } from "./retention-run.js";
 import { startRetentionScheduler } from "./retention-scheduler.js";
 
@@ -35,7 +37,18 @@ export async function bootstrap(
 ): Promise<{ app: Hono; pool: pg.Pool; stop: () => void }> {
   const { repo, pool } = createSpanRepository(uri);
   await migrateLatest(pool);
-  const app = createApp(repo, webDistDir);
+  // M22: in multi-tenant mode (LOOPTRACE_REQUIRE_CREDENTIAL) resolve a Principal from
+  // the per-tenant `loopscale_api_keys` table; single-tenant dev collapses to `default`.
+  const requireCredential = parseRequireCredentialEnv(
+    process.env["LOOPTRACE_REQUIRE_CREDENTIAL"],
+  );
+  const app = createApp(
+    repo,
+    webDistDir,
+    requireCredential
+      ? { verifier: new ApiKeyAuthVerifier(pool), requireCredential: true }
+      : { requireCredential: false },
+  );
 
   const retention = parseRetentionConfig(process.env);
   if (retention.warning) {
