@@ -8,7 +8,7 @@ project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
-- Second roadmap `ROADMAP-edge-integration.md` (milestones `L0`–`L6`): graduate looptrace into a Level-2 (Model B per-tenant) capability behind the LoopScale unified edge, mirroring looprag's edge roadmap. Scoped to the real gap — M22 already closed the module-side half (scopes/per-verb/mint/fail-closed + a looptrace-side hermetic proof), so the roadmap is an audit gate (L0) then the loop-console broker (L1) → edge wiring (L2) → cross-repo hermetic proof (L3, keystone) → BFF/dogfood/register (L4–L6). MCP proxy is explicitly out of scope (looptrace has no first-party MCP tools).
+- Second roadmap `ROADMAP-edge-integration.md` (milestones `L0`–`L6`): graduate looptrace into a Level-2 (Model B per-tenant) capability behind the LoopScale unified edge, mirroring looprag's edge roadmap. Scoped to the real gap — M22 already closed the module-side half (scopes/per-verb/mint/fail-closed + a looptrace-side hermetic proof), so the roadmap is an audit gate (L0) then the loop-console broker (L1) → edge wiring (L2) → cross-repo hermetic proof (L3, keystone) → BFF/dogfood/register (L4–L6). MCP proxy is explicitly out of scope (looptrace has no first-party MCP tools). Reviewed by 2 adversarial agents (accuracy-vs-code + completeness/fidelity): resolved a HIGH (the same-origin SPA's edge/browser-auth path — decided API+BFF, SPA stays single-tenant/dev) + 5 MEDIUM (L6→dogfood dependency, two #77-class e2e assertions in L3, the `L`-prefix checkbox-flip caveat, and two current-state overstatements now citing `internal/promptly` as a 2nd shipped exemplar); report at `knowledge-base/reviews/roadmap-edge-integration-review-2026-07-01.md`.
 
 ### Changed
 
