@@ -2,7 +2,7 @@
  * ApiKeyAuthVerifier — the multi-tenant `loopscale_api_keys` verifier (M22). Ported
  * from the reference capability `loopmem` (`auth/api-key-verifier.ts`) — see
  * `loopscale-data/README.md § 3.1`. The `loopscale_api_keys` table is generic (scopes is
- * jsonb), so it holds `lens:*` scopes with no shape change.
+ * jsonb), so it holds `observability:*` scopes with no shape change.
  *
  * Stripe-shape: (1) `loopscale_live_` prefix + length check BEFORE hashing;
  * (2) single-pass SHA-256 of the raw token (256-bit entropy → no bcrypt);
