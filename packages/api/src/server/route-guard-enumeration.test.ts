@@ -49,7 +49,7 @@ function verifier(): AuthVerifier {
     workspaceId: "ws-audit",
     userId: "u-audit",
     role: "member",
-    scopes: ["looptrace:read", "looptrace:write", "looptrace:delete"],
+    scopes: ["observability:read", "observability:write", "observability:delete"],
   };
   return {
     resolvePrincipal: async () => principal,
