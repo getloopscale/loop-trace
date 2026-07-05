@@ -101,9 +101,9 @@ suite("M33 copilot route (integration)", () => {
       undefined,
       {
         verifier: verifierFor({
-          ro: principal(["looptrace:read"], "ws-x"),
-          rw: principal(["looptrace:read", "looptrace:write"], "ws-x"),
-          wo: principal(["looptrace:write"], "ws-x"), // write-only: no looptrace:read → 403
+          ro: principal(["observability:read"], "ws-x"),
+          rw: principal(["observability:read", "observability:write"], "ws-x"),
+          wo: principal(["observability:write"], "ws-x"), // write-only: no observability:read → 403
         }),
         requireCredential: true,
       },
