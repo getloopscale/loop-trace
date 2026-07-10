@@ -24,6 +24,11 @@ export default defineConfig({
       "looptrace-core": fileURLToPath(
         new URL("./packages/core/src/index.ts", import.meta.url),
       ),
+      // M105: the SDK ↔ engine contract test builds the real app via createApp (exported from the
+      // api test barrel). Mirrors the contract config so `looptrace-api` resolves to src.
+      "looptrace-api": fileURLToPath(
+        new URL("./packages/api/src/index.ts", import.meta.url),
+      ),
     },
   },
   test: {
