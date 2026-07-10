@@ -42,6 +42,19 @@ try {
 Your `loopscale_live_*` key resolves your workspace at the edge — you never pass a workspace/tenant
 parameter. The client sends `Authorization: Bearer <apiKey>` on every request.
 
+### Reaching LoopTrace through the unified edge
+
+If your `loopscale_live_*` key reaches LoopTrace through the LoopScale **unified edge** (where the capability lives
+under `/v1/looptrace/*`), set `basePath` so the client composes the right URLs:
+
+```ts
+const client = new LoopTraceReadClient({
+  baseUrl: "https://api.getloopscale.com",
+  apiKey: process.env.LOOPTRACE_API_KEY,
+  basePath: "/v1/looptrace", // default is "/v1" (talking to the engine directly)
+});
+```
+
 ## Read methods
 
 | Method | Route | Returns |
