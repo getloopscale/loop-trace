@@ -308,3 +308,8 @@ export {
   createSpanRepository,
   migrateLatest,
 } from "./infrastructure/db/drizzle-span-repository.js";
+
+// M116 — the core copy of the SDKMessage→OTLP mapper powering the native POST /v1/runs endpoint.
+export { sdkMessagesToOtlp, LOOPZERO_SERVICE_NAME } from "./domain/loopzero/sdk-messages-to-otlp.js";
+export type { OtlpTraces } from "./domain/loopzero/sdk-messages-to-otlp.js";
+export type { SDKMessage, RunResult as LoopZeroRunResult } from "./domain/loopzero/sdk-message.js";
