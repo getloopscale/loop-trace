@@ -60,3 +60,31 @@ export type {
   ReplaySessionBody,
   ReplaySessionAck,
 } from "./read/types.js";
+
+// M115 — ingest the Claude Code / loopzero-sdk `SDKMessage` output: translate a run to OTLP + record it.
+export {
+  sdkMessagesToOtlp,
+  recordRun,
+  LOOPZERO_SERVICE_NAME,
+  type OtlpTraces,
+  type SdkMessagesToOtlpOptions,
+  type LoopZeroRun,
+  type RecordRunOptions,
+} from "./ingest/loopzero.js";
+export type {
+  SDKMessage,
+  SDKSystemMessage,
+  SDKUserMessageEvent,
+  SDKAssistantMessage,
+  SDKThinkingMessage,
+  SDKToolUseMessage,
+  SDKStatusMessage,
+  SDKTaskMessage,
+  SDKRequestMessage,
+  SDKObjectDelta,
+  TextBlock as SdkTextBlock,
+  ToolUseBlock as SdkToolUseBlock,
+  TokenUsage as LoopZeroTokenUsage,
+  CostBreakdown as LoopZeroCostBreakdown,
+  RunResult as LoopZeroRunResult,
+} from "./ingest/sdk-message.js";
