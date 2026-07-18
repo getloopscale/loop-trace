@@ -340,3 +340,7 @@ export {
 export { sdkMessagesToOtlp, LOOPZERO_SERVICE_NAME } from "./domain/loopzero/sdk-messages-to-otlp.js";
 export type { OtlpTraces } from "./domain/loopzero/sdk-messages-to-otlp.js";
 export type { SDKMessage, RunResult as LoopZeroRunResult } from "./domain/loopzero/sdk-message.js";
+// M119 (D1) — the shared SDKMessage→OTLP mapper drift-guard fixture (TEST support): the 18 documented
+// behaviors imported by BOTH mapper test files (the SDK test resolves this via looptrace-core).
+export { MAPPER_VECTORS, flattenOtlp, T0 as MAPPER_VECTOR_T0 } from "./domain/loopzero/loopzero-vectors.js";
+export type { MapperVector, SdkMapper, OtlpTracesLike } from "./domain/loopzero/loopzero-vectors.js";
