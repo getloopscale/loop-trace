@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Dialog } from "loopzero-ui";
+import { Dialog } from "@getloopscale/ui";
 
 interface Command {
   id: string;

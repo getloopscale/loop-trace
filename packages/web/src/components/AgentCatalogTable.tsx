@@ -1,4 +1,4 @@
-import { Badge, DataTable, Timestamp, type DataTableColumn } from "loopzero-ui";
+import { Badge, DataTable, Timestamp, type DataTableColumn } from "@getloopscale/ui";
 import type { Agent } from "../api/types.js";
 import { EmptyState } from "./states.js";
 
