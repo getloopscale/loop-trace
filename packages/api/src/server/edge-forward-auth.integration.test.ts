@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { createSpanRepository, migrateLatest, evaluatorRepoFromPool, RateLimiter } from "looptrace-core";
+import { RateLimiter } from "looptrace-core";
+import { createSpanRepository, migrateLatest, evaluatorRepoFromPool } from "looptrace-core/infra";
 import { createHash, randomBytes } from "node:crypto";
 import type pg from "pg";
 import { createApp } from "./app.js";
