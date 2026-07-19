@@ -1,7 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
-  createSpanRepository,
-  migrateLatest,
   RateLimiter,
   ChatError,
   type ChatClient,
@@ -9,6 +7,7 @@ import {
   type Principal,
   type AuthVerifier,
 } from "looptrace-core";
+import { createSpanRepository, migrateLatest } from "looptrace-core/infra";
 import type pg from "pg";
 
 import { createApp } from "./app.js";

@@ -5,7 +5,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
  * fails, `main` must log a structured error and exit non-zero — never serve a
  * stack that cannot ingest. Mocks the core so no real Postgres is needed.
  */
-vi.mock("looptrace-core", () => ({
+// M122: the boot concretes now resolve through the looptrace-core/infra subpath,
+// so the createSpanRepository/migrateLatest stubs mock THAT module (a bare
+// looptrace-core mock would no longer intercept them — the boot path would hit
+// real Postgres). The domain symbols the auth middleware reads stay on the root mock.
+vi.mock("looptrace-core/infra", () => ({
   createSpanRepository: () => ({
     repo: {},
     pool: { end: async () => undefined },
@@ -13,6 +17,9 @@ vi.mock("looptrace-core", () => ({
   migrateLatest: vi.fn(async () => {
     throw new Error("simulated migration failure");
   }),
+}));
+
+vi.mock("looptrace-core", () => ({
   // M22: the auth middleware (imported transitively via app.ts) reads these.
   DEFAULT_WORKSPACE_ID: "default",
   DEFAULT_OWNER_USER_ID: "default-owner",

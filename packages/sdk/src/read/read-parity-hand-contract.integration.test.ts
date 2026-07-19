@@ -1,14 +1,16 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
-  createSpanRepository,
-  evaluatorRepoFromPool,
-  migrateLatest,
   RateLimiter,
   type ChatClient,
   type EngineDeps,
   type ExperimentRunItem,
   type SpanRepository,
 } from "looptrace-core";
+import {
+  createSpanRepository,
+  evaluatorRepoFromPool,
+  migrateLatest,
+} from "looptrace-core/infra";
 import { createApp } from "looptrace-api";
 import type pg from "pg";
 
