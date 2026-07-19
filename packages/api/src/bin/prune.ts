@@ -1,6 +1,7 @@
 import { pathToFileURL } from "node:url";
 
-import { createSpanRepository, parseRetentionConfig } from "looptrace-core";
+import { parseRetentionConfig } from "looptrace-core";
+import { createSpanRepository } from "looptrace-core/infra";
 
 import { runPrune } from "../server/retention-run.js";
 
