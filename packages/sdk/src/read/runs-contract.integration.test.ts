@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { createSpanRepository, migrateLatest, type SpanRepository, type SDKMessage } from "looptrace-core";
+import { type SpanRepository, type SDKMessage } from "looptrace-core";
+import { createSpanRepository, migrateLatest } from "looptrace-core/infra";
 import { createApp } from "looptrace-api";
 import type pg from "pg";
 

@@ -7,10 +7,9 @@ import {
   it,
 } from "vitest";
 import {
-  createSpanRepository,
-  migrateLatest,
   type SpanRepository,
 } from "looptrace-core";
+import { createSpanRepository, migrateLatest } from "looptrace-core/infra";
 import type pg from "pg";
 
 import { createApp } from "./app.js";
