@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   RateLimiter,
-  type ChatClient,
   type EngineDeps,
   type ExperimentRunItem,
   type SpanRepository,
 } from "looptrace-core";
+import type { ChatClient } from "looptrace-core/provider";
 import {
   createSpanRepository,
   evaluatorRepoFromPool,

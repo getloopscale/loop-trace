@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { RateLimiter, type ChatClient, type ReplayClient, type ReplayResult, type ChatMessage } from "looptrace-core";
+import { RateLimiter } from "looptrace-core";
+import type { ChatClient, ReplayClient, ReplayResult, ChatMessage } from "looptrace-core/provider";
 
 import { createApp } from "./app.js";
 import type { EvaluatorApiDeps } from "./handlers/evaluators.js";

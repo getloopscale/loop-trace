@@ -1,12 +1,14 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   RateLimiter,
-  ChatError,
-  type ChatClient,
-  type ChatMessage,
   type Principal,
   type AuthVerifier,
 } from "looptrace-core";
+import {
+  ChatError,
+  type ChatClient,
+  type ChatMessage,
+} from "looptrace-core/provider";
 import { createSpanRepository, migrateLatest } from "looptrace-core/infra";
 import type pg from "pg";
 

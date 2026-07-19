@@ -20,6 +20,17 @@ export default defineConfig({
       "looptrace-core/testing": fileURLToPath(
         new URL("./packages/core/src/domain/loopzero/loopzero-vectors.ts", import.meta.url),
       ),
+      // M129 — the three domain sub-barrels exposed as subpath exports (shrinking the root
+      // god-barrel). Each MUST precede the bare `looptrace-core` alias (specific-before-base).
+      "looptrace-core/observability": fileURLToPath(
+        new URL("./packages/core/src/domain/observability/index.ts", import.meta.url),
+      ),
+      "looptrace-core/evaluation": fileURLToPath(
+        new URL("./packages/core/src/domain/evaluation/index.ts", import.meta.url),
+      ),
+      "looptrace-core/provider": fileURLToPath(
+        new URL("./packages/core/src/domain/provider/index.ts", import.meta.url),
+      ),
       "looptrace-core": fileURLToPath(
         new URL("./packages/core/src/index.ts", import.meta.url),
       ),
