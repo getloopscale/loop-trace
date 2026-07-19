@@ -10,10 +10,26 @@ import { fileURLToPath } from "node:url";
 export default defineConfig({
   resolve: {
     alias: {
-      // M122: specific-before-base — the subpath alias MUST precede the bare
-      // `looptrace-core` alias so vite's prefix matcher routes /infra correctly.
+      // M122/M128: specific-before-base — subpath aliases MUST precede the bare
+      // `looptrace-core` alias so vite's prefix matcher routes /infra + /testing correctly.
       "looptrace-core/infra": fileURLToPath(
         new URL("./packages/core/src/infrastructure/db/index.ts", import.meta.url),
+      ),
+      // M128 — the shared drift-guard fixture moved off the prod root barrel to the
+      // `looptrace-core/testing` subpath; the SDK mapper-drift test resolves it here.
+      "looptrace-core/testing": fileURLToPath(
+        new URL("./packages/core/src/domain/loopzero/loopzero-vectors.ts", import.meta.url),
+      ),
+      // M129 — the three domain sub-barrels exposed as subpath exports (shrinking the root
+      // god-barrel). Each MUST precede the bare `looptrace-core` alias (specific-before-base).
+      "looptrace-core/observability": fileURLToPath(
+        new URL("./packages/core/src/domain/observability/index.ts", import.meta.url),
+      ),
+      "looptrace-core/evaluation": fileURLToPath(
+        new URL("./packages/core/src/domain/evaluation/index.ts", import.meta.url),
+      ),
+      "looptrace-core/provider": fileURLToPath(
+        new URL("./packages/core/src/domain/provider/index.ts", import.meta.url),
       ),
       "looptrace-core": fileURLToPath(
         new URL("./packages/core/src/index.ts", import.meta.url),
