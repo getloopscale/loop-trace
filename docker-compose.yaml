@@ -39,8 +39,23 @@ services:
     environment:
       LOOPTRACE_PG_URI: postgresql://${LOOPTRACE_PG_USER:-looptrace}:${LOOPTRACE_PG_PASSWORD:-looptrace}@postgres:5432/${LOOPTRACE_PG_DB:-looptrace}
       LOOPTRACE_PORT: "4318"
+      # Pass-through runtime config. Defaulted so a clean `docker compose up` still works, and
+      # supplied by the dev host's .env at deploy — the values are secrets and never live here.
+      LOOPTRACE_REQUIRE_CREDENTIAL: ${LOOPTRACE_REQUIRE_CREDENTIAL:-false}
+      LOOPTRACE_PLATFORM_ADMIN_BOOTSTRAP: ${LOOPTRACE_PLATFORM_ADMIN_BOOTSTRAP:-}
+      LOOPTRACE_JUDGE_BASE_URL: ${LOOPTRACE_JUDGE_BASE_URL:-}
+      LOOPTRACE_JUDGE_API_KEY: ${LOOPTRACE_JUDGE_API_KEY:-}
+      DISABLE_ERROR_REPORTING: ${DISABLE_ERROR_REPORTING:-0}
     ports:
       - "${LOOPTRACE_API_PORT:-4318}:4318"
+    healthcheck:
+      # LIVENESS only, never readiness. A DB blip must not make Docker restart a process that is
+      # perfectly alive; readiness is a different question, asked by the deploy gate and the LB.
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4318/v1/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
 
 volumes:
   looptrace_pgdata:
