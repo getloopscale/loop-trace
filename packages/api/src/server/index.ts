@@ -149,6 +149,11 @@ export async function bootstrap(
     // it throwing → /ready 503 so the edge drains a DB-unreachable node.
     {
       version: process.env["LOOPTRACE_VERSION"] ?? "dev",
+      // Stamped by the deploy: LOOPTRACE_GIT_SHA is what a human compares against the commit
+      // they pushed. The gate itself uses the image's OCI label, which is stronger — but only
+      // a machine reads that, and "what is live?" is a question humans ask too.
+      gitSha: process.env["LOOPTRACE_GIT_SHA"] ?? "unknown",
+      builtAt: process.env["LOOPTRACE_BUILD_TIME"] ?? "unknown",
       pingDb: async () => {
         await pool.query("SELECT 1");
       },
