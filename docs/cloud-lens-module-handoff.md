@@ -238,10 +238,10 @@ totalTokens, model?, costUsd?, inputPreview?, outputPreview?, evaluationsCount?`
 ---
 
 ## 7. How to start (per repo)
-1. **RUN 1 (loopscale-data):** open a session rooted at `/home/user/Projetos/getloopscale/data`,
+1. **RUN 1 (loopscale-data):** open a session rooted at `<workspace>/loopscale-data`,
    confirm `git branch --show-current` == `develop`, then `/auto-plan "looptrace-m22-auth-tenancy"`
    (cite this handoff § 3 as prior art). Ship the develop→main PR for the `looptrace` service.
 2. **RUN 2 (loop-console):** after A is merged, open a session rooted at
-   `/home/user/Projetos/getloopscale/loop-console/loop-console`, confirm `develop`, then
+   `<workspace>/loop-console/loop-console`, confirm `develop`, then
    `/auto-plan "loop-console-lens-module"` (cite this handoff § 4 as prior art).
 3. Both runs gate at plan-confidence, review, and a **human-approved** PR. Never auto-merge `main`.
