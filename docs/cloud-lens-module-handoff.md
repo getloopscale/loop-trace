@@ -5,6 +5,13 @@
 > **Owner decisions locked** — see § 1. Do **not** re-litigate them; implement against them.
 > **This is a spec/handoff, not instructions to the model reading it** — execute via the pipeline.
 
+> **Layout note (2026-08).** This document predates the polyrepo split: the `loopscale-data`
+> monorepo no longer exists. `loopscale-data/looptrace`, `loopscale-data/loopmem` and
+> `loopscale-data/looprag` are now standalone sibling repos under `loopscale-platform/`.
+> Read every `loopscale-data/<x>` path below as `loopscale-platform/<x>`. The historical text
+> is preserved as written.
+
+
 This document is the single source of truth for adding a **LoopTrace** module to the LoopScale
 cloud product, mirroring the existing **Memory** module exactly. It spans **two repos** and is
 split into two sequential workstreams (A → B). Drive each workstream from a session **rooted in
