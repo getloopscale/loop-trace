@@ -6,6 +6,13 @@
 > It also satisfies `loopscale-data/ROADMAP.md` **M2** ("looptrace graduated to Level 2") — but the work,
 > commits, CHANGELOG, gates and PR all belong to the `looptrace` repo (its own git + remote).
 
+> **Layout note (2026-08).** This document predates the polyrepo split: the `loopscale-data`
+> monorepo no longer exists. `loopscale-data/looptrace`, `loopscale-data/loopmem` and
+> `loopscale-data/looprag` are now standalone sibling repos under `loopscale-platform/`.
+> Read every `loopscale-data/<x>` path below as `loopscale-platform/<x>`. The historical text
+> is preserved as written.
+
+
 ## 0. Goal to set in the looptrace session
 
 ```
