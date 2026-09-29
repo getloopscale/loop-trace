@@ -23,7 +23,6 @@ import {
 } from "looptrace-core";
 import { createProviderClients } from "looptrace-core/provider";
 import {
-  createSpanRepository,
   migrateLatest,
   evaluatorRepoFromPool,
   createPool,
