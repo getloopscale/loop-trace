@@ -8,7 +8,7 @@ LoopTrace is an OpenTelemetry-native trace explorer for AI agents.
 
 Core product loop:
 
-1. Instrument an agent with `looptrace-sdk`.
+1. Instrument an agent with `@looptrace/sdk`.
 2. Send OTLP traces to the API at `POST /v1/traces`.
 3. Persist spans in Postgres.
 4. Explore traces, sessions, replay, costs, tools, evaluators, and agents in the web UI.
@@ -69,8 +69,8 @@ docker compose down
 Useful targeted workflows:
 
 ```bash
-pnpm --filter looptrace-web dev
-pnpm --filter looptrace-sdk pack --pack-destination .
+pnpm --filter @looptrace/web dev
+pnpm --filter @looptrace/sdk pack --pack-destination .
 pnpm db:seed:demo
 pnpm db:prune
 ```
@@ -123,4 +123,4 @@ Before finishing:
 
 ## Platform Context
 
-This repo also contains a `CLAUDE.md` with a pointer to the wider LoopScale platform local integration workflow. Use it when the task involves the shared LoopScale platform or unified edge, not for ordinary repo-local changes.
+This repo also contains a `CLAUDE.md` with a pointer to the wider LoopZero platform local integration workflow. Use it when the task involves the shared LoopZero platform or unified edge, not for ordinary repo-local changes.

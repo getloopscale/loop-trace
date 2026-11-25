@@ -54,7 +54,7 @@ separate: an agent that only corrects fails silently when it is itself the thing
 |---|---|---|---|
 | Services deployed | `api` + `worker` | `api` only | no worker; evaluation runs in-process on the sweep |
 | Database | recreated with the stack | inherited, never touched | the dev database holds real data — monitors, evaluators, months of traces. A deploy that can recreate the database is a deploy that can lose it |
-| Build step in CI | none | `pnpm build` before `test:integration` | `looptrace-api` resolves `looptrace-core` through its built `dist/`, so an unbuilt core imports stale symbols. Not hypothetical: during M136 typecheck stayed green while the API imported a renamed symbol and 500'd at runtime |
+| Build step in CI | none | `pnpm build` before `test:integration` | `@looptrace/api` resolves `@looptrace/core` through its built `dist/`, so an unbuilt core imports stale symbols. Not hypothetical: during M136 typecheck stayed green while the API imported a renamed symbol and 500'd at runtime |
 | Probe paths | already canonical | migrated from `/health`, `/ready`, `/version` | the semantics were already right (M94 built the liveness/readiness split deliberately); only the paths were per-service. A gate that must learn per-service paths is a gate nobody reuses |
 
 ## Runtime config lives on the host, not in a process

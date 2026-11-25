@@ -1,5 +1,5 @@
 {
-  "name": "looptrace-web",
+  "name": "@looptrace/web",
   "version": "0.0.0",
   "description": "LoopTrace Trace Explorer — React + Vite UI for exploring agent execution traces",
   "type": "module",

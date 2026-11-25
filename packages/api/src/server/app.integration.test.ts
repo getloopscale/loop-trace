@@ -8,8 +8,8 @@ import {
 } from "vitest";
 import {
   type SpanRepository,
-} from "looptrace-core";
-import { createSpanRepository, migrateLatest } from "looptrace-core/infra";
+} from "@looptrace/core";
+import { createSpanRepository, migrateLatest } from "@looptrace/core/infra";
 import type pg from "pg";
 
 import { createApp } from "./app.js";

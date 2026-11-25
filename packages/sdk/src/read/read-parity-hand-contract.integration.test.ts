@@ -4,14 +4,14 @@ import {
   type EngineDeps,
   type ExperimentRunItem,
   type SpanRepository,
-} from "looptrace-core";
-import type { ChatClient } from "looptrace-core/provider";
+} from "@looptrace/core";
+import type { ChatClient } from "@looptrace/core/provider";
 import {
   createSpanRepository,
   evaluatorRepoFromPool,
   migrateLatest,
-} from "looptrace-core/infra";
-import { createApp } from "looptrace-api";
+} from "@looptrace/core/infra";
+import { createApp } from "@looptrace/api";
 import type pg from "pg";
 
 import { LoopTraceReadClient } from "./client.js";
@@ -93,7 +93,7 @@ suite("LoopTraceReadClient ↔ engine — M117 HAND read parity (T2.3, drift gua
       app.fetch(new Request(typeof input === "string" ? input : input.toString(), init));
     client = new LoopTraceReadClient({
       baseUrl: "http://engine.local",
-      apiKey: "loopscale_live_contract_test",
+      apiKey: "looptrace_live_contract_test",
       fetch: engineFetch,
     });
   });

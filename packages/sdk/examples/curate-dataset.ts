@@ -1,9 +1,9 @@
 /**
  * Runnable sample — create a dataset and add a synthetic example. Run against a real engine:
- *   LOOPTRACE_BASE_URL=https://api.getloopscale.com LOOPTRACE_API_KEY=loopscale_live_… npx tsx examples/curate-dataset.ts
+ *   LOOPTRACE_BASE_URL=https://api.getloopscale.com LOOPTRACE_API_KEY=looptrace_live_… npx tsx examples/curate-dataset.ts
  * Skips honestly (no crash) when the env is unset. Operates on a clearly-named example dataset.
  */
-import { LoopTraceReadClient } from "looptrace-sdk";
+import { LoopTraceReadClient } from "@looptrace/sdk";
 
 const baseUrl = process.env["LOOPTRACE_BASE_URL"];
 const apiKey = process.env["LOOPTRACE_API_KEY"];

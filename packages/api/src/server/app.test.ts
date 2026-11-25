@@ -25,7 +25,7 @@ import type {
   LabelingQueueItem,
   LabelingQueuePage,
   NormalizedResolution,
-} from "looptrace-core";
+} from "@looptrace/core";
 
 import { createApp } from "./app.js";
 import { spansIngested, tracesIngested, evaluationsExtracted, annotationsWritten, datasetItemsAdded, spansRejected, ingestRateLimited } from "./metrics.js";
@@ -1633,7 +1633,7 @@ describe("M93 ingest durability & backpressure", () => {
   });
 
   it.each(INGEST_ROUTES)("post_ingest_flood_past_window_returns_429_per_workspace [$path]", async ({ path, validBody }) => {
-    const { RateLimiter } = await import("looptrace-core");
+    const { RateLimiter } = await import("@looptrace/core");
     let now = 1_000_000;
     const app = createApp(repo, undefined, {}, undefined, undefined, undefined, undefined, {
       limiter: new RateLimiter(2), // 2 per window

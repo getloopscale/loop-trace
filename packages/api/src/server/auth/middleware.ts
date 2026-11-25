@@ -1,7 +1,7 @@
 /**
  * Hono bearer-auth middleware factory (M22). Ported from the reference capability
  * `loopmem` (`auth/middleware.ts`) with a `memory:` → `looptrace:` scope swap. See
- * `loopscale-data/README.md § 3.1`/`§ 3.3`/`§ 3.4`.
+ * `data-plane/README.md § 3.1`/`§ 3.3`/`§ 3.4`.
  *
  * Resolves a {@link Principal} from the credential and sets it on context; handlers
  * read the workspace from the Principal, never the body (invariant 3). Fail-closed:
@@ -15,7 +15,7 @@ import {
   DEFAULT_OWNER_USER_ID,
   DEFAULT_WORKSPACE_ID,
   roleSatisfies,
-} from "looptrace-core";
+} from "@looptrace/core";
 import type { Context, MiddlewareHandler } from "hono";
 
 import { BearerAuthVerifier, readApiKey } from "./bearer-verifier.js";

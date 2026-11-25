@@ -112,7 +112,7 @@ def record_run(
         messages: the ``SDKMessage`` batch (opaque JSON — never validated).
         result: the terminal ``RunResult`` (usage/cost); omitted from the body when ``None``.
         base_url: the engine origin, e.g. ``https://app.getloopscale.com`` or ``http://localhost:4000``.
-        api_key: a ``loopscale_live_*`` key sent as ``Authorization: Bearer``.
+        api_key: a ``looptrace_live_*`` key sent as ``Authorization: Bearer``.
         base_path: ``/v1`` for the direct data API, ``/v1/looptrace`` for the unified edge.
         start_time_ms: optional base epoch-ms; omitted from the body when ``None``.
         timeout: per-request timeout in seconds.

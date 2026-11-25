@@ -22,7 +22,7 @@ import {
   MAX_WINDOW_DAYS,
   type UsageByUserOptions,
   apiError,
-} from "looptrace-core";
+} from "@looptrace/core";
 
 import { getPrincipal, requireScopeOnPrincipal } from "../auth/middleware.js";
 import { usageByUserReports, promptUsageReports } from "../metrics.js";
@@ -92,7 +92,7 @@ export function registerAnalyticsRoutes(app: Hono, repo: TraceReadRepository & A
   });
 
   // M140 — consumption grouped by END USER. Observability, not billing: looptrace reports what it
-  // observed; loop-console is what charges. The workspace comes from the Principal and never from a
+  // observed; loopzero-cloud is what charges. The workspace comes from the Principal and never from a
   // query param — a `?workspaceId=` here would be a cross-tenant leak by design (M22).
   app.get("/v1/analytics/usage-by-user", requireScopeOnPrincipal("observability:read"), async (c) => {
     // Fail-fast on each param (Rule 8): a non-numeric or out-of-range value is rejected rather than

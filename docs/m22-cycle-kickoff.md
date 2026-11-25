@@ -1,15 +1,15 @@
 # M22 — Cycle kickoff (looptrace auth + workspace_id + scope-in-path + admin-key minting)
 
-> Prepared 2026-06-30 from a session rooted in the parent workspace `loopscale-data`.
-> **Run the cycle from a session rooted at THIS repo** (`loopscale-data/looptrace`), branch `develop`.
+> Prepared 2026-06-30 from a session rooted in the parent workspace `data-plane`.
+> **Run the cycle from a session rooted at THIS repo** (`looptrace`), branch `develop`.
 > This is Workstream A of `docs/cloud-looptrace-module-handoff.md`; the ROADMAP anchor is `ROADMAP-v3.md` M22.
-> It also satisfies `loopscale-data/ROADMAP.md` **M2** ("looptrace graduated to Level 2") — but the work,
+> It also satisfies `data-plane/ROADMAP.md` **M2** ("looptrace graduated to Level 2") — but the work,
 > commits, CHANGELOG, gates and PR all belong to the `looptrace` repo (its own git + remote).
 
-> **Layout note (2026-08).** This document predates the polyrepo split: the `loopscale-data`
-> monorepo no longer exists. `loopscale-data/looptrace`, `loopscale-data/loopmem` and
-> `loopscale-data/looprag` are now standalone sibling repos under `loopscale-platform/`.
-> Read every `loopscale-data/<x>` path below as `loopscale-platform/<x>`. The historical text
+> **Layout note (2026-08).** This document predates the polyrepo split: the `data-plane`
+> monorepo no longer exists. `looptrace`, `loopmem` and
+> `looprag` are now standalone sibling repos under `loopscale/`.
+> Read every `data-plane/<x>` path below as `loopscale/<x>`. The historical text
 > is preserved as written.
 
 
@@ -26,7 +26,7 @@ os gates do cycle — não pular nenhuma etapa.
 ## 1. What M22 is
 
 looptrace today has **no auth anywhere** — ingestion and reads are fully open. M22 gives it its
-half of the `loopscale-data` tenant-isolation convention so it can graduate to Level 2 (per-tenant
+half of the `data-plane` tenant-isolation convention so it can graduate to Level 2 (per-tenant
 isolation proven through the real edge). Reference implementation to copy: **`loopmem`**.
 
 ## 2. Pre-conditions (verified 2026-06-30)
@@ -47,10 +47,10 @@ isolation proven through the real edge). Reference implementation to copy: **`lo
    - `bearerAuth` + `requireScopeOnPrincipal` + `getPrincipal`: `…/auth/middleware.ts`
    - Scope hierarchy: `…/auth/scope-hierarchy.ts`; verifiers: `…/auth/{bearer,api-key}-verifier.ts`
    - Admin key minting: `…/handlers/admin-keys.ts` (`POST /v1/admin/keys` + list/delete/rotate/lineage)
-   - Schema (workspaces / loopscale_api_keys / admin_config): `packages/core/src/infrastructure/db/schema.ts`
-   - Migrations to mirror: `0012_loopscale_api_keys.sql`, `0016_workspaces.sql`, `0017_workspace_members.sql`
+   - Schema (workspaces / looptrace_api_keys / admin_config): `packages/core/src/infrastructure/db/schema.ts`
+   - Migrations to mirror: `0012_looptrace_api_keys.sql`, `0016_workspaces.sql`, `0017_workspace_members.sql`
 
-## 4. Non-negotiable gates (the 6 invariants — from `loopscale-data/CLAUDE.md`)
+## 4. Non-negotiable gates (the 6 invariants — from `data-plane/CLAUDE.md`)
 
 M22 is **not done** until invariants 1, 4, and 6 are present (honesty rule — do not report
 "integrated" while the data-plane half is open):
@@ -67,11 +67,11 @@ M22 is **not done** until invariants 1, 4, and 6 are present (honesty rule — d
 
 ## 5. DoD (must all be evidenced before READY_TO_MERGE)
 
-From `loopscale-data/ROADMAP.md` M2 + `looptrace/ROADMAP-v3.md` M22 + handoff § 3.4:
+From `data-plane/ROADMAP.md` M2 + `looptrace/ROADMAP-v3.md` M22 + handoff § 3.4:
 
 - [ ] `workspace_id text NOT NULL` on `spans`, `traces`, `sessions`, `replay_sessions`,
       `trace_tags`, `span_evaluations`, `annotations` (decide datasets global vs scoped);
-      `workspaces`, `users/members`, `loopscale_api_keys`, `admin_config` tables added; existing rows
+      `workspaces`, `users/members`, `looptrace_api_keys`, `admin_config` tables added; existing rows
       backfilled to `workspace_id='default'`; default workspace + bootstrap admin seeded.
 - [ ] Auth middleware (`bearerAuth`, `requireScopeOnPrincipal`, scope-hierarchy, verifiers) mounted
       on `/v1/*` before data routes; dev fallback `DEFAULT_PRINCIPAL` for single-tenant local.
@@ -82,7 +82,7 @@ From `loopscale-data/ROADMAP.md` M2 + `looptrace/ROADMAP-v3.md` M22 + handoff §
       only as a `default`-workspace fallback behind `looptrace:read` if backward-compat is needed.
 - [ ] Admin API `POST /v1/admin/keys` (+ list/delete/rotate/lineage) gated `looptrace:admin`;
       bootstrap token `LOOPTRACE_ADMIN_BOOTSTRAP_TOKEN` (single-use, atomic consume).
-- [ ] Edge ForwardAuth route registered per `loop-console/loopscale-workspace/docs/adding-a-microservice.md`.
+- [ ] Edge ForwardAuth route registered per `loopzero-workspace/docs/adding-a-microservice.md`.
 - [ ] **Tests:** contract test asserts every query carries the `workspace_id` filter; hermetic
       ForwardAuth e2e (`make e2e-edge`) asserts cross-tenant isolation + fail-closed. **Ship gate.**
 
@@ -130,8 +130,8 @@ phases above explicitly (or stop /auto-plan at the review verdict before approvi
 
 ## 8. After READY_TO_MERGE (back in the parent workspace)
 
-looptrace ships its own `develop→main` PR + tag. The parent `loopscale-data/ROADMAP.md` M2 checkbox is a
+looptrace ships its own `develop→main` PR + tag. The parent `data-plane/ROADMAP.md` M2 checkbox is a
 separate tracking artifact in a separate repo — flip it by hand (or via a `/roadmap-feature`-style
-edit) once looptrace M22 is merged; `cycle-release` in looptrace will NOT flip the loopscale-data box
+edit) once looptrace M22 is merged; `cycle-release` in looptrace will NOT flip the data-plane box
 (different repo). Record the looptrace release SHA next to M2 when you flip it.
 ```

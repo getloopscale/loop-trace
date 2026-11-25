@@ -1,5 +1,5 @@
 # LoopTrace image — multi-stage pnpm workspace build (M7: one image serves API + UI).
-# Stage 1 builds looptrace-core + looptrace-api AND the web bundle
+# Stage 1 builds @looptrace/core + @looptrace/api AND the web bundle
 # (built with an empty VITE_LOOPTRACE_API so the UI calls the API same-origin).
 # Stage 2 ships only prod deps + the compiled API dist + the static web dist;
 # the API serves both /v1/* and the UI at one port (D1).
@@ -18,7 +18,7 @@ COPY packages ./packages
 # their deps are intentionally not installed here).
 RUN pnpm exec tsc -b packages/api
 # Same-origin: empty base → the client fetches /v1/... relative (D1).
-RUN VITE_LOOPTRACE_API="" pnpm --filter looptrace-web build
+RUN VITE_LOOPTRACE_API="" pnpm --filter @looptrace/web build
 
 FROM node:22-alpine AS runtime
 

@@ -1,10 +1,10 @@
-# looptrace-sdk
+# @looptrace/sdk
 
 Emit traces to LoopTrace and read your observability data back — from TypeScript/Node, in a few lines.
 
 - **Write** (ingest): `initLoopTrace()` emits OTLP `gen_ai` spans (see below).
 - **Read** (query): `LoopTraceReadClient` reads traces, spans, sessions, metrics, cost, tool stats and
-  datasets back — fully typed, authenticated with your `loopscale_live_*` key.
+  datasets back — fully typed, authenticated with your `looptrace_live_*` key.
 
 The read client is **beta**: the surface is stable and typed against the engine's OpenAPI, but it has
 not yet accrued sustained production usage. Feedback welcome.
@@ -12,7 +12,7 @@ not yet accrued sustained production usage. Feedback welcome.
 ## Install
 
 ```bash
-npm install looptrace-sdk
+npm install @looptrace/sdk
 ```
 
 Requires Node 20+ (uses the platform-native `fetch`).
@@ -20,11 +20,11 @@ Requires Node 20+ (uses the platform-native `fetch`).
 ## Quickstart — read your data
 
 ```ts
-import { LoopTraceReadClient, LoopTraceApiError } from "looptrace-sdk";
+import { LoopTraceReadClient, LoopTraceApiError } from "@looptrace/sdk";
 
 const client = new LoopTraceReadClient({
   baseUrl: "https://api.getloopscale.com",
-  apiKey: process.env.LOOPTRACE_API_KEY ?? "loopscale_live_demo",
+  apiKey: process.env.LOOPTRACE_API_KEY ?? "looptrace_live_demo",
 });
 
 const { traces } = await client.listTraces({ limit: 50 });
@@ -39,12 +39,12 @@ try {
 }
 ```
 
-Your `loopscale_live_*` key resolves your workspace at the edge — you never pass a workspace/tenant
+Your `looptrace_live_*` key resolves your workspace at the edge — you never pass a workspace/tenant
 parameter. The client sends `Authorization: Bearer <apiKey>` on every request.
 
 ### Reaching LoopTrace through the unified edge
 
-If your `loopscale_live_*` key reaches LoopTrace through the LoopScale **unified edge** (where the capability lives
+If your `loopzero_live_*` platform key reaches LoopTrace through the LoopZero **unified edge** (where the capability lives
 under `/v1/looptrace/*`), set `basePath` so the client composes the right URLs:
 
 ```ts
@@ -152,13 +152,13 @@ See [`examples/`](./examples) — each runs against a real engine when `LOOPTRAC
 `LOOPTRACE_API_KEY` are set, and skips with a clear message otherwise:
 
 ```bash
-LOOPTRACE_BASE_URL=https://api.getloopscale.com LOOPTRACE_API_KEY=loopscale_live_… npx tsx examples/list-traces.ts
+LOOPTRACE_BASE_URL=https://api.getloopscale.com LOOPTRACE_API_KEY=looptrace_live_… npx tsx examples/list-traces.ts
 ```
 
 ## Write (ingest) — the other half
 
 ```ts
-import { initLoopTrace } from "looptrace-sdk";
+import { initLoopTrace } from "@looptrace/sdk";
 initLoopTrace({ serviceName: "my-agent", endpoint: "https://api.getloopscale.com" });
 ```
 

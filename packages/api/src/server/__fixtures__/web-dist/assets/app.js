@@ -1,1 +1,1 @@
-console.log("loopscale looptrace ui");
+console.log("looptrace ui");

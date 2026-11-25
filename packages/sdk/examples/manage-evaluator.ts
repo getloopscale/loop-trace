@@ -1,9 +1,9 @@
 /**
  * Runnable sample — create a rule evaluator and run it. Run against a real engine:
- *   LOOPTRACE_BASE_URL=https://api.getloopscale.com LOOPTRACE_API_KEY=loopscale_live_… npx tsx examples/manage-evaluator.ts
+ *   LOOPTRACE_BASE_URL=https://api.getloopscale.com LOOPTRACE_API_KEY=looptrace_live_… npx tsx examples/manage-evaluator.ts
  * Skips honestly (no crash) when the env is unset. Operates on a clearly-named example evaluator.
  */
-import { LoopTraceReadClient, LoopTraceApiError } from "looptrace-sdk";
+import { LoopTraceReadClient, LoopTraceApiError } from "@looptrace/sdk";
 
 const baseUrl = process.env["LOOPTRACE_BASE_URL"];
 const apiKey = process.env["LOOPTRACE_API_KEY"];

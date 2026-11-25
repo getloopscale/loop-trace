@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { createPool } from "looptrace-core/infra";
+import { createPool } from "@looptrace/core/infra";
 import type pg from "pg";
 
 import { bootstrap } from "./index.js";
