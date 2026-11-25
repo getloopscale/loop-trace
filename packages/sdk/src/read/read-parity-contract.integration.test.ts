@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { type SpanRepository } from "looptrace-core";
-import { createSpanRepository, migrateLatest } from "looptrace-core/infra";
-import { createApp } from "looptrace-api";
+import { type SpanRepository } from "@looptrace/core";
+import { createSpanRepository, migrateLatest } from "@looptrace/core/infra";
+import { createApp } from "@looptrace/api";
 import type pg from "pg";
 
 import { LensReadClient } from "./client.js";
@@ -36,7 +36,7 @@ suite("LensReadClient ↔ engine — M117 GENERATED read parity (T1.3)", () => {
       app.fetch(new Request(typeof input === "string" ? input : input.toString(), init));
     client = new LensReadClient({
       baseUrl: "http://engine.local",
-      apiKey: "loopscale_live_contract_test",
+      apiKey: "looptrace_live_contract_test",
       fetch: engineFetch,
     });
   });

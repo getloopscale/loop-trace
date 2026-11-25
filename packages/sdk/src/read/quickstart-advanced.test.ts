@@ -37,7 +37,7 @@ describe("README advanced quickstart — doc-smoke (M114)", () => {
     // ─── BEGIN advanced quickstart (mirrored in README.md § Advanced — keep in sync) ───
     const client = new LensReadClient({
       baseUrl: "https://api.getloopscale.com",
-      apiKey: process.env["LENS_API_KEY"] ?? "loopscale_live_demo",
+      apiKey: process.env["LENS_API_KEY"] ?? "looptrace_live_demo",
       fetch: mockEngine(), // in real code: omit `fetch`
     });
 

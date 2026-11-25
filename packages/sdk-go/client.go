@@ -28,7 +28,7 @@ type Option func(*config)
 // WithBaseURL sets the engine or edge origin, e.g. https://app.getloopscale.com (no trailing slash).
 func WithBaseURL(baseURL string) Option { return func(c *config) { c.baseURL = baseURL } }
 
-// WithAPIKey sets the loopscale_live_* per-tenant key, sent as Authorization: Bearer (observability:write).
+// WithAPIKey sets the looptrace_live_* per-tenant key, sent as Authorization: Bearer (observability:write).
 func WithAPIKey(apiKey string) Option { return func(c *config) { c.apiKey = apiKey } }
 
 // WithBasePath sets the path root: "/v1" (direct) or "/v1/lens" (unified edge).

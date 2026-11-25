@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { type SpanRepository } from "looptrace-core";
-import { createSpanRepository, migrateLatest } from "looptrace-core/infra";
-import { createApp } from "looptrace-api";
+import { type SpanRepository } from "@looptrace/core";
+import { createSpanRepository, migrateLatest } from "@looptrace/core/infra";
+import { createApp } from "@looptrace/api";
 import type pg from "pg";
 
 import { recordRun } from "./loopzero.js";
@@ -44,7 +44,7 @@ suite("loopzero ingest ↔ engine contract (M115)", () => {
     await migrateLatest(pool);
     app = createApp(repo);
     engineFetch = (input, init) => app.fetch(new Request(typeof input === "string" ? input : input.toString(), init));
-    client = new LensReadClient({ baseUrl: "http://engine.local", apiKey: "loopscale_live_contract", fetch: engineFetch });
+    client = new LensReadClient({ baseUrl: "http://engine.local", apiKey: "looptrace_live_contract", fetch: engineFetch });
   });
 
   beforeEach(async () => {
@@ -59,7 +59,7 @@ suite("loopzero ingest ↔ engine contract (M115)", () => {
     // Timestamps ~2 min in the past so the trace lands inside the read window.
     await recordRun(
       { messages, result: runResult },
-      { baseUrl: "http://engine.local", apiKey: "loopscale_live_contract", fetch: engineFetch, startTimeMs: Date.now() - 120_000 },
+      { baseUrl: "http://engine.local", apiKey: "looptrace_live_contract", fetch: engineFetch, startTimeMs: Date.now() - 120_000 },
     );
 
     // The run reads back as a trace with the normalized root fields.
@@ -71,7 +71,7 @@ suite("loopzero ingest ↔ engine contract (M115)", () => {
     expect(t!.totalTokens).toBe(225); // 210 + 15 from RunResult.usage
 
     // The trace detail (span tree) carries the normalized input/output on the root span.
-    const res = await engineFetch(`http://engine.local/v1/traces/${RUN}`, { headers: { authorization: "Bearer loopscale_live_contract" } });
+    const res = await engineFetch(`http://engine.local/v1/traces/${RUN}`, { headers: { authorization: "Bearer looptrace_live_contract" } });
     expect(res.status).toBe(200);
     const detail = (await res.json()) as { inputValue?: string; outputValue?: string };
     expect(detail.inputValue).toBe("List the files");
@@ -81,10 +81,10 @@ suite("loopzero ingest ↔ engine contract (M115)", () => {
   it("test_loopzero_trace_detail_has_the_tool_span", async () => {
     await recordRun(
       { messages, result: runResult },
-      { baseUrl: "http://engine.local", apiKey: "loopscale_live_contract", fetch: engineFetch, startTimeMs: Date.now() - 120_000 },
+      { baseUrl: "http://engine.local", apiKey: "looptrace_live_contract", fetch: engineFetch, startTimeMs: Date.now() - 120_000 },
     );
     // Read the full span tree via the trace-detail route and assert the Bash tool span is present + classified.
-    const res = await engineFetch(`http://engine.local/v1/traces/${RUN}`, { headers: { authorization: "Bearer loopscale_live_contract" } });
+    const res = await engineFetch(`http://engine.local/v1/traces/${RUN}`, { headers: { authorization: "Bearer looptrace_live_contract" } });
     expect(res.status).toBe(200);
     const detail = (await res.json()) as { children?: Array<{ name?: string; toolName?: string }> };
     const names = JSON.stringify(detail);

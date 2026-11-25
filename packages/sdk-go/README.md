@@ -8,7 +8,7 @@ third-party runtime dependency** (`net/http` + `encoding/json` + `context` only)
 ## Install
 
 ```sh
-go get github.com/getloopscale/loop-trace/packages/sdk-go
+go get github.com/getloopscale/looptrace/packages/sdk-go
 ```
 
 ## Usage
@@ -20,13 +20,13 @@ import (
 	"context"
 	"log"
 
-	looptrace "github.com/getloopscale/loop-trace/packages/sdk-go"
+	looptrace "github.com/getloopscale/looptrace/packages/sdk-go"
 )
 
 func main() {
 	client := looptrace.New(
 		looptrace.WithBaseURL("https://app.getloopscale.com"),
-		looptrace.WithAPIKey("loopscale_live_xxx"), // a per-tenant key (Authorization: Bearer)
+		looptrace.WithAPIKey("looptrace_live_xxx"), // a per-tenant key (Authorization: Bearer)
 	)
 
 	in, out := 1200, 340
@@ -45,13 +45,13 @@ func main() {
 
 ## Behind the unified edge
 
-Direct consumers use the default base path `/v1`. Consumers behind the LoopScale unified edge (one
-`loopscale_live_*` key, per-tenant isolation) swap the path root to `/v1/lens`:
+Direct consumers use the default base path `/v1`. Consumers behind the LoopZero unified edge (one
+`looptrace_live_*` key, per-tenant isolation) swap the path root to `/v1/lens`:
 
 ```go
 client := looptrace.New(
 	looptrace.WithBaseURL("https://app.getloopscale.com"),
-	looptrace.WithAPIKey("loopscale_live_xxx"),
+	looptrace.WithAPIKey("looptrace_live_xxx"),
 	looptrace.WithBasePath("/v1/lens"), // → POST https://app.getloopscale.com/v1/lens/runs
 )
 ```
@@ -89,7 +89,7 @@ case errors.Is(err, looptrace.ErrTransport):
 | Option | Purpose |
 |---|---|
 | `WithBaseURL(url)` | engine or edge origin (no trailing slash) |
-| `WithAPIKey(key)` | `loopscale_live_*` per-tenant key → `Authorization: Bearer` |
+| `WithAPIKey(key)` | `looptrace_live_*` per-tenant key → `Authorization: Bearer` |
 | `WithBasePath(path)` | `/v1` (direct) or `/v1/lens` (unified edge) |
 | `WithHTTPClient(hc)` | inject a custom `*http.Client` (timeouts, transport, tests) |
 | `WithStartTimeMs(ms)` | base epoch-ms forwarded to the engine mapper (deterministic spans) |

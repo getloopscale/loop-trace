@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "./app.js";
-import type { SpanRepository } from "looptrace-core";
+import type { SpanRepository } from "@looptrace/core";
 
 /**
  * looptrace#136 — a falha não pode ser anônima, e o log não pode vazar.

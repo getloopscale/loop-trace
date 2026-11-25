@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "Apache-2.0" }
 authors = [{ name = "LoopScale" }]
-keywords = ["loopscale", "observability", "otel", "agents", "llm"]
+keywords = ["looptrace", "observability", "otel", "agents", "llm"]
 # ZERO runtime dependencies — stdlib urllib + json only (ADR D2).
 dependencies = []
 

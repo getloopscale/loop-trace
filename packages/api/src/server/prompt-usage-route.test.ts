@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import type { AuthVerifier, Principal, SpanRepository } from "looptrace-core";
+import type { AuthVerifier, Principal, SpanRepository } from "@looptrace/core";
 
 import { createApp } from "./app.js";
 import { promptUsageReports } from "./metrics.js";

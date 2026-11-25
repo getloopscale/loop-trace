@@ -223,7 +223,7 @@ export interface LoopZeroRun {
 export interface RecordRunOptions {
   /** Engine or edge base URL, e.g. `https://app.getloopscale.com` (no trailing slash). */
   readonly baseUrl: string;
-  /** A `loopscale_live_*` per-tenant key. Sent as `Authorization: Bearer <apiKey>` (`observability:write`). */
+  /** A `looptrace_live_*` per-tenant key. Sent as `Authorization: Bearer <apiKey>` (`observability:write`). */
   readonly apiKey: string;
   /** Path root. Default `/v1`; consumers behind the unified edge set `/v1/lens` (the #49 fix). */
   readonly basePath?: string;

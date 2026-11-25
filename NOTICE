@@ -25,7 +25,7 @@ each under its own license:
 The Go and Python SDKs under sdk-go/ and packages/sdk-py/ depend on the
 OpenTelemetry Go and Python distributions respectively (Apache-2.0).
 
-Trademarks: "LoopScale", "LoopTrace", "looptrace", and the LoopScale logo are
+Trademarks: "LoopScale", "LoopTrace", "@looptrace", and the LoopScale logo are
 trademarks of getloopscale.com. This Apache-2.0 license does not grant
 permission to use these trademarks. See https://getloopscale.com for trademark
 policy.

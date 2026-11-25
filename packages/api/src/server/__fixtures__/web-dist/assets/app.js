@@ -1,1 +1,1 @@
-console.log("loopscale lens ui");
+console.log("looptrace ui");

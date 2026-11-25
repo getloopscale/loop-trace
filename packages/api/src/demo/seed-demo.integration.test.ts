@@ -2,8 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   type SpanRepository,
   type TraceTreeNode,
-} from "looptrace-core";
-import { createSpanRepository, migrateLatest } from "looptrace-core/infra";
+} from "@looptrace/core";
+import { createSpanRepository, migrateLatest } from "@looptrace/core/infra";
 import type pg from "pg";
 
 import { parseResourceSpans } from "../otlp/parse-resource-spans.js";

@@ -14,9 +14,9 @@
  *  - o compose de deploy puxar de um namespace diferente do que o build publica → CI verde e
  *    `403 Forbidden` só no deploy. Aconteceu de verdade no looprag (CM3).
  *
- * Quando `getloopscale/loop-runtime` migrar para `getloopscale`: apague `.github/workflows/build-publish.yml`,
- * devolva o `uses:` ao reusable e atualize este teste NO MESMO COMMIT. Se um andar sem o outro,
- * isto fica vermelho — que é o ponto.
+ * The reusable lives in `getloopscale/loopzero` and no vendored copy exists today. If a copy comes
+ * back, the `uses:` line and this test change IN THE SAME COMMIT; one moving without the other
+ * turns this red, which is the point.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -32,7 +32,10 @@ const DEPLOY_COMPOSE = resolve(REPO_ROOT, 'docker-compose.deploy.yml');
 const LOCAL_REF = 'uses: ./.github/workflows/build-publish.yml';
 const UPSTREAM_REF = 'uses: getloopscale/loopzero/.github/workflows/build-publish.yml';
 const EXPECTED_IDENTITY =
-  String.raw`^https://github\.com/getloopscale/loop-trace/\.github/workflows/build-publish\.yml@`;
+  String.raw`^https://github\.com/getloopscale/looptrace/\.github/workflows/build-publish\.yml@`;
+
+// Any GHCR namespace but the one this repository publishes to.
+const FOREIGN_GHCR_NAMESPACE = /ghcr\.io\/(?!getloopscale\/|getloopscale"|getloopscale$)/u;
 
 const read = (p: string): string => readFileSync(p, 'utf8');
 
@@ -61,10 +64,10 @@ describe('vendored build-publish', () => {
     const vendored = read(VENDORED);
     expect(
       vendored.includes(EXPECTED_IDENTITY),
-      'a cópia não fixa a identidade cosign em getloopscale/loop-trace',
+      'a cópia não fixa a identidade cosign em getloopscale/looptrace',
     ).toBe(true);
 
-    for (const foreign of ['getloopscale/loop-rag', 'getloopscale/loop-mem', 'getloopscale/loop-mcp']) {
+    for (const foreign of ['getloopscale/looprag', 'getloopscale/loopmem', 'getloopscale/loopmcp']) {
       expect(
         vendored.includes(`${foreign}/.github/workflows/build-publish`),
         `identidade cosign ainda aponta para ${foreign} — assinatura daquele repo seria ACEITA aqui`,
@@ -82,10 +85,10 @@ describe('vendored build-publish', () => {
     // não serve, e casar o arquivo inteiro sinalizaria a própria explicação como o defeito.
     const offending = vendored
       .split('\n')
-      .filter((l) => !l.trimStart().startsWith('#') && l.includes('ghcr.io/getloopscale'));
+      .filter((l) => !l.trimStart().startsWith('#') && FOREIGN_GHCR_NAMESPACE.test(l));
     expect(
       offending,
-      'linha ativa ainda aponta para ghcr.io/getloopscale — um run de getloopscale não tem push lá (403)',
+      'an active line points at a GHCR namespace other than getloopscale; a run of this repository cannot push there (403)',
     ).toEqual([]);
   });
 
@@ -97,14 +100,14 @@ describe('vendored build-publish', () => {
 
     const stale = compose
       .split('\n')
-      .filter((l) => !l.trimStart().startsWith('#') && l.includes('ghcr.io/getloopscale'));
+      .filter((l) => !l.trimStart().startsWith('#') && FOREIGN_GHCR_NAMESPACE.test(l));
     expect(
       stale,
-      'o compose de deploy puxa de ghcr.io/getloopscale — o host recebe 403 e o deploy falha com a CI verde',
+      'the deploy compose pulls from a GHCR namespace other than getloopscale; the host gets 403 and the deploy fails with CI green',
     ).toEqual([]);
 
     expect(
-      compose.includes('ghcr.io/getloopscale/loop-trace'),
+      compose.includes('ghcr.io/getloopscale/looptrace'),
       'o compose de deploy nao referencia a imagem publicada em ghcr.io/getloopscale',
     ).toBe(true);
   });

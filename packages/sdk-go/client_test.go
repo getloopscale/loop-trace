@@ -63,7 +63,7 @@ func TestRecordRunPostsBatchToV1Runs(t *testing.T) {
 
 	msgs, res := sampleRun()
 	var startMs int64 = 1_700_000_000_000
-	c := New(WithBaseURL(srv.URL), WithAPIKey("loopscale_live_x"), WithStartTimeMs(startMs))
+	c := New(WithBaseURL(srv.URL), WithAPIKey("looptrace_live_x"), WithStartTimeMs(startMs))
 	out, err := c.RecordRun(context.Background(), msgs, res)
 	if err != nil {
 		t.Fatalf("RecordRun error = %v, want nil", err)
@@ -78,8 +78,8 @@ func TestRecordRunPostsBatchToV1Runs(t *testing.T) {
 	if cap.path != "/v1/runs" {
 		t.Errorf("path = %q, want /v1/runs", cap.path)
 	}
-	if cap.authz != "Bearer loopscale_live_x" {
-		t.Errorf("Authorization = %q, want Bearer loopscale_live_x", cap.authz)
+	if cap.authz != "Bearer looptrace_live_x" {
+		t.Errorf("Authorization = %q, want Bearer looptrace_live_x", cap.authz)
 	}
 	if cap.ctype != "application/json" {
 		t.Errorf("Content-Type = %q, want application/json", cap.ctype)
@@ -315,7 +315,7 @@ func TestRecordRun_concurrent_safe(t *testing.T) {
 	defer srv.Close()
 
 	// ONE shared Client used by N goroutines (the -race detector is the oracle).
-	c := New(WithBaseURL(srv.URL), WithAPIKey("loopscale_live_shared"))
+	c := New(WithBaseURL(srv.URL), WithAPIKey("looptrace_live_shared"))
 	const n = 40
 	var wg sync.WaitGroup
 	errs := make([]error, n)

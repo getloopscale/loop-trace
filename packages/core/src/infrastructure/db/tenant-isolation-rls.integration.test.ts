@@ -168,7 +168,7 @@ suite("tenant isolation is enforced by PostgreSQL", () => {
     // every login closed. Asserted here so the exemption stays a decision rather
     // than drifting into an oversight nobody notices.
     const { rows } = await restrictedRaw.query<{ enabled: boolean }>(
-      `SELECT relrowsecurity AS enabled FROM pg_class WHERE relname = 'loopscale_api_keys'`,
+      `SELECT relrowsecurity AS enabled FROM pg_class WHERE relname = 'looptrace_api_keys'`,
     );
     expect(rows[0]?.enabled).toBe(false);
   });

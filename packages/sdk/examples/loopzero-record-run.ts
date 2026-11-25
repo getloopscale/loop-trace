@@ -4,9 +4,9 @@
  * the run to OTLP and POSTs `/v1/traces`, where the `loopzero-sdk` adapter normalizes it.
  *
  * Run against a real engine (or the unified edge, with basePath `/v1/lens`):
- *   LENS_BASE_URL=https://api.getloopscale.com LENS_API_KEY=loopscale_live_… npx tsx examples/loopzero-record-run.ts
+ *   LENS_BASE_URL=https://api.getloopscale.com LENS_API_KEY=looptrace_live_… npx tsx examples/loopzero-record-run.ts
  */
-import { recordRun, type SDKMessage, type LoopZeroRunResult } from "looptrace-sdk";
+import { recordRun, type SDKMessage, type LoopZeroRunResult } from "@looptrace/sdk";
 
 const baseUrl = process.env["LENS_BASE_URL"];
 const apiKey = process.env["LENS_API_KEY"];

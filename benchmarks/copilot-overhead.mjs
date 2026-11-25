@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * M33 copilot-overhead benchmark — measures the loopscale-side latency of the
+ * M33 copilot-overhead benchmark — measures the looptrace-side latency of the
  * `POST /v1/traces/:traceId/ask` endpoint (rate-limit check + trace read + prompt
  * assembly + response cap), with a DETERMINISTIC mock chat client so the (provider-
  * bound) LLM round-trip is excluded. Isolates what looptrace adds on top of the LLM.
@@ -31,7 +31,7 @@ function stats(xs) {
   return { mean, std, p50: pct(50), p95: pct(95) };
 }
 
-// A deterministic mock chat — returns instantly, isolating loopscale-side overhead.
+// A deterministic mock chat — returns instantly, isolating looptrace-side overhead.
 const mockChat = { ask: async () => "This step called a tool and returned a result." };
 
 async function seed(spanRepo) {
@@ -99,7 +99,7 @@ async function main() {
   const out = {
     N,
     RUNS,
-    note: "loopscale-side overhead only — mock chat client (LLM latency excluded)",
+    note: "looptrace-side overhead only — mock chat client (LLM latency excluded)",
     latency_ms: {
       p50: stats(runP50),
       p95: stats(runP95),

@@ -21,6 +21,6 @@ describe("README quickstart (M7, T2.3)", () => {
     // e2e harness (tests/e2e/fixtures/), so the README teaches the SDK calls
     // inline instead of linking a published example.
     expect(text).toContain("initLoopTrace");
-    expect(text).toContain("looptrace-sdk");
+    expect(text).toContain("@looptrace/sdk");
   });
 });

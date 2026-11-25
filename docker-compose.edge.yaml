@@ -1,9 +1,9 @@
 # Hermetic ForwardAuth edge stack for the M22 invariant-6 proof (`make e2e-edge`
-# pattern). Self-contained — NO loop-console dependency:
+# pattern). Self-contained — NO loopzero-cloud dependency:
 #
 #   client ──(X-Customer-Key: cust_<tenant>)──▶ Traefik :8090
 #                                                  │ forwardAuth → broker shim
-#                                                  │   (mints per-tenant loopscale_live_* via
+#                                                  │   (mints per-tenant looptrace_live_* via
 #                                                  │    the REAL /v1/admin/keys + bootstrap)
 #                                                  │ strip X-Customer-Key
 #                                                  ▼ Authorization: Bearer <minted>
