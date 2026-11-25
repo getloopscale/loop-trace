@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { type SpanRepository, type SDKMessage, type LoopZeroRunResult } from "looptrace-core";
-import { createSpanRepository, migrateLatest } from "looptrace-core/infra";
+import { type SpanRepository, type SDKMessage, type LoopZeroRunResult } from "@looptrace/core";
+import { createSpanRepository, migrateLatest } from "@looptrace/core/infra";
 import type pg from "pg";
 import { createApp } from "./app.js";
 

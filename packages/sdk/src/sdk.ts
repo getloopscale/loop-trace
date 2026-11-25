@@ -50,7 +50,7 @@ export function initLoopTrace(opts: InitOptions): LoopTrace {
   });
 
   return {
-    tracer: provider.getTracer("looptrace-sdk"),
+    tracer: provider.getTracer("@looptrace/sdk"),
     async shutdown(): Promise<void> {
       try {
         await provider.forceFlush();

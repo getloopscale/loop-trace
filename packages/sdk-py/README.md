@@ -31,7 +31,7 @@ outcome = record_run(
     messages,
     result,
     base_url="https://app.getloopscale.com",   # your engine origin
-    api_key="loopscale_live_...",              # a per-workspace key
+    api_key="looptrace_live_...",              # a per-workspace key
 )
 print(outcome.ok, outcome.rejected_spans)
 ```
@@ -47,7 +47,7 @@ record_run(
     result=None,              # optional terminal RunResult (usage/cost); omitted when None
     *,
     base_url,                 # engine origin, e.g. https://app.getloopscale.com
-    api_key,                  # loopscale_live_* key → Authorization: Bearer
+    api_key,                  # looptrace_live_* key → Authorization: Bearer
     base_path="/v1",          # "/v1" direct data API; "/v1/looptrace" for the unified edge
     start_time_ms=None,       # optional base epoch-ms; omitted when None
     timeout=30.0,
@@ -63,7 +63,7 @@ with a rejected count is surfaced here, **not** raised).
 For edge consumers, swap the base path — everything else is identical:
 
 ```python
-record_run(messages, base_url="https://app.getloopscale.com", api_key="loopscale_live_...", base_path="/v1/looptrace")
+record_run(messages, base_url="https://app.getloopscale.com", api_key="looptrace_live_...", base_path="/v1/looptrace")
 # → POST https://app.getloopscale.com/v1/looptrace/runs
 ```
 
@@ -96,7 +96,7 @@ python -m pytest
 **skipped** unless both env vars are set:
 
 ```bash
-LOOPTRACE_E2E_URL=http://localhost:4000 LOOPTRACE_E2E_KEY=loopscale_live_... \
+LOOPTRACE_E2E_URL=http://localhost:4000 LOOPTRACE_E2E_KEY=looptrace_live_... \
   python -m pytest tests/test_e2e_engine.py
 # optional: LOOPTRACE_E2E_BASE_PATH=/v1/looptrace to exercise the edge round-trip
 ```

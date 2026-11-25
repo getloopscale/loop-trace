@@ -4,7 +4,7 @@ import { LoopTraceReadClient } from "./client.js";
 import { LoopTraceApiError } from "./errors.js";
 
 const BASE = "https://looptrace.example.com";
-const KEY = "loopscale_live_abc123";
+const KEY = "looptrace_live_abc123";
 
 /** A mock `fetch` that records the last call and returns a canned JSON 200 (override per test). */
 function mockFetch(body: unknown, init?: { status?: number; text?: string }) {

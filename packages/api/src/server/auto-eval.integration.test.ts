@@ -5,8 +5,8 @@ import {
   spanRepoFromPool,
   evaluatorRepoFromPool,
   runMigrations,
-} from "looptrace-core/infra";
-import type { EngineDeps, Span } from "looptrace-core";
+} from "@looptrace/core/infra";
+import type { EngineDeps, Span } from "@looptrace/core";
 
 import { buildAutoEvalSweepDeps, makeEnqueueAutoEval } from "./auto-eval-wiring.js";
 import { sweepOnce } from "./auto-eval-scheduler.js";

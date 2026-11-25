@@ -2,7 +2,7 @@
  * BearerAuthVerifier — the env-key single-tenant bridge (M22). Ported from the
  * reference capability `loopmem` (`auth/bearer-verifier.ts`) with a
  * `LOOPMEM_API_KEY` → `LOOPTRACE_API_KEY` env rename + `memory:` → `looptrace:` scope
- * swap. See `loopscale-data/README.md § 3.1`.
+ * swap. See `data-plane/README.md § 3.1`.
  *
  * Fail-closed sentinel (EC-1): empty/whitespace env value ⇒ auth required, no
  * token accepts; only `undefined` env ⇒ auth disabled. Constant-time compare with
@@ -17,7 +17,7 @@ import {
   type Principal,
   DEFAULT_OWNER_USER_ID,
   DEFAULT_WORKSPACE_ID,
-} from "looptrace-core";
+} from "@looptrace/core";
 
 const LOOPTRACE_API_KEY_ENV = "LOOPTRACE_API_KEY";
 

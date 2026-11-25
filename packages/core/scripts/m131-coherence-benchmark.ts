@@ -6,7 +6,7 @@
  * Run (key via env only — never committed):
  *   LOOPTRACE_PG_URI=... LOOPTRACE_JUDGE_BASE_URL=https://api.openai.com/v1 \
  *   LOOPTRACE_JUDGE_MODEL=gpt-4o-mini LOOPTRACE_JUDGE_API_KEY=sk-... \
- *   pnpm --filter looptrace-core exec tsx scripts/m131-coherence-benchmark.ts
+ *   pnpm --filter @looptrace/core exec tsx scripts/m131-coherence-benchmark.ts
  */
 import { fileURLToPath } from "node:url";
 import { drizzle } from "drizzle-orm/node-postgres";

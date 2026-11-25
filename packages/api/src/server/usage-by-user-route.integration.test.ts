@@ -18,8 +18,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type pg from "pg";
 
-import { MAX_OFFSET, type AuthVerifier, type Principal } from "looptrace-core";
-import { createSpanRepository, migrateLatest } from "looptrace-core/infra";
+import { MAX_OFFSET, type AuthVerifier, type Principal } from "@looptrace/core";
+import { createSpanRepository, migrateLatest } from "@looptrace/core/infra";
 import { createApp } from "./app.js";
 import { usageByUserReports } from "./metrics.js";
 

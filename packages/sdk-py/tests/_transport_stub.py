@@ -17,7 +17,7 @@ class Base(TypedDict):
     api_key: str
 
 
-BASE: Base = {"base_url": "http://engine.test", "api_key": "loopscale_live_x"}
+BASE: Base = {"base_url": "http://engine.test", "api_key": "looptrace_live_x"}
 
 
 @dataclass

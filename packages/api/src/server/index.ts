@@ -20,15 +20,15 @@ import {
   EvaluatorRunJobRegistry,
   DEFAULT_WORKSPACE_ID,
   type EngineDeps,
-} from "looptrace-core";
-import { createProviderClients } from "looptrace-core/provider";
+} from "@looptrace/core";
+import { createProviderClients } from "@looptrace/core/provider";
 import {
   migrateLatest,
   evaluatorRepoFromPool,
   createPool,
   spanRepoFromPool,
   tenantScopedPool,
-} from "looptrace-core/infra";
+} from "@looptrace/core/infra";
 import type pg from "pg";
 
 import { createApp } from "./app.js";
@@ -77,7 +77,7 @@ export async function bootstrap(
   const pool = tenantScopedPool(rawPool);
   const repo = spanRepoFromPool(pool);
   // M22: in multi-tenant mode (LOOPTRACE_REQUIRE_CREDENTIAL) resolve a Principal from
-  // the per-tenant `loopscale_api_keys` table; single-tenant dev collapses to `default`.
+  // the per-tenant `looptrace_api_keys` table; single-tenant dev collapses to `default`.
   const requireCredential = parseRequireCredentialEnv(
     process.env["LOOPTRACE_REQUIRE_CREDENTIAL"],
   );

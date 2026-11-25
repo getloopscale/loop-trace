@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Span, SpanRepository } from "looptrace-core";
+import type { Span, SpanRepository } from "@looptrace/core";
 
 import { createApp } from "./app.js";
 import { autoEvalEnqueueFailures } from "./metrics.js";

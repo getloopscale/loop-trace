@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { type SpanRepository } from "looptrace-core";
-import { createSpanRepository, migrateLatest } from "looptrace-core/infra";
-import { createApp } from "looptrace-api";
+import { type SpanRepository } from "@looptrace/core";
+import { createSpanRepository, migrateLatest } from "@looptrace/core/infra";
+import { createApp } from "@looptrace/api";
 import type pg from "pg";
 
 import { LoopTraceReadClient } from "./client.js";
@@ -14,7 +14,7 @@ import { LoopTraceApiError } from "./errors.js";
  * a socket while exercising the exact handler → repo → DB → envelope path a customer hits. Gated on
  * LOOPTRACE_PG_URI like the rest of the integration suite.
  *
- * The `loopscale_live_*` per-tenant auth + scope enforcement is proven end-to-end at the edge (M40
+ * The `looptrace_live_*` per-tenant auth + scope enforcement is proven end-to-end at the edge (M40
  * ForwardAuth e2e); here the engine runs single-tenant (default workspace) so the focus is the
  * request/response shape round-trip + the real `{code,message}` error envelope.
  */
@@ -38,7 +38,7 @@ suite("LoopTraceReadClient ↔ engine contract (M105)", () => {
       app.fetch(new Request(typeof input === "string" ? input : input.toString(), init));
     client = new LoopTraceReadClient({
       baseUrl: "http://engine.local",
-      apiKey: "loopscale_live_contract_test",
+      apiKey: "looptrace_live_contract_test",
       fetch: engineFetch,
     });
   });

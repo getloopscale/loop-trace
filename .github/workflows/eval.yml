@@ -81,7 +81,7 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
-      # BUILD ANTES DE RODAR, não por zelo: o CLI importa `looptrace-core` pelo `dist/`, e num
+      # BUILD ANTES DE RODAR, não por zelo: o CLI importa `@looptrace/core` pelo `dist/`, e num
       # checkout limpo esse `dist/` não existe. Mesma razão pela qual o `Build` precede o `Lint` no
       # ci.yml — lá as regras type-aware resolviam para `any`; aqui o import simplesmente não existe.
       - name: Build

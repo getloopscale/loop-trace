@@ -139,7 +139,7 @@ jobs:
   # eles em `.github/` não retorne nada, e prosa histórica contando o grep seria uma falha do gate
   # por uma razão sem valor — mas afrouxar o grep para tolerar comentários seria pior, porque um uso
   # real comentado-e-descomentado passaria igual.) Foi substituído por um reconciliador PULL que
-  # vive em `loopscale-workspace/dev/looptrace/` e roda NO host por systemd timer.
+  # vive em `loopzero-workspace/dev/looptrace/` e roda NO host por systemd timer.
   #
   # DUAS RAZÕES, e a primeira não se desfaz depois:
   #   1. Este repositório é Apache-2.0 e vai ser publicado. Um repo público não carrega IP, caminho,

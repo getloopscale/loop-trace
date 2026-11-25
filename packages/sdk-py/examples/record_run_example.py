@@ -1,4 +1,4 @@
-# Minimal LoopTrace run recording. Run: LOOPTRACE_URL=... LOOPTRACE_KEY=loopscale_live_... python record_run_example.py
+# Minimal LoopTrace run recording. Run: LOOPTRACE_URL=... LOOPTRACE_KEY=looptrace_live_... python record_run_example.py
 import os
 
 from looptrace_sdk import SDKMessage, record_run
