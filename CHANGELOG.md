@@ -314,7 +314,7 @@ project adheres to [Semantic Versioning](https://semver.org/).
 ## [0.49.1] - 2026-07-18
 
 ### Fixed
-- Web: the `@looptrace/web` dashboard compiles again — its dashboard components now come from **`@getloopscale/ui`** (`^0.28.2`), the LoopZero design system that owns them, instead of `loopzero-ui`. The `loopzero-ui` `1.x` line is a different product (an agent/chat UI kit) that dropped the dashboard component set the web bundle is built on, so the `^1.3.2` bump broke `web` typecheck with 37 `TS2305` "no exported member" errors (+63 cascading implicit-`any`). Migrated every production import of `DataTable`/`DataTableColumn`/`DataTableSort`/`Timestamp`/`Badge`/`Tabs`/`StatTile`/`TopNav`/`Sidebar`/`Dialog`/`Skeleton` to `@getloopscale/ui`; `loopzero-ui` (`^1.3.2`) is retained only for the `ThemeProvider`/`violetForge` theme used in `main.tsx` + test render wrappers. `web` typecheck/lint/build + 309 tests all green. (#55)
+- Web: the `@looptrace/web` dashboard compiles again — its dashboard components now come from **`@getloopscale/ui`** (`^0.28.2`), the LoopZero design system that owns them, instead of `@getloopscale/ui`. The `@getloopscale/ui` `1.x` line is a different product (an agent/chat UI kit) that dropped the dashboard component set the web bundle is built on, so the `^1.3.2` bump broke `web` typecheck with 37 `TS2305` "no exported member" errors (+63 cascading implicit-`any`). Migrated every production import of `DataTable`/`DataTableColumn`/`DataTableSort`/`Timestamp`/`Badge`/`Tabs`/`StatTile`/`TopNav`/`Sidebar`/`Dialog`/`Skeleton` to `@getloopscale/ui`; `@getloopscale/ui` (`^1.3.2`) is retained only for the `ThemeProvider`/`violetForge` theme used in `main.tsx` + test render wrappers. `web` typecheck/lint/build + 309 tests all green. (#55)
 
 ## [0.49.0] - 2026-07-18
 
@@ -626,26 +626,26 @@ project adheres to [Semantic Versioning](https://semver.org/).
 ## [0.20.0] - 2026-06-23
 
 ### Added
-- Sessions list + metrics dashboard redesign (Arize): the sessions list becomes a dense `loopzero-ui` DataTable led by the session's first user message (first message · messages · duration · tokens · cost · start · end), and the metrics view becomes the "Pinned Charts" dashboard — Traffic / Span Latency / Tokens / Cost stat-cards with a global Line / Stacked-bar / Distribution chart-type toggle, north-star metrics re-homed into it. The first message is derived from the earliest trace's root span via a query-only enrichment of `GET /v1/sessions` (no schema migration); charts reuse the existing M11 series with zero new dependency (M20)
+- Sessions list + metrics dashboard redesign (Arize): the sessions list becomes a dense `@getloopscale/ui` DataTable led by the session's first user message (first message · messages · duration · tokens · cost · start · end), and the metrics view becomes the "Pinned Charts" dashboard — Traffic / Span Latency / Tokens / Cost stat-cards with a global Line / Stacked-bar / Distribution chart-type toggle, north-star metrics re-homed into it. The first message is derived from the earliest trace's root span via a query-only enrichment of `GET /v1/sessions` (no schema migration); charts reuse the existing M11 series with zero new dependency (M20)
 
 ## [0.19.0] - 2026-06-23
 
 ### Added
-- Trace detail 3-pane: the trace view is now an Arize-style 3-pane layout — a waterfall span tree (left) selects a span that drives a tabbed info panel (Trace Info / Attributes / Events, center) and an always-visible Input/Output panel (right, XSS-safe markdown). Built by recomposing the existing M10 tree + M12 markdown/JSON primitives on `loopzero-ui` Tabs; replay/keyboard navigation, the session link, cost, and tags are preserved. Zero new dependency, no backend change (M19)
+- Trace detail 3-pane: the trace view is now an Arize-style 3-pane layout — a waterfall span tree (left) selects a span that drives a tabbed info panel (Trace Info / Attributes / Events, center) and an always-visible Input/Output panel (right, XSS-safe markdown). Built by recomposing the existing M10 tree + M12 markdown/JSON primitives on `@getloopscale/ui` Tabs; replay/keyboard navigation, the session link, cost, and tags are preserved. Zero new dependency, no backend change (M19)
 
 ## [0.18.0] - 2026-06-23
 
 ### Added
-- Traces list redesign: the executions list is now an Arize-style dense table (`loopzero-ui` DataTable) with kind badges, status, model, input/output previews, start/end, latency, tokens and cost — sortable via the column headers — topped by a 24h summary strip (traffic / latency p95 / tokens / cost sparklines). `GET /v1/traces` list items are enriched (model, cost, root operation/tool signals, end time, input/output preview) derived from the trace's root span + existing columns with no schema migration; the semantic kind badge is classified client-side. M9 filters/export and the M16 auto-refresh are preserved (M18)
+- Traces list redesign: the executions list is now an Arize-style dense table (`@getloopscale/ui` DataTable) with kind badges, status, model, input/output previews, start/end, latency, tokens and cost — sortable via the column headers — topped by a 24h summary strip (traffic / latency p95 / tokens / cost sparklines). `GET /v1/traces` list items are enriched (model, cost, root operation/tool signals, end time, input/output preview) derived from the trace's root span + existing columns with no schema migration; the semantic kind badge is classified client-side. M9 filters/export and the M16 auto-refresh are preserved (M18)
 
 ## [0.17.0] - 2026-06-23
 
 ### Added
-- Design-system app shell: the Trace Explorer is rebuilt on the `loopzero-ui` design system (Violet Forge, dark) with a persistent left sidebar (Executions / Sessions / Dashboards / Metrics / Tools / Cost), a top bar, and an Arize-style project-view tab strip (Traces / Spans / Agent Graph / Agent Path), so every view now lives inside one consistent dark shell instead of ad-hoc per-page headers. All existing views and behavior (including the M16 auto-refresh control) are preserved; Spans / Agent Graph / Agent Path show a placeholder until their milestone. First milestone of the V3 UX track (M17)
+- Design-system app shell: the Trace Explorer is rebuilt on the `@getloopscale/ui` design system (Violet Forge, dark) with a persistent left sidebar (Executions / Sessions / Dashboards / Metrics / Tools / Cost), a top bar, and an Arize-style project-view tab strip (Traces / Spans / Agent Graph / Agent Path), so every view now lives inside one consistent dark shell instead of ad-hoc per-page headers. All existing views and behavior (including the M16 auto-refresh control) are preserved; Spans / Agent Graph / Agent Path show a placeholder until their milestone. First milestone of the V3 UX track (M17)
 
 
 ### Security
-- Cleared GHSA-vqpr-j7v3-hqw9 (valibot `EMOJI_REGEX` ReDoS, HIGH) pulled transitively by `loopzero-ui`: forced the patched `valibot` (≥1.2.0) across the tree via a `pnpm-workspace.yaml` override (M17)
+- Cleared GHSA-vqpr-j7v3-hqw9 (valibot `EMOJI_REGEX` ReDoS, HIGH) pulled transitively by `@getloopscale/ui`: forced the patched `valibot` (≥1.2.0) across the tree via a `pnpm-workspace.yaml` override (M17)
 
 ## [0.16.0] - 2026-06-23
 

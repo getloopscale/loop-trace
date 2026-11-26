@@ -23,7 +23,7 @@ const COMMANDS: Command[] = [
 ];
 
 /**
- * Cmd/Ctrl+K command palette (M-UX). A controlled `loopzero-ui` Dialog (Radix —
+ * Cmd/Ctrl+K command palette (M-UX). A controlled `@getloopscale/ui` Dialog (Radix —
  * focus trap, Esc-to-close, and focus-return are handled by the primitive) hosting
  * a fuzzy-filtered command list. The global key listener only fires on the
  * Cmd/Ctrl+K chord, so it never hijacks normal typing. "Open trace by ID" switches
