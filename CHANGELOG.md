@@ -14,6 +14,7 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `key_prefix` of an API key holds the two characters that tell keys apart. It was cut at 12 characters, and since the keys start with `looptrace_live_` every key showed `looptrace_li`. Migration `0034_api_key_prefix_width` widens the column. Keys minted earlier keep the cut text.
 - `POST /v1/admin/keys` no longer answers `500` when the database role is not a superuser. The mint declares the workspace it creates, so the row-level security policy on `workspaces` admits it. (#11)
 - The published image reports its build: `GET /v1/version` answers the branch or tag, the commit and the commit time, where it answered `dev` and `unknown`. (#11)
 

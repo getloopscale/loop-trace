@@ -22,6 +22,9 @@ import { constantTimeEqual } from "../auth/scope-verifier.js";
 import type { AuthPool } from "../auth/api-key-verifier.js";
 
 const PREFIX = "looptrace_live_";
+// The masked form shown in lists is the product prefix plus this many characters of the random
+// part. Derived from PREFIX so a longer prefix cannot swallow the random part.
+const MASKED_RANDOM_CHARS = 2;
 const VALID_SCOPES = new Set([
   "observability:read",
   "observability:write",
@@ -78,10 +81,10 @@ async function resolveCaller(
   return { workspaceId: row.workspace_id, scopes };
 }
 
-function newKey(): { secret: string; hash: string; prefix: string } {
+export function newKey(): { secret: string; hash: string; prefix: string } {
   const secret = PREFIX + randomBytes(32).toString("base64url");
   const hash = createHash("sha256").update(secret).digest("hex");
-  return { secret, hash, prefix: secret.slice(0, 12) };
+  return { secret, hash, prefix: secret.slice(0, PREFIX.length + MASKED_RANDOM_CHARS) };
 }
 function newId(): string {
   return `apk-${randomBytes(8).toString("hex")}`;
