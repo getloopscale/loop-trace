@@ -19,7 +19,7 @@ export interface AgentSpan {
   setProvider(provider: string): AgentSpan;
   setUsage(usage: { inputTokens?: number; outputTokens?: number }): AgentSpan;
   /**
-   * Attach the span's input text (`input.value`). REDACTION NOTE (M12 D5): Lens
+   * Attach the span's input text (`input.value`). REDACTION NOTE (M12 D5): LoopTrace
    * stores whatever you send and caps it at ingest — redact secrets/PII here,
    * client-side, before calling this.
    */

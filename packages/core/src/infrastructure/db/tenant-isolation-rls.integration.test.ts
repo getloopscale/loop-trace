@@ -27,7 +27,7 @@ import { WorkspaceScopeError, withWorkspaceScope } from "./workspace-scope.js";
 const PG_URI = process.env["LOOPTRACE_PG_URI"];
 const suite = PG_URI ? describe : describe.skip;
 
-const APP_ROLE = "lens_app_rls_test";
+const APP_ROLE = "looptrace_app_rls_test";
 const APP_PASSWORD = "rls-test";
 const WS_A = "ws-rls-a";
 const WS_B = "ws-rls-b";

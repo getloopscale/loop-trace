@@ -6,7 +6,7 @@ import { LIST_TRACES_LIMIT_CAP } from "@looptrace/core";
 // with their looptrace_live_* key. This asserts the doc exists and covers the load-bearing contract
 // (endpoint, auth, filters, the cap, response shape) — a doc has no runtime behavior to unit-test.
 describe("read API doc (M56)", () => {
-  const path = "docs/lens-read-api.md"; // relative to the repo root (vitest cwd)
+  const path = "docs/looptrace-read-api.md"; // relative to the repo root (vitest cwd)
 
   it("test_read_api_doc_present_and_covers_the_contract", () => {
     expect(existsSync(path)).toBe(true);

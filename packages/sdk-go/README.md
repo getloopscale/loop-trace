@@ -46,13 +46,13 @@ func main() {
 ## Behind the unified edge
 
 Direct consumers use the default base path `/v1`. Consumers behind the LoopZero unified edge (one
-`looptrace_live_*` key, per-tenant isolation) swap the path root to `/v1/lens`:
+`looptrace_live_*` key, per-tenant isolation) swap the path root to `/v1/looptrace`:
 
 ```go
 client := looptrace.New(
 	looptrace.WithBaseURL("https://app.getloopscale.com"),
 	looptrace.WithAPIKey("looptrace_live_xxx"),
-	looptrace.WithBasePath("/v1/lens"), // → POST https://app.getloopscale.com/v1/lens/runs
+	looptrace.WithBasePath("/v1/looptrace"), // → POST https://app.getloopscale.com/v1/looptrace/runs
 )
 ```
 
@@ -90,7 +90,7 @@ case errors.Is(err, looptrace.ErrTransport):
 |---|---|
 | `WithBaseURL(url)` | engine or edge origin (no trailing slash) |
 | `WithAPIKey(key)` | `looptrace_live_*` per-tenant key → `Authorization: Bearer` |
-| `WithBasePath(path)` | `/v1` (direct) or `/v1/lens` (unified edge) |
+| `WithBasePath(path)` | `/v1` (direct) or `/v1/looptrace` (unified edge) |
 | `WithHTTPClient(hc)` | inject a custom `*http.Client` (timeouts, transport, tests) |
 | `WithStartTimeMs(ms)` | base epoch-ms forwarded to the engine mapper (deterministic spans) |
 

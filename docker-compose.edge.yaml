@@ -7,7 +7,7 @@
 #                                                  │    the REAL /v1/admin/keys + bootstrap)
 #                                                  │ strip X-Customer-Key
 #                                                  ▼ Authorization: Bearer <minted>
-#                                               lens api (multi-tenant, fail-closed)
+#                                               looptrace api (multi-tenant, fail-closed)
 #                                                  ▼
 #                                               postgres
 #

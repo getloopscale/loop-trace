@@ -1,7 +1,7 @@
 /**
  * Scope hierarchy — implication between API-key scopes (M22). Ported from the
  * reference capability `loopmem` (`auth/scope-hierarchy.ts`) with a
- * `memory:` → `lens:` swap — see `data-plane/README.md § 3.3`.
+ * `memory:` → `looptrace:` swap — see `data-plane/README.md § 3.3`.
  *
  * The only implication is `observability:platform-admin ⊇ observability:admin` — the platform
  * credential the loopzero-cloud gateway uses to provision per-tenant keys must reach

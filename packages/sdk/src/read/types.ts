@@ -57,7 +57,7 @@ export type SessionDetailResponse = Schemas["SessionDetailResponse"];
 /** `GET /v1/labeling-queue` — a server-paginated queue page `{ items, total, page, pageSize }`. */
 export type LabelingQueuePage = Schemas["LabelingQueuePage"];
 
-/** Options for {@link LensReadClient.listTraces} — map to snake_case query params. */
+/** Options for {@link LoopTraceReadClient.listTraces} — map to snake_case query params. */
 export interface ListTracesOptions {
   status?: string;
   model?: string;
@@ -67,7 +67,7 @@ export interface ListTracesOptions {
   sessionId?: string;
 }
 
-/** Options for {@link LensReadClient.listSessions}. */
+/** Options for {@link LoopTraceReadClient.listSessions}. */
 export interface ListSessionsOptions {
   limit?: number;
   offset?: number;
@@ -102,12 +102,12 @@ export interface MetricsRangeOptions {
   range?: string;
 }
 
-/** Options for {@link LensReadClient.getSpanAttributes} — omit `key` for the top keys; set it for that key's values. */
+/** Options for {@link LoopTraceReadClient.getSpanAttributes} — omit `key` for the top keys; set it for that key's values. */
 export interface SpanAttributesOptions {
   key?: string;
 }
 
-/** Options for {@link LensReadClient.listLabelingQueue} — server-paginated + optional status filter. */
+/** Options for {@link LoopTraceReadClient.listLabelingQueue} — server-paginated + optional status filter. */
 export interface ListLabelingQueueOptions {
   page?: number;
   pageSize?: number;
@@ -199,7 +199,7 @@ export interface MonitorBody {
 }
 /** A stored guard (`enabled` is always emitted by the engine). */
 export type MonitorRecord = MonitorBody & { id: string; createdAt: string; enabled: boolean };
-/** Options for {@link LensReadClient.runEvaluator} — scope the run to specific traces / a limit. */
+/** Options for {@link LoopTraceReadClient.runEvaluator} — scope the run to specific traces / a limit. */
 export interface RunEvaluatorBody {
   traceIds?: string[];
   limit?: number;

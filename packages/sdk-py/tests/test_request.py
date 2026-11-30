@@ -27,10 +27,10 @@ def test_base_path_swap_changes_only_the_url() -> None:
     default_t = CapturingTransport()
     edge_t = CapturingTransport()
     record_run([], transport=default_t, **BASE)
-    record_run([], transport=edge_t, base_path="/v1/lens", **BASE)
+    record_run([], transport=edge_t, base_path="/v1/looptrace", **BASE)
 
     assert default_t.last["url"] == "http://engine.test/v1/runs"
-    assert edge_t.last["url"] == "http://engine.test/v1/lens/runs"
+    assert edge_t.last["url"] == "http://engine.test/v1/looptrace/runs"
     # Everything except the URL is identical.
     assert default_t.last["headers"] == edge_t.last["headers"]
     assert default_t.last["body"] == edge_t.last["body"]

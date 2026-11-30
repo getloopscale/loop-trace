@@ -70,7 +70,7 @@ DECLARE
     -- SELECT-only cross-workspace policy would close it without the circularity.
 
 BEGIN
-    SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'lens_worker') INTO has_worker;
+    SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'looptrace_worker') INTO has_worker;
 
     FOREACH t IN ARRAY scoped_tables LOOP
         IF NOT EXISTS (
@@ -95,7 +95,7 @@ BEGIN
         IF has_worker THEN
             EXECUTE format($f$
                 CREATE POLICY %I ON public.%I
-                  TO lens_worker
+                  TO looptrace_worker
                   USING (true) WITH CHECK (true)
             $f$, t || '_worker_cross_workspace', t);
         END IF;
@@ -119,9 +119,9 @@ BEGIN
           WITH CHECK (id = current_setting('app.workspace_id', true));
 
         DROP POLICY IF EXISTS workspaces_worker_cross_workspace ON public.workspaces;
-        IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'lens_worker') THEN
+        IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'looptrace_worker') THEN
             CREATE POLICY workspaces_worker_cross_workspace ON public.workspaces
-              TO lens_worker USING (true) WITH CHECK (true);
+              TO looptrace_worker USING (true) WITH CHECK (true);
         END IF;
     END IF;
 END $$;

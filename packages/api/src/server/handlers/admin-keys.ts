@@ -114,7 +114,7 @@ export async function createKeyHandler(
   }
   let expiresAt: string | null = null;
   if (body.expires_at !== undefined) {
-    // Strict ISO-8601 datetime (LENS-AUTH-3): `Date.parse` alone accepts loose
+    // Strict ISO-8601 datetime (LOOPTRACE-AUTH-3): `Date.parse` alone accepts loose
     // formats like "Jan 1 2027", contradicting the "ISO datetime" contract. Require
     // the canonical shape AND a real parse before normalizing.
     if (
@@ -172,7 +172,7 @@ export async function createKeyHandler(
   const KEY_SQL = `INSERT INTO looptrace_api_keys (id, subject, tenant_id, workspace_id, key_name, key_hash, key_prefix, scopes, expires_at)
      VALUES ($1, $2, 'self', $3, $4, $5, $6, $7::jsonb, $8)`;
   const keyParams = [id, targetWorkspace, targetWorkspace, name, hash, prefix, JSON.stringify(scopesIn), expiresAt];
-  // Atomic (LENS-AUTH-4): the workspace upsert + key insert run in ONE transaction
+  // Atomic (LOOPTRACE-AUTH-4): the workspace upsert + key insert run in ONE transaction
   // so a failed key insert never leaves an orphan workspace row. Falls back to two
   // sequential queries when the pool can't pin a connection (e.g. a test stub).
   if (pool.connect !== undefined) {

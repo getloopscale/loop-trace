@@ -72,7 +72,7 @@ async function main() {
   await pool.query(
     `INSERT INTO looptrace_api_keys (id, subject, tenant_id, workspace_id, key_name, key_hash, key_prefix, scopes)
      VALUES ($1,'bench','self','bench-ws','bench',$2,$3,$4::jsonb)`,
-    [id, hash, secret.slice(0, 12), JSON.stringify(["lens:read", "lens:write"])],
+    [id, hash, secret.slice(0, 12), JSON.stringify(["looptrace:read", "looptrace:write"])],
   );
 
   const authed = createApp(repo, undefined, {

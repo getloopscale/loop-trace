@@ -270,7 +270,7 @@ suite("M22 cross-tenant isolation (integration)", () => {
   });
 
   it("test_kind_chain_does_not_leak_on_span_id_collision", async () => {
-    // LENS-M22-001 direct regression. The derived `kind:chain` is "a span with NO
+    // LOOPTRACE-M22-001 direct regression. The derived `kind:chain` is "a span with NO
     // model/tool/operation signal that HAS children". A's parent "p" (no model) has a
     // child "c" in A → A's trace is chain. B ingests a span whose parent_span_id == "p"
     // (a deliberate cross-tenant span_id collision). The chain EXISTS is now

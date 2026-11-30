@@ -3,15 +3,15 @@
  * Feed the buffered `SDKMessage` stream (+ the terminal `RunResult`) to `recordRun`; it translates
  * the run to OTLP and POSTs `/v1/traces`, where the `loopzero-sdk` adapter normalizes it.
  *
- * Run against a real engine (or the unified edge, with basePath `/v1/lens`):
- *   LENS_BASE_URL=https://api.getloopscale.com LENS_API_KEY=looptrace_live_… npx tsx examples/loopzero-record-run.ts
+ * Run against a real engine (or the unified edge, with basePath `/v1/looptrace`):
+ *   LOOPTRACE_BASE_URL=https://api.getloopscale.com LOOPTRACE_API_KEY=looptrace_live_… npx tsx examples/loopzero-record-run.ts
  */
 import { recordRun, type SDKMessage, type LoopZeroRunResult } from "@looptrace/sdk";
 
-const baseUrl = process.env["LENS_BASE_URL"];
-const apiKey = process.env["LENS_API_KEY"];
+const baseUrl = process.env["LOOPTRACE_BASE_URL"];
+const apiKey = process.env["LOOPTRACE_API_KEY"];
 if (!baseUrl || !apiKey) {
-  console.log("Set LENS_BASE_URL and LENS_API_KEY to run this example against a real engine. Skipping.");
+  console.log("Set LOOPTRACE_BASE_URL and LOOPTRACE_API_KEY to run this example against a real engine. Skipping.");
   process.exit(0);
 }
 
@@ -26,5 +26,5 @@ const messages: SDKMessage[] = [
 ];
 const result: LoopZeroRunResult = { usage: { inputTokens: 210, outputTokens: 15 }, cost: { totalUsd: 0.0031 } };
 
-await recordRun({ messages, result }, { baseUrl, apiKey /*, basePath: "/v1/lens" for the edge */ });
+await recordRun({ messages, result }, { baseUrl, apiKey /*, basePath: "/v1/looptrace" for the edge */ });
 console.log(`Recorded run ${runId} to LoopTrace — open it in the Traces screen.`);

@@ -11,7 +11,7 @@ import {
 import { createApp } from "@looptrace/api";
 import type pg from "pg";
 
-import { LensReadClient } from "./client.js";
+import { LoopTraceReadClient } from "./client.js";
 
 /**
  * M114 — the advanced-write contract proof. Drives the M111/M112 methods against the REAL engine
@@ -24,11 +24,11 @@ import { LensReadClient } from "./client.js";
 const PG_URI = process.env["LOOPTRACE_PG_URI"];
 const suite = PG_URI ? describe : describe.skip;
 
-suite("LensReadClient advanced-write contract (M114)", () => {
+suite("LoopTraceReadClient advanced-write contract (M114)", () => {
   let app: ReturnType<typeof createApp>;
   let repo: SpanRepository;
   let pool: pg.Pool;
-  let client: LensReadClient;
+  let client: LoopTraceReadClient;
 
   beforeAll(async () => {
     const made = createSpanRepository(PG_URI as string);
@@ -46,7 +46,7 @@ suite("LensReadClient advanced-write contract (M114)", () => {
     );
     const engineFetch: typeof fetch = (input, init) =>
       app.fetch(new Request(typeof input === "string" ? input : input.toString(), init));
-    client = new LensReadClient({
+    client = new LoopTraceReadClient({
       baseUrl: "http://engine.local",
       apiKey: "looptrace_live_contract_test",
       fetch: engineFetch,

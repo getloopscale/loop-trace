@@ -1,6 +1,6 @@
 /**
  * Hono bearer-auth middleware factory (M22). Ported from the reference capability
- * `loopmem` (`auth/middleware.ts`) with a `memory:` → `lens:` scope swap. See
+ * `loopmem` (`auth/middleware.ts`) with a `memory:` → `looptrace:` scope swap. See
  * `data-plane/README.md § 3.1`/`§ 3.3`/`§ 3.4`.
  *
  * Resolves a {@link Principal} from the credential and sets it on context; handlers

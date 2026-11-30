@@ -12,7 +12,7 @@ Call the API through the LoopZero unified edge with a customer API key:
 Authorization: Bearer looptrace_live_...
 ```
 
-- The edge (`/v1/lens`) strips your customer key and mints a **per-tenant** gateway key (Model B), so
+- The edge (`/v1/looptrace`) strips your customer key and mints a **per-tenant** gateway key (Model B), so
   the service only ever sees a workspace-scoped credential — **you can only read your own workspace's
   traces** (cross-tenant access is impossible, not merely denied).
 - The **`observability:read`** scope is required. A key without it is `403` on every read verb; the
@@ -24,7 +24,7 @@ Authorization: Bearer looptrace_live_...
 Returns the newest-first trace list for your workspace, honoring the filter params below.
 
 ```
-GET https://<your-edge-host>/v1/lens/traces?status=error&model=claude-opus-4-8&limit=500
+GET https://<your-edge-host>/v1/looptrace/traces?status=error&model=claude-opus-4-8&limit=500
 Authorization: Bearer looptrace_live_...
 ```
 
@@ -52,8 +52,8 @@ An invalid numeric value (e.g. a non-number `min_cost_usd`) returns `400`. An in
 `limit` is **capped at 500 rows per request**. To pull more than 500, page with `offset`:
 
 ```
-GET /v1/lens/traces?status=error&limit=500&offset=0
-GET /v1/lens/traces?status=error&limit=500&offset=500
+GET /v1/looptrace/traces?status=error&limit=500&offset=0
+GET /v1/looptrace/traces?status=error&limit=500&offset=500
 ...
 ```
 
@@ -94,13 +94,13 @@ same columns (formula-injection-safe + RFC-4180).
 
 ## Related endpoints
 
-Same per-tenant edge + auth (`looptrace_live_*` + `observability:read`); the `/v1/lens` prefix is the edge
+Same per-tenant edge + auth (`looptrace_live_*` + `observability:read`); the `/v1/looptrace` prefix is the edge
 route (the looptrace paths are `/v1/traces/:id`, etc.):
 
-- `GET /v1/lens/traces/:id` — the reconstructed span tree for one trace.
-- `GET /v1/lens/traces/:id/cost` — the per-trace cost summary.
-- `GET /v1/lens/metrics/observability?range=` — time-series traffic / error-rate / latency / cost-by-model.
-- `GET /v1/lens/analytics/usage-by-user?days=&limit=&offset=` — token and cost consumption grouped by
+- `GET /v1/looptrace/traces/:id` — the reconstructed span tree for one trace.
+- `GET /v1/looptrace/traces/:id/cost` — the per-trace cost summary.
+- `GET /v1/looptrace/metrics/observability?range=` — time-series traffic / error-rate / latency / cost-by-model.
+- `GET /v1/looptrace/analytics/usage-by-user?days=&limit=&offset=` — token and cost consumption grouped by
   **end user** (M140). See below.
 
 ### `GET /v1/analytics/usage-by-user` — consumption per end user
@@ -142,7 +142,7 @@ Three things worth knowing before you act on the numbers:
 
 ## Dashboard equivalent (browser session)
 
-The LoopZero dashboard reaches the same data through a **BFF** at `GET /v1/dashboard/lens/traces?<same
+The LoopZero dashboard reaches the same data through a **BFF** at `GET /v1/dashboard/looptrace/traces?<same
 params>`, authenticated by a **browser session JWT** (not a `looptrace_live_*` key). The filter contract is
 identical; the difference is only the auth surface (session JWT vs. customer API key). Programmatic
-customers use `GET /v1/lens/traces` with a `looptrace_live_*` key as documented above.
+customers use `GET /v1/looptrace/traces` with a `looptrace_live_*` key as documented above.

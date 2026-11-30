@@ -1,18 +1,18 @@
 /**
- * `LensReadClient` — the typed read/write surface of `@looptrace/sdk` (M103).
+ * `LoopTraceReadClient` — the typed read/write surface of `@looptrace/sdk` (M103).
  *
  * One typed method per route. Responses are typed from the generated OpenAPI
  * (`../__generated__/openapi.ts`) for zod-backed routes, or hand-authored (drift-guarded by a contract
  * test) for the bare-`c.json` routes; requests map a small typed options object to the snake_case query.
  *
  * The shared HTTP transport (constructor, edge-safe URL composition, bounded-retry `send`/`request`,
- * typed error mapping) lives in {@link LensReadTransport} (`./transport.ts`, split out in M117 to keep
+ * typed error mapping) lives in {@link LoopTraceReadTransport} (`./transport.ts`, split out in M117 to keep
  * this file under the size budget). This class extends it and adds one public method per route.
  *
  * Auth is a `looptrace_live_*` key sent as `Authorization: Bearer <key>`; the per-tenant key resolves the
  * workspace at the edge, so the client NEVER sends a workspace parameter (data-plane invariant 2/3).
  */
-import { LensReadTransport } from "./transport.js";
+import { LoopTraceReadTransport } from "./transport.js";
 import type {
   AddDatasetItemBody,
   AgentCatalogResponse,
@@ -83,11 +83,11 @@ const RUN_JOB_POLL_TIMEOUT_MS = 300_000;
 /** Gap between run-job polls. */
 const RUN_JOB_POLL_INTERVAL_MS = 500;
 
-// Re-export so existing consumers of `LensReadClientOptions` from `@looptrace/sdk` (and the barrel
+// Re-export so existing consumers of `LoopTraceReadClientOptions` from `@looptrace/sdk` (and the barrel
 // `index.ts`, which imports it from this module) keep resolving after the M117 transport split.
-export type { LensReadClientOptions } from "./transport.js";
+export type { LoopTraceReadClientOptions } from "./transport.js";
 
-export class LensReadClient extends LensReadTransport {
+export class LoopTraceReadClient extends LoopTraceReadTransport {
   /** `GET /v1/traces` — paginated, filterable trace list. */
   listTraces(options: ListTracesOptions = {}): Promise<TraceListResponse> {
     return this.request<TraceListResponse>("/v1/traces", {
@@ -410,7 +410,7 @@ export class LensReadClient extends LensReadTransport {
 
   // ─── M117 read parity — GENERATED (zod-backed) reads. ───
   // Idempotent GETs → the `request` default (retryNetwork:true). Every path is engine-relative so the
-  // #49 basePath swap composes /v1/lens/... with no per-method work. Types are drift-gated aliases.
+  // #49 basePath swap composes /v1/looptrace/... with no per-method work. Types are drift-gated aliases.
 
   /** `GET /v1/traces/{traceId}/cost` — the trace's cost rollup. */
   getTraceCost(traceId: string): Promise<TraceCostResponse> {
@@ -540,7 +540,7 @@ export class LensReadClient extends LensReadTransport {
   /**
    * `POST /v1/traces/{traceId}/ask` — ask the copilot about a trace (optionally a specific span).
    * Scoped `observability:read` but it launches BILLABLE provider work → `retryNetwork:false`: a lost
-   * response surfaces a typed `LensApiError`, never an auto-retry into a double-bill (M108 lesson). The
+   * response surfaces a typed `LoopTraceApiError`, never an auto-retry into a double-bill (M108 lesson). The
    * engine fails closed with `503 COPILOT_DISABLED` when no provider is configured.
    */
   askCopilot(traceId: string, body: AskCopilotBody): Promise<AskCopilotResponse> {

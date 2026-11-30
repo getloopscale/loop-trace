@@ -27,23 +27,23 @@ describe("looptrace-instrument-claude.sh (M15)", () => {
   });
 
   it("test_instrument_script_honors_custom_endpoint", () => {
-    const out = run(["https://lens.example.com"]);
+    const out = run(["https://looptrace.example.com"]);
     expect(out).toMatch(
-      /export OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=https:\/\/lens\.example\.com\/v1\/traces/,
+      /export OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=https:\/\/looptrace\.example\.com\/v1\/traces/,
     );
     // no key → no auth header emitted (local stack has no per-tenant edge).
     expect(out).not.toMatch(/OTEL_EXPORTER_OTLP_HEADERS/);
   });
 
   // M50 — edge mode: a per-tenant `looptrace_live_*` key routes through the unified
-  // `/v1/lens` edge (Traefik forward-auth-lens + lens-rewrite `/v1/lens/*` →
+  // `/v1/looptrace` edge (Traefik forward-auth-looptrace + looptrace-rewrite `/v1/looptrace/*` →
   // `/v1/*`), so CC's OTLP traces reach looptrace per-tenant, customer key never
   // reaches the module (Model-B swap at the edge).
   it("test_instrument_script_edge_mode_with_per_tenant_key", () => {
     const out = run(["https://app-dev.getloopscale.com", "looptrace_live_testkey123"]);
-    // endpoint uses the EDGE prefix /v1/lens/traces (edge rewrites → /v1/traces)
+    // endpoint uses the EDGE prefix /v1/looptrace/traces (edge rewrites → /v1/traces)
     expect(out).toMatch(
-      /export OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=https:\/\/app-dev\.getloopscale\.com\/v1\/lens\/traces/,
+      /export OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=https:\/\/app-dev\.getloopscale\.com\/v1\/looptrace\/traces/,
     );
     // per-tenant key carried as the OTLP Authorization header
     expect(out).toMatch(

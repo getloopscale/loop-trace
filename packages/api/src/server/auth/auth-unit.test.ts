@@ -69,7 +69,7 @@ describe("ApiKeyAuthVerifier (M22)", () => {
       },
     };
     const v = new ApiKeyAuthVerifier(pool);
-    expect(await v.resolvePrincipal("nope_not_a_lens_key")).toBeNull();
+    expect(await v.resolvePrincipal("nope_not_a_looptrace_key")).toBeNull();
     expect(queried).toBe(false); // never hit the DB
   });
 

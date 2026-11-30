@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 // Import from the PUBLIC package entry (not the internal module) so this doubles as an export check.
-import { LensApiError, LensReadClient } from "../index.js";
+import { LoopTraceApiError, LoopTraceReadClient } from "../index.js";
 
 /** A mock engine routing by path — the responses the README quickstart relies on. */
 function mockEngine(): typeof fetch {
@@ -31,9 +31,9 @@ function mockEngine(): typeof fetch {
 describe("README quickstart — doc-smoke (M106)", () => {
   it("runs the documented flow: construct → listTraces → observability → typed error", async () => {
     // ─── BEGIN quickstart (this block is mirrored verbatim in README.md — keep in sync) ───
-    const client = new LensReadClient({
+    const client = new LoopTraceReadClient({
       baseUrl: "https://api.getloopscale.com",
-      apiKey: process.env["LENS_API_KEY"] ?? "looptrace_live_demo",
+      apiKey: process.env["LOOPTRACE_API_KEY"] ?? "looptrace_live_demo",
       // In real code, omit `fetch` to use the platform-native fetch; injected here for the doc-smoke.
       fetch: mockEngine(),
     });
@@ -41,11 +41,11 @@ describe("README quickstart — doc-smoke (M106)", () => {
     const { traces } = await client.listTraces({ limit: 50 });
     const metrics = await client.observability({ range: "24h" });
 
-    let missing: LensApiError | undefined;
+    let missing: LoopTraceApiError | undefined;
     try {
       await client.getSpan("missing-span");
     } catch (err) {
-      if (err instanceof LensApiError && err.code === "NOT_FOUND") missing = err;
+      if (err instanceof LoopTraceApiError && err.code === "NOT_FOUND") missing = err;
     }
     // ─── END quickstart ───
 

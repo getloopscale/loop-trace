@@ -6,14 +6,14 @@
 #      `Authorization` header upstream (authResponseHeaders). On non-2xx, Traefik
 #      returns the shim's response (401) and the service is NEVER called.
 #   2. strip-customer-key — removes `X-Customer-Key` so the customer credential
-#      NEVER reaches the lens service (CWE-441 edge half). Runs AFTER forward-auth
+#      NEVER reaches the looptrace service (CWE-441 edge half). Runs AFTER forward-auth
 #      so the shim still sees the key.
 http:
   routers:
-    lens:
+    looptrace:
       rule: "PathPrefix(`/v1`)"
       entryPoints: [web]
-      service: lens-api
+      service: looptrace-api
       middlewares: [broker-forward-auth, strip-customer-key]
 
   middlewares:
@@ -27,7 +27,7 @@ http:
           X-Customer-Key: ""   # empty value removes the header before the backend
 
   services:
-    lens-api:
+    looptrace-api:
       loadBalancer:
         servers:
           - url: "http://api:4318"

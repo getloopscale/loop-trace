@@ -159,12 +159,12 @@ func TestBasePathSwapEdge(t *testing.T) {
 	defer srv.Close()
 
 	msgs, _ := sampleRun()
-	c := New(WithBaseURL(srv.URL), WithAPIKey("k"), WithBasePath("/v1/lens"))
+	c := New(WithBaseURL(srv.URL), WithAPIKey("k"), WithBasePath("/v1/looptrace"))
 	if _, err := c.RecordRun(context.Background(), msgs, nil); err != nil {
 		t.Fatalf("RecordRun error = %v", err)
 	}
-	if cap.path != "/v1/lens/runs" {
-		t.Errorf("path = %q, want /v1/lens/runs", cap.path)
+	if cap.path != "/v1/looptrace/runs" {
+		t.Errorf("path = %q, want /v1/looptrace/runs", cap.path)
 	}
 }
 

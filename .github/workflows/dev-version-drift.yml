@@ -10,8 +10,8 @@
 # estar FORA dele, senão observa a si mesmo.
 #
 # POR QUE ELE PERGUNTA NA PORTA E NÃO NO EDGE. A primeira versão deste arquivo consultava
-# `https://app-dev.getloopscale.com/v1/lens/version` para não citar host algum. Media 401: `/v1/lens/*`
-# está atrás do ForwardAuth fail-closed (`dev/traefik/dynamic.yml` router `lens-edge`), e o curl ia
+# `https://app-dev.getloopscale.com/v1/looptrace/version` para não citar host algum. Media 401: `/v1/looptrace/*`
+# está atrás do ForwardAuth fail-closed (`dev/traefik/dynamic.yml` router `looptrace-edge`), e o curl ia
 # sem credencial. O ramo de divergência era INALCANÇÁVEL — o gate saía 0 em todo run e reportava
 # cobertura que não existia. Um detector que nunca detecta é pior que nenhum: substitui vigilância
 # por sua aparência. A porta direta não é um atalho; é o único caminho que mede o que promete.

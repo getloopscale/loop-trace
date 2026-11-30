@@ -20,7 +20,7 @@ describe("SDK packaging (M7, T2.2)", () => {
   // default 5s test timeout under concurrent test load. A generous timeout removes the flakiness
   // without weakening the assertion (M104: surfaced once the read-SDK sources grew the build).
   it("test_sdk_tarball_includes_dist_and_excludes_src", { timeout: 60_000 }, () => {
-    const dest = mkdtempSync(join(tmpdir(), "lens-sdk-pack-"));
+    const dest = mkdtempSync(join(tmpdir(), "looptrace-sdk-pack-"));
     execFileSync("pnpm", ["pack", "--pack-destination", dest], {
       cwd: SDK_DIR,
       encoding: "utf8",

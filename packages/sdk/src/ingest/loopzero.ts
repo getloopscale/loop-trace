@@ -225,7 +225,7 @@ export interface RecordRunOptions {
   readonly baseUrl: string;
   /** A `looptrace_live_*` per-tenant key. Sent as `Authorization: Bearer <apiKey>` (`observability:write`). */
   readonly apiKey: string;
-  /** Path root. Default `/v1`; consumers behind the unified edge set `/v1/lens` (the #49 fix). */
+  /** Path root. Default `/v1`; consumers behind the unified edge set `/v1/looptrace` (the #49 fix). */
   readonly basePath?: string;
   /** Injected `fetch` (tests pass the in-process engine `app.fetch`). */
   readonly fetch?: typeof fetch;
@@ -247,7 +247,7 @@ export interface RecordRunOptions {
  * mapper for the `/v1/traces` fallback) so a deterministic test observes identical timestamps either way.
  *
  * OTLP ingest is idempotent server-side (span dedup on `(workspace, span_id)`) and a `/v1/runs` that
- * 404'd never persisted, so the fallback cannot double-write. Throws `LensApiError` on a non-2xx that is
+ * 404'd never persisted, so the fallback cannot double-write. Throws `LoopTraceApiError` on a non-2xx that is
  * not the `/v1/runs`-absent signal, or on a network reject — never swallows.
  *
  * @public

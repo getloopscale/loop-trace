@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { recordRun } from "./loopzero.js";
-import { LensApiError } from "../read/errors.js";
+import { LoopTraceApiError } from "../read/errors.js";
 import type { SDKMessage } from "./sdk-message.js";
 
 const msgs: SDKMessage[] = [{ type: "system", subtype: "init", agent_id: "a", run_id: "r", model: "gpt-4o" }];
@@ -34,8 +34,8 @@ describe("recordRun — native /v1/runs first (M117)", () => {
 
   it("test_recordRun_honors_basePath_for_the_edge", async () => {
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({ partialSuccess: {} }), { status: 200 }));
-    await recordRun({ messages: msgs }, { ...base, basePath: "/v1/lens", fetch: fetchMock as unknown as typeof fetch });
-    expect((fetchMock.mock.calls[0] as [string])[0]).toBe("http://engine.local/v1/lens/runs");
+    await recordRun({ messages: msgs }, { ...base, basePath: "/v1/looptrace", fetch: fetchMock as unknown as typeof fetch });
+    expect((fetchMock.mock.calls[0] as [string])[0]).toBe("http://engine.local/v1/looptrace/runs");
   });
 
   it("test_recordRun_falls_back_to_traces_on_404", async () => {
@@ -71,7 +71,7 @@ describe("recordRun — native /v1/runs first (M117)", () => {
 
   it("test_recordRun_maps_a_400_on_runs_to_a_typed_error (no fallback)", async () => {
     const fetchMock = seqFetch([new Response(JSON.stringify({ code: "INVALID_BODY", message: "bad" }), { status: 400 })]);
-    await expect(recordRun({ messages: msgs }, { ...base, fetch: fetchMock as unknown as typeof fetch })).rejects.toBeInstanceOf(LensApiError);
+    await expect(recordRun({ messages: msgs }, { ...base, fetch: fetchMock as unknown as typeof fetch })).rejects.toBeInstanceOf(LoopTraceApiError);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 

@@ -4,8 +4,8 @@ import { createSpanRepository, migrateLatest } from "@looptrace/core/infra";
 import { createApp } from "@looptrace/api";
 import type pg from "pg";
 
-import { LensReadClient } from "./client.js";
-import { LensApiError } from "./errors.js";
+import { LoopTraceReadClient } from "./client.js";
+import { LoopTraceApiError } from "./errors.js";
 
 /**
  * M109 — the write↔read contract proof. Drives the SDK's WRITE methods against the REAL engine app
@@ -17,11 +17,11 @@ import { LensApiError } from "./errors.js";
 const PG_URI = process.env["LOOPTRACE_PG_URI"];
 const suite = PG_URI ? describe : describe.skip;
 
-suite("LensReadClient write↔read contract (M109)", () => {
+suite("LoopTraceReadClient write↔read contract (M109)", () => {
   let app: ReturnType<typeof createApp>;
   let repo: SpanRepository;
   let pool: pg.Pool;
-  let client: LensReadClient;
+  let client: LoopTraceReadClient;
 
   beforeAll(async () => {
     const created = createSpanRepository(PG_URI as string);
@@ -31,7 +31,7 @@ suite("LensReadClient write↔read contract (M109)", () => {
     app = createApp(repo);
     const engineFetch: typeof fetch = (input, init) =>
       app.fetch(new Request(typeof input === "string" ? input : input.toString(), init));
-    client = new LensReadClient({
+    client = new LoopTraceReadClient({
       baseUrl: "http://engine.local",
       apiKey: "looptrace_live_contract_test",
       fetch: engineFetch,
@@ -112,8 +112,8 @@ suite("LensReadClient write↔read contract (M109)", () => {
         () => null,
         (e: unknown) => e,
       );
-    expect(err).toBeInstanceOf(LensApiError);
-    expect((err as LensApiError).status).toBe(404);
-    expect((err as LensApiError).code).toBe("NOT_FOUND");
+    expect(err).toBeInstanceOf(LoopTraceApiError);
+    expect((err as LoopTraceApiError).status).toBe(404);
+    expect((err as LoopTraceApiError).code).toBe("NOT_FOUND");
   });
 });

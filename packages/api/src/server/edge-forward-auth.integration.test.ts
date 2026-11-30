@@ -17,7 +17,7 @@ import { ApiKeyAuthVerifier } from "./auth/api-key-verifier.js";
  *                                          (3) BROKER mints a per-tenant `looptrace_live_*`
  *                                              bound to workspace = tenant, scopes [r/w/d]
  *                                          (4) forward with `Authorization: Bearer <minted>`
- *                                   → lens service enforces workspace isolation
+ *                                   → looptrace service enforces workspace isolation
  *
  * Asserts: tenant B writes through the edge, tenant A cannot read it, B can; a no-key
  * request is denied AT THE EDGE (never reaches the service). The customer key NEVER

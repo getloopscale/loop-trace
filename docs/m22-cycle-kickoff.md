@@ -2,7 +2,7 @@
 
 > Prepared 2026-06-30 from a session rooted in the parent workspace `data-plane`.
 > **Run the cycle from a session rooted at THIS repo** (`looptrace`), branch `develop`.
-> This is Workstream A of `docs/cloud-lens-module-handoff.md`; the ROADMAP anchor is `ROADMAP-v3.md` M22.
+> This is Workstream A of `docs/cloud-looptrace-module-handoff.md`; the ROADMAP anchor is `ROADMAP-v3.md` M22.
 > It also satisfies `data-plane/ROADMAP.md` **M2** ("looptrace graduated to Level 2") — but the work,
 > commits, CHANGELOG, gates and PR all belong to the `looptrace` repo (its own git + remote).
 
@@ -39,7 +39,7 @@ isolation proven through the real edge). Reference implementation to copy: **`lo
 
 ## 3. Prior art (cite these — do NOT re-derive)
 
-1. **`docs/cloud-lens-module-handoff.md` § 3** — the detailed Workstream-A spec already contains:
+1. **`docs/cloud-looptrace-module-handoff.md` § 3** — the detailed Workstream-A spec already contains:
    the scopes enum, the non-destructive schema migration plan, the scope-in-path endpoint map,
    the admin key-minting API, the edge wiring, and the test plan. This is effectively a blueprint.
 2. **loopmem reference impl** (sibling repo `../loopmem/`), exact files from handoff § 3.3:
@@ -59,8 +59,8 @@ M22 is **not done** until invariants 1, 4, and 6 are present (honesty rule — d
    service enforces scope per verb.
 2. `workspace_id == tenant_id` — every row carries `workspace_id`; every query scoped by the Principal.
 3. Resolve a `Principal{workspaceId, role, scopes}` from the credential — never trust the body.
-4. Per-verb scope: `requireScopeOnPrincipal(lens:read|write|delete)` on EVERY data route;
-   `lens:platform-admin` ⊃ `lens:admin` only (never a data scope).
+4. Per-verb scope: `requireScopeOnPrincipal(looptrace:read|write|delete)` on EVERY data route;
+   `looptrace:platform-admin` ⊃ `looptrace:admin` only (never a data scope).
 5. Fail closed — missing/unresolvable credential → `401` in multi-tenant mode.
 6. Prove isolation through the REAL edge — a hermetic ForwardAuth e2e job asserts cross-tenant
    isolation + fail-closed deny (`make e2e-edge`, the `#113` pattern).
@@ -77,10 +77,10 @@ From `data-plane/ROADMAP.md` M2 + `looptrace/ROADMAP-v3.md` M22 + handoff § 3.4
       on `/v1/*` before data routes; dev fallback `DEFAULT_PRINCIPAL` for single-tenant local.
 - [ ] Every read query gets `AND workspace_id = $principal.workspaceId`; every ingest `INSERT`
       sets `workspace_id` from the Principal (never the body).
-- [ ] Scope-in-path endpoints mirroring loopmem (`POST /v1/scopes/lens/:projectId/traces`,
+- [ ] Scope-in-path endpoints mirroring loopmem (`POST /v1/scopes/looptrace/:projectId/traces`,
       `GET /v1/scopes/:type/:id/{traces,sessions,analytics/*,metrics/*}`…); legacy global `/v1/*`
-      only as a `default`-workspace fallback behind `lens:read` if backward-compat is needed.
-- [ ] Admin API `POST /v1/admin/keys` (+ list/delete/rotate/lineage) gated `lens:admin`;
+      only as a `default`-workspace fallback behind `looptrace:read` if backward-compat is needed.
+- [ ] Admin API `POST /v1/admin/keys` (+ list/delete/rotate/lineage) gated `looptrace:admin`;
       bootstrap token `LOOPTRACE_ADMIN_BOOTSTRAP_TOKEN` (single-use, atomic consume).
 - [ ] Edge ForwardAuth route registered per `loopzero-workspace/docs/adding-a-microservice.md`.
 - [ ] **Tests:** contract test asserts every query carries the `workspace_id` filter; hermetic

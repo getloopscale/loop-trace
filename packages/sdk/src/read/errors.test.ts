@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { LensApiError, errorFromReject, errorFromResponse, invalidBodyError } from "./errors.js";
+import { LoopTraceApiError, errorFromReject, errorFromResponse, invalidBodyError } from "./errors.js";
 
 const res = (status: number, body: string) => new Response(body, { status });
 
@@ -11,7 +11,7 @@ describe("errorFromResponse — envelope mapping (T1.1)", () => {
       "GET",
       "/v1/traces",
     );
-    expect(err).toBeInstanceOf(LensApiError);
+    expect(err).toBeInstanceOf(LoopTraceApiError);
     expect(err.status).toBe(400);
     expect(err.code).toBe("INVALID_QUERY");
     expect(err.details?.[0]?.field).toBe("range");
@@ -56,7 +56,7 @@ describe("errorFromReject — network / timeout (T1.1)", () => {
 describe("invalidBodyError (T1.1)", () => {
   it("is a typed error whose message still names JSON (M103 contract)", () => {
     const err = invalidBodyError(200, "GET", "/v1/analytics/tools");
-    expect(err).toBeInstanceOf(LensApiError);
+    expect(err).toBeInstanceOf(LoopTraceApiError);
     expect(err.code).toBe("INVALID_RESPONSE_BODY");
     expect(err.message).toMatch(/JSON/i);
   });

@@ -165,7 +165,7 @@ is reproducible:
 
 ## North-star metrics
 
-Lens watches its own usage. The `/metrics` view (and `GET /v1/metrics/north-star`)
+LoopTrace watches its own usage. The `/metrics` view (and `GET /v1/metrics/north-star`)
 shows **traces ingested per day** (real telemetry arriving) and **replay sessions
 per week** (active debugging engagement).
 
@@ -182,12 +182,12 @@ pnpm --filter @looptrace/web dev   # UI dev server (calls the API on :4318)
 
 ## Platform integration
 
-LoopTrace is a **Level-2 (Model B) capability** behind the LoopZero unified edge at `/v1/lens` — a customer
+LoopTrace is a **Level-2 (Model B) capability** behind the LoopZero unified edge at `/v1/looptrace` — a customer
 uses it multi-tenant with a single `loopzero_live_*` platform key; the edge mints a per-tenant key and
 LoopTrace enforces scope per verb (`observability:read`/`observability:write`/`observability:delete`). All six data-plane invariants are
 closed — see [`.claude/knowledge-base/adrs/0001-model-b-level-2-graduation.md`](./.claude/knowledge-base/adrs/0001-model-b-level-2-graduation.md)
 (the M37–M43 edge-integration roadmap was retired in `675e6cb`). Multi-tenant UI is the
-central LoopZero dashboard via the `/v1/dashboard/lens/*` read BFF (the same-origin SPA in this repo stays
+central LoopZero dashboard via the `/v1/dashboard/looptrace/*` read BFF (the same-origin SPA in this repo stays
 single-tenant / local-dev).
 
 ## License

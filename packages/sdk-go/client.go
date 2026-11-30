@@ -10,7 +10,7 @@ import (
 )
 
 // DefaultBasePath is the direct data-API path root. Consumers behind the unified edge use
-// WithBasePath("/v1/lens") — the per-tenant edge (the #49 fix).
+// WithBasePath("/v1/looptrace") — the per-tenant edge (the #49 fix).
 const DefaultBasePath = "/v1"
 
 // config is the immutable per-Client (and per-call) configuration resolved from options.
@@ -31,7 +31,7 @@ func WithBaseURL(baseURL string) Option { return func(c *config) { c.baseURL = b
 // WithAPIKey sets the looptrace_live_* per-tenant key, sent as Authorization: Bearer (observability:write).
 func WithAPIKey(apiKey string) Option { return func(c *config) { c.apiKey = apiKey } }
 
-// WithBasePath sets the path root: "/v1" (direct) or "/v1/lens" (unified edge).
+// WithBasePath sets the path root: "/v1" (direct) or "/v1/looptrace" (unified edge).
 func WithBasePath(basePath string) Option { return func(c *config) { c.basePath = basePath } }
 
 // WithHTTPClient injects a custom *http.Client (the transport seam tests use to capture requests).

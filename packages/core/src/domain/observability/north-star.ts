@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /**
- * M8 north-star metrics — the numbers the team watches in Lens itself:
+ * M8 north-star metrics — the numbers the team watches in LoopTrace itself:
  *  - `tracesPerDay`: traces ingested per day (real telemetry arriving).
  *  - `replaySessionsPerWeek`: replay sessions opened per week (active debugging).
  *

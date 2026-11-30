@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { LensReadClient } from "../index.js";
+import { LoopTraceReadClient } from "../index.js";
 
 /** A mock engine for the README "Advanced" quickstart (create evaluator → run). */
 function mockEngine(): typeof fetch {
@@ -35,9 +35,9 @@ function mockEngine(): typeof fetch {
 describe("README advanced quickstart — doc-smoke (M114)", () => {
   it("runs the documented flow: createEvaluator → runEvaluator", async () => {
     // ─── BEGIN advanced quickstart (mirrored in README.md § Advanced — keep in sync) ───
-    const client = new LensReadClient({
+    const client = new LoopTraceReadClient({
       baseUrl: "https://api.getloopscale.com",
-      apiKey: process.env["LENS_API_KEY"] ?? "looptrace_live_demo",
+      apiKey: process.env["LOOPTRACE_API_KEY"] ?? "looptrace_live_demo",
       fetch: mockEngine(), // in real code: omit `fetch`
     });
 

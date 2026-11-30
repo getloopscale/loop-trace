@@ -41,7 +41,7 @@ function runCli(args: string[], env: Record<string, string | undefined> = {}): R
 
 /** Um dataset temporário com um exemplo que DIVERGE do veredito real — regressão de verdade. */
 function seededRegressionDataset(): string {
-  const dir = mkdtempSync(join(tmpdir(), "lens-eval-"));
+  const dir = mkdtempSync(join(tmpdir(), "looptrace-eval-"));
   const path = join(dir, "seeded.yaml");
   writeFileSync(
     path,
@@ -114,7 +114,7 @@ describe("run-eval.mjs — the process contract the CI observes", () => {
   });
 
   it("writes the summary table to GITHUB_STEP_SUMMARY when set", () => {
-    const dir = mkdtempSync(join(tmpdir(), "lens-sum-"));
+    const dir = mkdtempSync(join(tmpdir(), "looptrace-sum-"));
     const summary = join(dir, "summary.md");
     writeFileSync(summary, "", "utf8");
     const r = runCli(["--splits", "regression"], { GITHUB_STEP_SUMMARY: summary });

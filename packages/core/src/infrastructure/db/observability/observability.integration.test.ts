@@ -175,7 +175,7 @@ suite("aggregateObservability (integration, M11)", () => {
   // looptrace#136 — a janela de 30 dias derrubava a tela inteira com 500 INTERNAL, e a causa era de
   // TIPO, não de volume: `sum()` sobre uma coluna int4 devolve int8, e o `::int` a espremia de volta
   // em 4 bytes. Cada linha cabia; a soma do balde não. O Postgres levanta `22003 integer out of
-  // range` (int8.c, rotina int84) e o operador via "the lens service is not reachable".
+  // range` (int8.c, rotina int84) e o operador via "the looptrace service is not reachable".
   //
   // O fixture usa DUAS linhas que individualmente cabem em int4 — é o ponto: um teste com uma linha
   // gigante testaria a coluna, não a SOMA, e passaria mesmo com o defeito de volta.

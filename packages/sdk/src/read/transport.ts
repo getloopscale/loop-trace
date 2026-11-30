@@ -1,22 +1,22 @@
 /**
- * `LensReadTransport` — the shared HTTP transport base of `@looptrace/sdk`'s read client (M103,
+ * `LoopTraceReadTransport` — the shared HTTP transport base of `@looptrace/sdk`'s read client (M103,
  * split out in M117 to keep `client.ts` under the file-size budget).
  *
  * A thin wrapper over the platform-native `fetch` (parsimony: no HTTP dependency). It owns the
  * constructor, the edge-safe URL composition (the #49 basePath swap), the bounded exp-backoff retry
- * transport (`send`/`request`), and the typed error mapping. `LensReadClient` extends it and adds one
+ * transport (`send`/`request`), and the typed error mapping. `LoopTraceReadClient` extends it and adds one
  * public method per route — the transport internals are `protected` so only the subclass reaches them.
  *
  * Auth is a `looptrace_live_*` key sent as `Authorization: Bearer <key>`; the per-tenant key resolves the
  * workspace at the edge, so the client NEVER sends a workspace parameter (data-plane invariant 2/3).
  *
- * Failures surface as a typed {@link LensApiError} (M104); transient ones (408/429/5xx/network/timeout)
+ * Failures surface as a typed {@link LoopTraceApiError} (M104); transient ones (408/429/5xx/network/timeout)
  * are retried with bounded exp-backoff honoring `Retry-After`, while a fatal 4xx fails fast. A request
  * timeout is enforced via `AbortController`.
  */
 import { errorFromReject, errorFromResponse, invalidBodyError } from "./errors.js";
 
-export interface LensReadClientOptions {
+export interface LoopTraceReadClientOptions {
   /** Engine base URL, e.g. `https://api.getloopscale.com` (a trailing slash is tolerated). */
   baseUrl: string;
   /** A `looptrace_live_*` per-tenant key. Sent as `Authorization: Bearer <apiKey>`. */
@@ -24,7 +24,7 @@ export interface LensReadClientOptions {
   /**
    * The API version root the routes live under (default `/v1` — talking to the engine directly).
    * A customer whose `loopzero_live_*` platform key reaches the capability through the **unified edge** sets this to
-   * the capability prefix (e.g. `/v1/lens`); the edge rewrites `/v1/lens/*` → `/v1/*` upstream. The SDK
+   * the capability prefix (e.g. `/v1/looptrace`); the edge rewrites `/v1/looptrace/*` → `/v1/*` upstream. The SDK
    * swaps the `/v1` root of every route for this value (see #49).
    */
   basePath?: string;
@@ -62,7 +62,7 @@ function retryAfterMs(res: Response): number | undefined {
   return Math.max(0, at - Date.now());
 }
 
-export class LensReadTransport {
+export class LoopTraceReadTransport {
   private readonly baseUrl: string;
   private readonly basePath: string;
   private readonly apiKey: string;
@@ -72,9 +72,9 @@ export class LensReadTransport {
   private readonly sleep: (ms: number) => Promise<void>;
   private readonly random: () => number;
 
-  constructor(options: LensReadClientOptions) {
-    if (!options.baseUrl) throw new Error("LensReadClient: baseUrl is required");
-    if (!options.apiKey) throw new Error("LensReadClient: apiKey is required");
+  constructor(options: LoopTraceReadClientOptions) {
+    if (!options.baseUrl) throw new Error("LoopTraceReadClient: baseUrl is required");
+    if (!options.apiKey) throw new Error("LoopTraceReadClient: apiKey is required");
     // Strip trailing slashes so a base path in baseUrl is preserved when the route path is appended.
     this.baseUrl = options.baseUrl.replace(/\/+$/, "");
     // Fail-fast at construction (fail-clear, error-handling.md) rather than a raw TypeError from the
@@ -82,18 +82,18 @@ export class LensReadTransport {
     try {
       new URL(this.baseUrl);
     } catch {
-      throw new Error(`LensReadClient: baseUrl is not an absolute URL: ${options.baseUrl}`);
+      throw new Error(`LoopTraceReadClient: baseUrl is not an absolute URL: ${options.baseUrl}`);
     }
     // The version root every route hangs off (default /v1). Must be absolute (start with `/`); a
     // trailing slash is stripped so `${basePath}${rest}` never doubles.
     this.basePath = (options.basePath ?? "/v1").replace(/\/+$/, "");
     if (!this.basePath.startsWith("/")) {
-      throw new Error(`LensReadClient: basePath must start with "/": ${options.basePath}`);
+      throw new Error(`LoopTraceReadClient: basePath must start with "/": ${options.basePath}`);
     }
     this.apiKey = options.apiKey;
     this.fetchImpl = options.fetch ?? globalThis.fetch;
     if (typeof this.fetchImpl !== "function") {
-      throw new Error("LensReadClient: no fetch implementation (pass options.fetch)");
+      throw new Error("LoopTraceReadClient: no fetch implementation (pass options.fetch)");
     }
     this.maxRetries = options.maxRetries ?? 2;
     this.timeoutMs = options.timeoutMs ?? 30_000;
@@ -103,7 +103,7 @@ export class LensReadTransport {
 
   private buildUrl(path: string, query?: Query): string {
     // Every method's `path` is engine-relative (`/v1/...`); swap the `/v1` root for `basePath` so an
-    // edge consumer (basePath `/v1/lens`) composes `/v1/lens/...` (the edge rewrites it back to `/v1/...`).
+    // edge consumer (basePath `/v1/looptrace`) composes `/v1/looptrace/...` (the edge rewrites it back to `/v1/...`).
     // Default basePath `/v1` makes this a no-op (direct-to-engine). Closes #49.
     const routed = this.basePath === "/v1" ? path : path.replace(/^\/v1(?=\/|$)/, this.basePath);
     const url = new URL(`${this.baseUrl}${routed}`);

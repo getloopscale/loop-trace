@@ -5,7 +5,7 @@ import { createApp } from "@looptrace/api";
 import type pg from "pg";
 
 import { recordRun } from "./loopzero.js";
-import { LensReadClient } from "../read/client.js";
+import { LoopTraceReadClient } from "../read/client.js";
 import type { SDKMessage } from "./sdk-message.js";
 import type { RunResult } from "./sdk-message.js";
 
@@ -13,7 +13,7 @@ import type { RunResult } from "./sdk-message.js";
  * M115 — the loopzero-ingest ↔ engine contract proof (the "100% functional" evidence). A representative
  * `loopzero-sdk` run is translated by `recordRun` → OTLP → the REAL engine app (`createApp(repo)` +
  * Testcontainers Postgres), selected by `service.name=loopzero-sdk` → the `loopzero-sdk` adapter → read
- * back normalized via `LensReadClient`. In-process (`app.fetch`) is more hermetic than a socket while
+ * back normalized via `LoopTraceReadClient`. In-process (`app.fetch`) is more hermetic than a socket while
  * exercising the exact ingest → adapter → repo → read path. Gated on LOOPTRACE_PG_URI.
  */
 const PG_URI = process.env["LOOPTRACE_PG_URI"];
@@ -35,7 +35,7 @@ suite("loopzero ingest ↔ engine contract (M115)", () => {
   let repo: SpanRepository;
   let pool: pg.Pool;
   let engineFetch: typeof fetch;
-  let client: LensReadClient;
+  let client: LoopTraceReadClient;
 
   beforeAll(async () => {
     const created = createSpanRepository(PG_URI as string);
@@ -44,7 +44,7 @@ suite("loopzero ingest ↔ engine contract (M115)", () => {
     await migrateLatest(pool);
     app = createApp(repo);
     engineFetch = (input, init) => app.fetch(new Request(typeof input === "string" ? input : input.toString(), init));
-    client = new LensReadClient({ baseUrl: "http://engine.local", apiKey: "looptrace_live_contract", fetch: engineFetch });
+    client = new LoopTraceReadClient({ baseUrl: "http://engine.local", apiKey: "looptrace_live_contract", fetch: engineFetch });
   });
 
   beforeEach(async () => {

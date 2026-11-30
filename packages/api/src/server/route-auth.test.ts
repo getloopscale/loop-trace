@@ -143,7 +143,7 @@ describe("M22 route auth (per-verb scope)", () => {
   });
 
   it("test_every_data_route_requires_credential_in_multitenant", async () => {
-    // LENS-AUTH-1 mechanical guard: with requireCredential and NO token, every data
+    // LOOPTRACE-AUTH-1 mechanical guard: with requireCredential and NO token, every data
     // route (one per resource family + the path-param variants) must fail closed (401),
     // proving bearerAuth precedes them and getPrincipal's default never authorizes.
     const { repo } = repoStub();

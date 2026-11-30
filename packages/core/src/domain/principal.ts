@@ -1,7 +1,7 @@
 /**
  * Principal + Workspace — the multi-tenant workspace-isolation domain types
  * (M22). Ported from the reference data-plane capability `loopmem`
- * (`packages/core/src/domain/principal.ts`) with a mechanical `memory:` → `lens:`
+ * (`packages/core/src/domain/principal.ts`) with a mechanical `memory:` → `looptrace:`
  * scope swap — see `data-plane/README.md § 3.1` (the contract this capability copies).
  *
  * A {@link Principal} is what an {@link AuthVerifier} resolves FROM a credential:

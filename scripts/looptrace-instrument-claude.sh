@@ -8,8 +8,8 @@
 #   eval "$(scripts/looptrace-instrument-claude.sh [endpoint])"
 #
 #   # M50 — platform edge (per-tenant, multi-tenant): pass your `looptrace_live_*`
-#   # platform key as the 2nd arg. Traces route through the unified `/v1/lens`
-#   # edge (Traefik forward-auth-lens gates + lens-rewrite `/v1/lens/*` → `/v1/*`),
+#   # platform key as the 2nd arg. Traces route through the unified `/v1/looptrace`
+#   # edge (Traefik forward-auth-looptrace gates + looptrace-rewrite `/v1/looptrace/*` → `/v1/*`),
 #   # so Claude Code's spans reach looptrace isolated to YOUR workspace and the
 #   # customer key is swapped for a per-tenant key at the edge (Model-B) — the
 #   # key never reaches looptrace's origin.
@@ -17,7 +17,7 @@
 #
 # endpoint defaults to http://localhost:4318 (the local one-command stack). In
 # local mode the OTLP/HTTP traces path /v1/traces is appended; in edge mode
-# (a key is given) the path is /v1/lens/traces (the edge rewrites it to /v1/traces).
+# (a key is given) the path is /v1/looptrace/traces (the edge rewrites it to /v1/traces).
 #
 # NOTE: Claude Code trace export is BETA (CLAUDE_CODE_ENHANCED_TELEMETRY_BETA) — the
 # span schema may change. Spans carry user.email / user.id / account_uuid and, with
@@ -44,7 +44,7 @@ if [ -n "$KEY" ]; then
     # secret to stderr via `${KEY%%_*}`.
     *) echo "looptrace-instrument-claude: key must be a LoopZero platform key (<issuer>_live_*), got '${KEY:0:8}…'" >&2; exit 1 ;;
   esac
-  TRACES_PATH="/v1/lens/traces"
+  TRACES_PATH="/v1/looptrace/traces"
   AUTH_LINE="export OTEL_EXPORTER_OTLP_HEADERS=\"Authorization=Bearer ${KEY}\""
 fi
 

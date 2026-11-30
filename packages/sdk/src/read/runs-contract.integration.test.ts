@@ -5,7 +5,7 @@ import { createApp } from "@looptrace/api";
 import type pg from "pg";
 
 import { recordRun } from "../ingest/loopzero.js";
-import { LensReadClient } from "./client.js";
+import { LoopTraceReadClient } from "./client.js";
 import type { TraceTree } from "./types.js";
 
 /**
@@ -46,7 +46,7 @@ suite("recordRun dual-path + byte-identical read-back (M117 T3.2)", () => {
   let app: ReturnType<typeof createApp>;
   let repo: SpanRepository;
   let pool: pg.Pool;
-  let client: LensReadClient;
+  let client: LoopTraceReadClient;
   /** The real in-process engine transport. */
   let engineFetch: typeof fetch;
 
@@ -57,7 +57,7 @@ suite("recordRun dual-path + byte-identical read-back (M117 T3.2)", () => {
     await migrateLatest(pool);
     app = createApp(repo);
     engineFetch = (input, init) => app.fetch(new Request(typeof input === "string" ? input : input.toString(), init));
-    client = new LensReadClient({ baseUrl: "http://engine.local", apiKey: "looptrace_live_contract", fetch: engineFetch });
+    client = new LoopTraceReadClient({ baseUrl: "http://engine.local", apiKey: "looptrace_live_contract", fetch: engineFetch });
   });
 
   beforeEach(async () => {

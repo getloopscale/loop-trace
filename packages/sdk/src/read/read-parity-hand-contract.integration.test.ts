@@ -14,7 +14,7 @@ import {
 import { createApp } from "@looptrace/api";
 import type pg from "pg";
 
-import { LensReadClient } from "./client.js";
+import { LoopTraceReadClient } from "./client.js";
 
 /**
  * M117 (T2.3) — the drift guard for the 9 HAND (bare-`c.json`) read methods. No generated schema pins
@@ -65,11 +65,11 @@ function runInput(over: Record<string, unknown> = {}) {
   };
 }
 
-suite("LensReadClient ↔ engine — M117 HAND read parity (T2.3, drift guard)", () => {
+suite("LoopTraceReadClient ↔ engine — M117 HAND read parity (T2.3, drift guard)", () => {
   let app: ReturnType<typeof createApp>;
   let repo: SpanRepository;
   let pool: pg.Pool;
-  let client: LensReadClient;
+  let client: LoopTraceReadClient;
 
   beforeAll(async () => {
     const made = createSpanRepository(PG_URI as string);
@@ -91,7 +91,7 @@ suite("LensReadClient ↔ engine — M117 HAND read parity (T2.3, drift guard)",
     );
     const engineFetch: typeof fetch = (input, init) =>
       app.fetch(new Request(typeof input === "string" ? input : input.toString(), init));
-    client = new LensReadClient({
+    client = new LoopTraceReadClient({
       baseUrl: "http://engine.local",
       apiKey: "looptrace_live_contract_test",
       fetch: engineFetch,

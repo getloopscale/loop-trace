@@ -48,7 +48,7 @@ record_run(
     *,
     base_url,                 # engine origin, e.g. https://app.getloopscale.com
     api_key,                  # looptrace_live_* key → Authorization: Bearer
-    base_path="/v1",          # "/v1" direct data API; "/v1/lens" for the unified edge
+    base_path="/v1",          # "/v1" direct data API; "/v1/looptrace" for the unified edge
     start_time_ms=None,       # optional base epoch-ms; omitted when None
     timeout=30.0,
     transport=None,           # injectable HTTP seam (defaults to urllib)
@@ -63,8 +63,8 @@ with a rejected count is surfaced here, **not** raised).
 For edge consumers, swap the base path — everything else is identical:
 
 ```python
-record_run(messages, base_url="https://app.getloopscale.com", api_key="looptrace_live_...", base_path="/v1/lens")
-# → POST https://app.getloopscale.com/v1/lens/runs
+record_run(messages, base_url="https://app.getloopscale.com", api_key="looptrace_live_...", base_path="/v1/looptrace")
+# → POST https://app.getloopscale.com/v1/looptrace/runs
 ```
 
 ## Errors
@@ -98,7 +98,7 @@ python -m pytest
 ```bash
 LOOPTRACE_E2E_URL=http://localhost:4000 LOOPTRACE_E2E_KEY=looptrace_live_... \
   python -m pytest tests/test_e2e_engine.py
-# optional: LOOPTRACE_E2E_BASE_PATH=/v1/lens to exercise the edge round-trip
+# optional: LOOPTRACE_E2E_BASE_PATH=/v1/looptrace to exercise the edge round-trip
 ```
 
 ## Cross-language contract

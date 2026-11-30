@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
  * `sum()` sobre uma coluna `integer` devolve `bigint`. Espremê-la de volta em `::int` faz o Postgres
  * levantar `22003 integer out of range` assim que o grupo acumula mais de 2.147.483.647 — cada linha
  * cabe, a soma não. Foi assim que `range=30d` derrubou a tela de observabilidade inteira, com o
- * operador lendo "the lens service is not reachable".
+ * operador lendo "the looptrace service is not reachable".
  *
  * ## Por que a regra é sobre QUALQUER `sum()`, e não sobre uma lista de colunas
  *

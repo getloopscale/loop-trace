@@ -9,7 +9,7 @@
  *   1. Read the customer key from `X-Customer-Key: cust_<tenant>`.
  *   2. No / malformed key  → 401 (Traefik denies; the service is never reached).
  *   3. First time for a tenant → mint a per-tenant `looptrace_live_*` key by calling the
- *      lens service's REAL admin endpoint (`POST /v1/admin/keys`) with the platform
+ *      looptrace service's REAL admin endpoint (`POST /v1/admin/keys`) with the platform
  *      bootstrap token, workspace_id = tenant, scopes [read,write,delete]. Cache it.
  *   4. Respond 200 with `Authorization: Bearer <minted>` — Traefik copies it upstream
  *      via `authResponseHeaders`. A companion Traefik headers middleware strips the

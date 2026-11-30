@@ -4,7 +4,7 @@ import { createSpanRepository, migrateLatest } from "@looptrace/core/infra";
 import { createApp } from "@looptrace/api";
 import type pg from "pg";
 
-import { LensReadClient } from "./client.js";
+import { LoopTraceReadClient } from "./client.js";
 
 /**
  * M117 (T1.3) — the per-method runtime-path proof for the 13 GENERATED (zod-backed) read methods.
@@ -20,11 +20,11 @@ import { LensReadClient } from "./client.js";
 const PG_URI = process.env["LOOPTRACE_PG_URI"];
 const suite = PG_URI ? describe : describe.skip;
 
-suite("LensReadClient ↔ engine — M117 GENERATED read parity (T1.3)", () => {
+suite("LoopTraceReadClient ↔ engine — M117 GENERATED read parity (T1.3)", () => {
   let app: ReturnType<typeof createApp>;
   let repo: SpanRepository;
   let pool: pg.Pool;
-  let client: LensReadClient;
+  let client: LoopTraceReadClient;
 
   beforeAll(async () => {
     const created = createSpanRepository(PG_URI as string);
@@ -34,7 +34,7 @@ suite("LensReadClient ↔ engine — M117 GENERATED read parity (T1.3)", () => {
     app = createApp(repo);
     const engineFetch: typeof fetch = (input, init) =>
       app.fetch(new Request(typeof input === "string" ? input : input.toString(), init));
-    client = new LensReadClient({
+    client = new LoopTraceReadClient({
       baseUrl: "http://engine.local",
       apiKey: "looptrace_live_contract_test",
       fetch: engineFetch,

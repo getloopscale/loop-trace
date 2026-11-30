@@ -4,11 +4,11 @@ import { createSpanRepository, migrateLatest } from "@looptrace/core/infra";
 import { createApp } from "@looptrace/api";
 import type pg from "pg";
 
-import { LensReadClient } from "./client.js";
-import { LensApiError } from "./errors.js";
+import { LoopTraceReadClient } from "./client.js";
+import { LoopTraceApiError } from "./errors.js";
 
 /**
- * M105 — the SDK ↔ engine contract proof. Drives every `LensReadClient` method against the REAL
+ * M105 — the SDK ↔ engine contract proof. Drives every `LoopTraceReadClient` method against the REAL
  * engine app (`createApp(repo)` + a real repo + a real Postgres, from the Testcontainers globalSetup),
  * with `app.fetch` injected as the client transport. In-process is MORE hermetic + deterministic than
  * a socket while exercising the exact handler → repo → DB → envelope path a customer hits. Gated on
@@ -21,11 +21,11 @@ import { LensApiError } from "./errors.js";
 const PG_URI = process.env["LOOPTRACE_PG_URI"];
 const suite = PG_URI ? describe : describe.skip;
 
-suite("LensReadClient ↔ engine contract (M105)", () => {
+suite("LoopTraceReadClient ↔ engine contract (M105)", () => {
   let app: ReturnType<typeof createApp>;
   let repo: SpanRepository;
   let pool: pg.Pool;
-  let client: LensReadClient;
+  let client: LoopTraceReadClient;
 
   beforeAll(async () => {
     const created = createSpanRepository(PG_URI as string);
@@ -36,7 +36,7 @@ suite("LensReadClient ↔ engine contract (M105)", () => {
     // Adapt the SDK's fetch(url, init) → the engine's app.fetch(Request). Real handlers, no socket.
     const engineFetch: typeof fetch = (input, init) =>
       app.fetch(new Request(typeof input === "string" ? input : input.toString(), init));
-    client = new LensReadClient({
+    client = new LoopTraceReadClient({
       baseUrl: "http://engine.local",
       apiKey: "looptrace_live_contract_test",
       fetch: engineFetch,
@@ -90,13 +90,13 @@ suite("LensReadClient ↔ engine contract (M105)", () => {
     expect(Array.isArray((await client.listDatasets()).datasets)).toBe(true);
   });
 
-  it("maps a real 404 envelope to LensApiError{status:404,code:NOT_FOUND}", async () => {
+  it("maps a real 404 envelope to LoopTraceApiError{status:404,code:NOT_FOUND}", async () => {
     const err = await client.getSpan("does-not-exist").then(
       () => null,
       (e: unknown) => e,
     );
-    expect(err).toBeInstanceOf(LensApiError);
-    expect((err as LensApiError).status).toBe(404);
-    expect((err as LensApiError).code).toBe("NOT_FOUND");
+    expect(err).toBeInstanceOf(LoopTraceApiError);
+    expect((err as LoopTraceApiError).status).toBe(404);
+    expect((err as LoopTraceApiError).code).toBe("NOT_FOUND");
   });
 });

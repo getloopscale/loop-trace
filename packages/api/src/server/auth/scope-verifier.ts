@@ -1,7 +1,7 @@
 /**
  * Scope verifier middleware — gates `/v1/admin/keys/*` (M22). Ported from the
  * reference capability `loopmem` (`auth/scope-verifier.ts`) with a `memory:` →
- * `lens:` swap. See `data-plane/README.md § 4`.
+ * `looptrace:` swap. See `data-plane/README.md § 4`.
  *
  * Compatible only with `looptrace_live_*` keys: hashes the token, looks up
  * `looptrace_api_keys.scopes`, checks the required scope (honoring `scopeSatisfies` so

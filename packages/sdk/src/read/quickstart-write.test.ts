@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 // Import from the PUBLIC package entry so this doubles as an export check for the write surface.
-import { LensReadClient } from "../index.js";
+import { LoopTraceReadClient } from "../index.js";
 
 /** A mock engine routing the write quickstart's calls by verb+path. */
 function mockEngine(): typeof fetch {
@@ -35,9 +35,9 @@ function mockEngine(): typeof fetch {
 describe("README write quickstart — doc-smoke (M110)", () => {
   it("runs the documented curate flow: createDataset → addDatasetItem → annotateTrace", async () => {
     // ─── BEGIN write quickstart (mirrored verbatim in README.md § Write — keep in sync) ───
-    const client = new LensReadClient({
+    const client = new LoopTraceReadClient({
       baseUrl: "https://api.getloopscale.com",
-      apiKey: process.env["LENS_API_KEY"] ?? "looptrace_live_demo",
+      apiKey: process.env["LOOPTRACE_API_KEY"] ?? "looptrace_live_demo",
       fetch: mockEngine(), // in real code: omit `fetch`
     });
 

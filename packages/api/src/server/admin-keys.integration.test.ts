@@ -62,7 +62,7 @@ suite("M22 admin keys (integration)", () => {
   });
 
   it("test_admin_mint_expires_at_must_be_strict_iso", async () => {
-    // LENS-AUTH-3: a loose date string is rejected (the contract says ISO-8601),
+    // LOOPTRACE-AUTH-3: a loose date string is rejected (the contract says ISO-8601),
     // while a canonical ISO datetime is accepted and the transactional mint commits.
     const loose = await mint(BOOTSTRAP, {
       name: "loose-exp",

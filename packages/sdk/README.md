@@ -3,7 +3,7 @@
 Emit traces to LoopTrace and read your observability data back — from TypeScript/Node, in a few lines.
 
 - **Write** (ingest): `initLoopTrace()` emits OTLP `gen_ai` spans (see below).
-- **Read** (query): `LensReadClient` reads traces, spans, sessions, metrics, cost, tool stats and
+- **Read** (query): `LoopTraceReadClient` reads traces, spans, sessions, metrics, cost, tool stats and
   datasets back — fully typed, authenticated with your `looptrace_live_*` key.
 
 The read client is **beta**: the surface is stable and typed against the engine's OpenAPI, but it has
@@ -20,11 +20,11 @@ Requires Node 20+ (uses the platform-native `fetch`).
 ## Quickstart — read your data
 
 ```ts
-import { LensReadClient, LensApiError } from "@looptrace/sdk";
+import { LoopTraceReadClient, LoopTraceApiError } from "@looptrace/sdk";
 
-const client = new LensReadClient({
+const client = new LoopTraceReadClient({
   baseUrl: "https://api.getloopscale.com",
-  apiKey: process.env.LENS_API_KEY ?? "looptrace_live_demo",
+  apiKey: process.env.LOOPTRACE_API_KEY ?? "looptrace_live_demo",
 });
 
 const { traces } = await client.listTraces({ limit: 50 });
@@ -33,7 +33,7 @@ const metrics = await client.observability({ range: "24h" });
 try {
   await client.getSpan("missing-span");
 } catch (err) {
-  if (err instanceof LensApiError && err.code === "NOT_FOUND") {
+  if (err instanceof LoopTraceApiError && err.code === "NOT_FOUND") {
     // handle a typed, non-2xx failure — switch on `err.code`, read `err.status` / `err.details`
   }
 }
@@ -42,16 +42,16 @@ try {
 Your `looptrace_live_*` key resolves your workspace at the edge — you never pass a workspace/tenant
 parameter. The client sends `Authorization: Bearer <apiKey>` on every request.
 
-### Reaching Lens through the unified edge
+### Reaching LoopTrace through the unified edge
 
-If your `loopzero_live_*` platform key reaches Lens through the LoopZero **unified edge** (where the capability lives
-under `/v1/lens/*`), set `basePath` so the client composes the right URLs:
+If your `loopzero_live_*` platform key reaches LoopTrace through the LoopZero **unified edge** (where the capability lives
+under `/v1/looptrace/*`), set `basePath` so the client composes the right URLs:
 
 ```ts
-const client = new LensReadClient({
+const client = new LoopTraceReadClient({
   baseUrl: "https://api.getloopscale.com",
-  apiKey: process.env.LENS_API_KEY,
-  basePath: "/v1/lens", // default is "/v1" (talking to the engine directly)
+  apiKey: process.env.LOOPTRACE_API_KEY,
+  basePath: "/v1/looptrace", // default is "/v1" (talking to the engine directly)
 });
 ```
 
@@ -70,7 +70,7 @@ const client = new LensReadClient({
 
 ## Errors
 
-Every non-2xx surfaces as a single typed `LensApiError` with `status`, `code`, `message`, and optional
+Every non-2xx surfaces as a single typed `LoopTraceApiError` with `status`, `code`, `message`, and optional
 `details` (field-level validation problems). Switch on `code` — no string-matching.
 
 ## Resilience
@@ -80,7 +80,7 @@ backoff that honors `Retry-After`; a fatal `4xx` fails fast. Tune with `maxRetri
 `timeoutMs` (default 30_000):
 
 ```ts
-const client = new LensReadClient({ baseUrl, apiKey, maxRetries: 3, timeoutMs: 10_000 });
+const client = new LoopTraceReadClient({ baseUrl, apiKey, maxRetries: 3, timeoutMs: 10_000 });
 ```
 
 ## Write — curate your data
@@ -148,11 +148,11 @@ Fetch `baseUrl + openapi` for the machine-readable contract.
 
 ## Runnable examples
 
-See [`examples/`](./examples) — each runs against a real engine when `LENS_BASE_URL` and
-`LENS_API_KEY` are set, and skips with a clear message otherwise:
+See [`examples/`](./examples) — each runs against a real engine when `LOOPTRACE_BASE_URL` and
+`LOOPTRACE_API_KEY` are set, and skips with a clear message otherwise:
 
 ```bash
-LENS_BASE_URL=https://api.getloopscale.com LENS_API_KEY=looptrace_live_… npx tsx examples/list-traces.ts
+LOOPTRACE_BASE_URL=https://api.getloopscale.com LOOPTRACE_API_KEY=looptrace_live_… npx tsx examples/list-traces.ts
 ```
 
 ## Write (ingest) — the other half
