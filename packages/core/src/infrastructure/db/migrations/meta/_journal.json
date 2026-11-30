@@ -239,6 +239,13 @@
       "when": 1784640657751,
       "tag": "0033_rls_fail_closed",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796013931168,
+      "tag": "0034_api_key_prefix_width",
+      "breakpoints": true
     }
   ]
 }
