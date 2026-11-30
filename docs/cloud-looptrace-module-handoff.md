@@ -148,7 +148,7 @@ kin-openapi/openapi3filter.
 ### 4.2 B — file checklist (dependency order)
 | # | File | New/Edit | Mirror of |
 |---|---|---|---|
-| 1 | `internal/config/config.go` | Edit (+~40 LoC) | `LoopTraceBaseURL`/`LoopTraceAPIKey`/`LoopTracePlatformAdminKey`/`LoopTraceSkipCapabilityCheck`, mirror `Themory*` at `config.go:95-116` |
+| 1 | `internal/config/config.go` | Edit (+~40 LoC) | `LoopTraceBaseURL`/`LoopTraceAPIKey`/`LoopTracePlatformAdminKey`/`LoopTraceSkipCapabilityCheck`, mirror `Loopmem*` at `config.go:95-116` |
 | 2 | `openapi/looptrace.yaml` | New (~250) | `openapi/loopmem.yaml` |
 | 3 | `internal/looptrace/client.go` | New (~800) | `internal/loopmem/client.go:1-855` |
 | 4 | `internal/looptrace/admin_client.go` | New (~200) | `internal/loopmem/admin_client.go` |
