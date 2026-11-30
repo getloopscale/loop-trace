@@ -246,6 +246,13 @@
       "when": 1796013931168,
       "tag": "0034_api_key_prefix_width",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1796070835532,
+      "tag": "0035_spans_partitioned_by_ingestion_time",
+      "breakpoints": true
     }
   ]
 }

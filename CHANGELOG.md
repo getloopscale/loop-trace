@@ -7,7 +7,17 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- The server creates the time partitions of `spans` itself, on boot and every hour: the current week and the next when `LOOPTRACE_RETENTION_DAYS` is set, the current month and the next when it is not. It needs no extension. Several servers on one database create each partition once. It has to run as the owner of `spans`; when it cannot, it logs the error and spans are stored in `spans_default` until a later run moves them. (#17)
+- The `pruned` log line and `PruneStats` carry `spanPartitionsDropped`, the number of `spans` partitions a retention run dropped. (#17)
+
 ### Changed
+
+- **BREAKING**: `spans` is partitioned by `RANGE` on `ingested_at` and its primary key is `(workspace_id, span_id, ingested_at)`. Migration `0035_spans_partitioned_by_ingestion_time` keeps the existing rows where they are, as the partition `spans_legacy`, and reuses their indexes. On a table with rows it scans the table once and builds one index while `spans` is locked, so ingestion and reads wait for as long as that takes. A server of an earlier release fails every ingest against a migrated database, so stop the old servers before the new one migrates. (#17)
+- A span sent again is still stored once per workspace. The primary key no longer enforces it: the ingest looks the span ids up before inserting, under the lock it already took per trace. Two requests that send the same span id under two different trace ids at the same moment can both store it. (#17)
+- Retention drops whole partitions of `spans` instead of deleting their rows. When a partition ends within the seven days before the cutoff, the cutoff moves back to that bound, so data is kept up to seven days longer than `LOOPTRACE_RETENTION_DAYS`; `PruneStats.cutoff` reports the cutoff applied. A span ingested before the cutoff is removed with its partition even when its trace still receives spans, and the trace keeps the totals computed when the span arrived. Spans of a stale trace in a partition that has not ended are deleted as rows, as before. (#17)
+- Retention refuses to run as a database role that row-level security confines to one workspace or to none, with an error that names the role. It used to delete nothing and report zero. (#18)
 
 - **BREAKING**: the Go SDK module path is `github.com/getloopscale/loop-trace/packages/sdk-go`, the path of the repository. The package is still `looptrace`. Imports and `go get` commands have to name the new path.
 - **BREAKING**: every name in the project is `looptrace` now. The SDK read client is `LoopTraceReadClient`, with `LoopTraceApiError`, `LoopTraceReadTransport` and `LoopTraceReadClientOptions`. The examples and the dashboard read `LOOPTRACE_API_KEY` and `LOOPTRACE_BASE_URL`. The worker role the migrations grant to is `looptrace_worker`. The documentation names the edge path `/v1/looptrace` and the edge scopes `looptrace:read`, `looptrace:write` and `looptrace:admin`; the edge has to serve those names for it to hold.

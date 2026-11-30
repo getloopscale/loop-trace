@@ -28,6 +28,8 @@ import {
   createPool,
   spanRepoFromPool,
   tenantScopedPool,
+  ensureSpanPartitions,
+  type SpanPartitionGranularity,
 } from "@looptrace/core/infra";
 import type pg from "pg";
 
@@ -40,6 +42,8 @@ import { startRetentionScheduler } from "./retention-scheduler.js";
 import { makeEnqueueAutoEval, startAutoEval } from "./auto-eval-wiring.js";
 
 const HOUR_MS = 3_600_000;
+/** How often the server checks that the partitions of `spans` for the time ahead exist. */
+const SPAN_PARTITION_CHECK_MS = HOUR_MS;
 
 /**
  * Default CWD-relative location of the built web bundle. The server is launched
@@ -209,6 +213,37 @@ export async function bootstrap(
   if (retention.warning) {
     console.error(JSON.stringify({ level: "warn", msg: retention.warning }));
   }
+  // `spans` is partitioned by ingestion time (migration 0035) and nothing in the database
+  // creates the partitions ahead, so this process does: now, and every hour after. Weeks
+  // when retention is configured, since retention drops whole partitions; months when it
+  // is not. On the raw pool: partitions belong to no workspace. A failure is logged and
+  // the server keeps serving, because `spans_default` takes the rows meanwhile and the
+  // next run moves them.
+  const partitionGranularity: SpanPartitionGranularity =
+    retention.retentionDays != null ? "week" : "month";
+  const ensurePartitions = async (): Promise<void> => {
+    try {
+      const created = await ensureSpanPartitions(rawPool, new Date(), partitionGranularity);
+      if (created.length > 0) {
+        console.error(
+          JSON.stringify({ level: "info", msg: "span partitions created", partitions: created }),
+        );
+      }
+    } catch (err) {
+      console.error(
+        JSON.stringify({
+          level: "error",
+          msg: "span partitions could not be created; spans go to spans_default until the next run",
+          granularity: partitionGranularity,
+          error: err instanceof Error ? err.message : String(err),
+        }),
+      );
+    }
+  };
+  await ensurePartitions();
+  const partitionTimer = setInterval(() => void ensurePartitions(), SPAN_PARTITION_CHECK_MS);
+  partitionTimer.unref();
+
   let stop = (): void => {};
   if (retention.retentionDays != null) {
     console.error(
@@ -235,6 +270,7 @@ export async function bootstrap(
   const retentionStop = stop;
   stop = (): void => {
     retentionStop();
+    clearInterval(partitionTimer);
     if (evalSweepTimer !== undefined) clearInterval(evalSweepTimer);
     stopAutoEval();
   };
