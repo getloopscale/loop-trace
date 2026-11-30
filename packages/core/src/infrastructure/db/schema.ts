@@ -558,7 +558,7 @@ export const looptraceApiKeys = pgTable(
     userId: text("user_id"),
     keyName: varchar("key_name", { length: 64 }).notNull(),
     keyHash: varchar("key_hash", { length: 64 }).notNull(),
-    keyPrefix: varchar("key_prefix", { length: 12 }).notNull(),
+    keyPrefix: varchar("key_prefix", { length: 32 }).notNull(),
     scopes: jsonb("scopes").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
