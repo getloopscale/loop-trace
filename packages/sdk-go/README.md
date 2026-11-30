@@ -8,7 +8,7 @@ third-party runtime dependency** (`net/http` + `encoding/json` + `context` only)
 ## Install
 
 ```sh
-go get github.com/getloopscale/looptrace/packages/sdk-go
+go get github.com/getloopscale/loop-trace/packages/sdk-go
 ```
 
 ## Usage
@@ -20,7 +20,7 @@ import (
 	"context"
 	"log"
 
-	looptrace "github.com/getloopscale/looptrace/packages/sdk-go"
+	looptrace "github.com/getloopscale/loop-trace/packages/sdk-go"
 )
 
 func main() {

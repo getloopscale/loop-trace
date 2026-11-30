@@ -32,7 +32,7 @@ const DEPLOY_COMPOSE = resolve(REPO_ROOT, 'docker-compose.deploy.yml');
 const LOCAL_REF = 'uses: ./.github/workflows/build-publish.yml';
 const UPSTREAM_REF = 'uses: getloopscale/loop-runtime/.github/workflows/build-publish.yml';
 const EXPECTED_IDENTITY =
-  String.raw`^https://github\.com/getloopscale/looptrace/\.github/workflows/build-publish\.yml@`;
+  String.raw`^https://github\.com/getloopscale/loop-trace/\.github/workflows/build-publish\.yml@`;
 
 // Any GHCR namespace but the one this repository publishes to.
 const FOREIGN_GHCR_NAMESPACE = /ghcr\.io\/(?!getloopscale\/|getloopscale"|getloopscale$)/u;
@@ -64,10 +64,10 @@ describe('vendored build-publish', () => {
     const vendored = read(VENDORED);
     expect(
       vendored.includes(EXPECTED_IDENTITY),
-      'a cópia não fixa a identidade cosign em getloopscale/looptrace',
+      'a cópia não fixa a identidade cosign em getloopscale/loop-trace',
     ).toBe(true);
 
-    for (const foreign of ['getloopscale/looprag', 'getloopscale/loopmem', 'getloopscale/loopmcp']) {
+    for (const foreign of ['getloopscale/loop-rag', 'getloopscale/loop-mem', 'getloopscale/loop-mcp']) {
       expect(
         vendored.includes(`${foreign}/.github/workflows/build-publish`),
         `identidade cosign ainda aponta para ${foreign} — assinatura daquele repo seria ACEITA aqui`,
