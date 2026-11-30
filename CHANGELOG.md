@@ -9,6 +9,7 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **BREAKING**: every name in the project is `looptrace` now. The SDK read client is `LoopTraceReadClient`, with `LoopTraceApiError`, `LoopTraceReadTransport` and `LoopTraceReadClientOptions`. The examples and the dashboard read `LOOPTRACE_API_KEY` and `LOOPTRACE_BASE_URL`. The worker role the migrations grant to is `looptrace_worker`. The documentation names the edge path `/v1/looptrace` and the edge scopes `looptrace:read`, `looptrace:write` and `looptrace:admin`; the edge has to serve those names for it to hold.
 - Web: the dashboard uses the LoopScale brand theme: ink background, lime as the brand color, Hanken Grotesk and JetBrains Mono. LLM spans take the neutral text color, since lime now marks agent spans. (#159)
 
 ### Fixed
