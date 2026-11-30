@@ -45,10 +45,9 @@ const tsvector = customType<{ data: string }>({
 export const spans = pgTable(
   "spans",
   {
-    // M22: span_id is client-supplied (OTLP) → no longer a global PK. The composite
-    // PK (workspace_id, span_id) keeps every upsert per-workspace so a cross-tenant
-    // span_id collision creates a separate row instead of silently dropping the
-    // second tenant's span (onConflictDoNothing) — an isolation/data-loss defect.
+    // M22: span_id is client-supplied (OTLP), so it is unique per workspace and not
+    // globally: a span_id that collides across tenants is a separate row in each, and
+    // the second tenant's span is not dropped as a repeat of the first's.
     spanId: text("span_id").notNull(),
     workspaceId: workspaceIdCol(),
     traceId: text("trace_id").notNull(),
@@ -86,7 +85,12 @@ export const spans = pgTable(
     ),
   },
   (t) => [
-    primaryKey({ columns: [t.workspaceId, t.spanId] }),
+    // The table is partitioned by RANGE on ingested_at (migration 0035), and PostgreSQL
+    // requires the partition key in every unique index. The key therefore no longer says
+    // that a span id appears once in a workspace: the ingest path looks the ids up before
+    // inserting (observability/trace-read-repository.ts). Drizzle cannot express
+    // PARTITION BY, so the partitions live in the migration and in span-partitions.ts.
+    primaryKey({ columns: [t.workspaceId, t.spanId, t.ingestedAt] }),
     index("spans_workspace_id_idx").on(t.workspaceId),
     index("spans_trace_id_idx").on(t.traceId),
     index("spans_parent_span_id_idx").on(t.parentSpanId),

@@ -21,6 +21,13 @@ export {
   evaluatorRepoFromPool,
 } from "./evaluation/drizzle-evaluator-repository.js";
 export { spans, traces, sessions, replaySessions, evaluators, monitors } from "./schema.js";
+// The time partitions of `spans` (migration 0035), created by the server ahead of time.
+export {
+  ensureSpanPartitions,
+  SpanPartitionError,
+  type SpanPartitionGranularity,
+} from "./span-partitions.js";
+export { RetentionRowSecurityError } from "./retention-repository.js";
 
 /**
  * Apply every pending migration to `pool`.
