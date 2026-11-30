@@ -15,7 +15,7 @@ You need Docker and Node ≥ 20 (with `pnpm`).
 ### 1. Start the stack
 
 ```bash
-git clone https://github.com/getloopscale/looptrace.git
+git clone https://github.com/getloopscale/loop-trace.git
 cd looptrace
 docker compose up -d
 ```

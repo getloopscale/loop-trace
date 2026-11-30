@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 
-	looptrace "github.com/getloopscale/looptrace/packages/sdk-go"
+	looptrace "github.com/getloopscale/loop-trace/packages/sdk-go"
 )
 
 // ExampleClient_RecordRun records a Claude Code / loopzero-sdk run to LoopTrace. The call site
