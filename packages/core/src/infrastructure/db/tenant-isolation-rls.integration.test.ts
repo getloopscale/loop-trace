@@ -162,6 +162,60 @@ suite("tenant isolation is enforced by PostgreSQL", () => {
     expect(survivor.rowCount).toBe(1);
   });
 
+  it("a connection released with a transaction open is rolled back before it is reused", async () => {
+    await withWorkspaceScope(WS_A, async () => {
+      const client = await scoped.connect();
+      await client.query("BEGIN");
+      await client.query(
+        `INSERT INTO sessions (session_id, workspace_id, first_seen_at, last_seen_at)
+         VALUES ($1, $2, now(), now())`,
+        ["sess-left-open", WS_A],
+      );
+      client.release();
+    });
+
+    // Every connection of the pool is borrowed at once, so the one left open is among them.
+    const seen = await Promise.all(
+      Array.from({ length: 4 }, () =>
+        withWorkspaceScope(WS_B, async () => {
+          const client = await scoped.connect();
+          try {
+            const { rows } = await client.query<{ workspace_id: string }>(
+              `SELECT workspace_id FROM sessions WHERE session_id IN ($1, $2, $3)`,
+              [`sess-${WS_A}`, `sess-${WS_B}`, "sess-left-open"],
+            );
+            return rows.map((r) => r.workspace_id);
+          } finally {
+            client.release();
+          }
+        }),
+      ),
+    );
+    expect(seen).toEqual([[WS_B], [WS_B], [WS_B], [WS_B]]);
+
+    const left = await owner.query(`SELECT 1 FROM sessions WHERE session_id = $1`, [
+      "sess-left-open",
+    ]);
+    expect(left.rowCount).toBe(0);
+  });
+
+  it("a callback-style query outside a transaction is refused instead of running unscoped", async () => {
+    await withWorkspaceScope(WS_A, async () => {
+      const client = await scoped.connect();
+      try {
+        const callbackStyle = client.query.bind(client) as unknown as (
+          text: string,
+          done: () => void,
+        ) => Promise<unknown>;
+        await expect(
+          callbackStyle(`SELECT workspace_id FROM sessions`, () => undefined),
+        ).rejects.toBeInstanceOf(WorkspaceScopeError);
+      } finally {
+        client.release();
+      }
+    });
+  });
+
   it("the credential table stays readable without a scope, and that is deliberate", async () => {
     // Credential resolution DISCOVERS the workspace, so it runs before any scope
     // exists. Policing that table by workspace would be circular and would fail
