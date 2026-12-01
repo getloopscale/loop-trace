@@ -125,3 +125,13 @@ describe('vendored build-publish', () => {
     expect(runLines, 'cosign com ${{ }} interpolado direto no run — shell injection').toEqual([]);
   });
 });
+
+describe('the version the image reports', () => {
+  test('a branch build is named after its commit, as its image tag is', () => {
+    // `github.ref_name` alone is `develop` for every develop build, so GET /v1/version could not
+    // tell two images apart. The tag pinned on staging is `develop-<sha>`; the version says the same.
+    expect(read(PUBLISH)).toContain(
+      "LOOPTRACE_VERSION=${{ github.ref_type == 'tag' && github.ref_name || format('develop-{0}', github.sha) }}",
+    );
+  });
+});
