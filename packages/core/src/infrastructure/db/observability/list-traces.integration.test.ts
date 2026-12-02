@@ -464,6 +464,22 @@ suite("listTraces enrichment (integration, M18)", () => {
     expect(traces.map((t) => t.traceId)).not.toContain("t-other");
   });
 
+  it("list_traces_search_matches_a_span_name", async () => {
+    // The search field promises "trace name or content": a word only in the root span's
+    // name has to find the trace, and a word in a child span's name too (looptrace#25).
+    await repo.save([
+      span({ spanId: "root", traceId: "t-named", name: "acceptance geography question" }),
+      span({ spanId: "child", traceId: "t-named", parentSpanId: "root", name: "lookup rivers" }),
+    ]);
+    await repo.save([span({ spanId: "o", traceId: "t-other", name: "agent", inputValue: "weather in Paris" })]);
+
+    const byRoot = await repo.listTraces({ q: "geography" });
+    const byChild = await repo.listTraces({ q: "rivers" });
+
+    expect(byRoot.traces.map((t) => t.traceId)).toEqual(["t-named"]);
+    expect(byChild.traces.map((t) => t.traceId)).toEqual(["t-named"]);
+  });
+
   it("list_traces_search_is_case_and_stem_insensitive", async () => {
     // EC-4: english stemming + lowercasing — "FLIGHTS" matches q="flight".
     await repo.save([

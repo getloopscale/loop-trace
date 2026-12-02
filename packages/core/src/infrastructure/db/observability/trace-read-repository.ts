@@ -380,11 +380,16 @@ export async function listTraces(
     opts.q != null
       ? sql`websearch_to_tsquery('english', ${opts.q})`
       : undefined;
+  // What a span is searched by: its input/output (the stored `search_tsv`) and its name, which
+  // the search field promises too (looptrace#25). The name is vectorized at query time rather
+  // than folded into the generated column, which would rewrite the partitioned `spans` table;
+  // the EXISTS below is already narrowed to one trace, so the GIN index was not what served it.
+  const searchDoc = sql.raw(`(s.search_tsv || to_tsvector('english', coalesce(s.name, '')))`);
   if (tsq) {
-    // Full-text search over ANY span's input/output (D1 — not root-only; EXISTS
+    // Full-text search over ANY span's input/output and name (D1 — not root-only; EXISTS
     // lists the trace once, no row multiplication).
     conds.push(
-      sql`EXISTS (SELECT 1 FROM spans s WHERE s.trace_id = ${traces.traceId} AND s.workspace_id = ${workspaceId} AND s.search_tsv @@ ${tsq})`,
+      sql`EXISTS (SELECT 1 FROM spans s WHERE s.trace_id = ${traces.traceId} AND s.workspace_id = ${workspaceId} AND ${searchDoc} @@ ${tsq})`,
     );
   }
   // M30: span-query DSL — a trace matches iff ONE span satisfies EVERY clause
@@ -410,7 +415,7 @@ export async function listTraces(
   const relevanceSort =
     tsq != null && (opts.orderBy == null || opts.orderBy === "recent");
   const sortCol = relevanceSort
-    ? sql`(SELECT max(ts_rank(s.search_tsv, ${tsq})) FROM spans s WHERE s.trace_id = ${traces.traceId} AND s.workspace_id = ${workspaceId} AND s.search_tsv @@ ${tsq})`
+    ? sql`(SELECT max(ts_rank(${searchDoc}, ${tsq})) FROM spans s WHERE s.trace_id = ${traces.traceId} AND s.workspace_id = ${workspaceId} AND ${searchDoc} @@ ${tsq})`
     : opts.orderBy === "latency"
       ? // A one-sided NULL (only start OR only end) must sort NULLS LAST, not as
         // 0 — `greatest(0, end - NULL)` returns 0, so guard with an explicit CASE
