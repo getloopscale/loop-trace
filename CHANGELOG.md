@@ -25,6 +25,8 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Trace search also matches span names, as the search field says it does; it matched only span input and output, so a trace could not be found by the name the list shows. (#25)
+- Latency percentiles count every span classified as a model call, including GenAI spans named the OpenTelemetry way (`chat gpt-4o-mini`); they counted only spans named `llm_request`, so agents instrumented with the GenAI conventions showed no latency. (#26)
 - `GET /v1/version` reports `develop-<sha>` on a develop build, as the image tag does, instead of `develop` for every one. (#23)
 - The workspace of a request is set per transaction and no longer on the session, so a pooler in transaction mode cannot run a statement under another workspace. Behind PgBouncer with two server connections, 69 of 200 interleaved requests read rows of the other workspace before this change. A statement sent outside a transaction now runs in one of its own, and a tenant-scoped connection refuses cursors, streams and callback-style queries outside an explicit transaction. (#20)
 - `key_prefix` of an API key holds the two characters that tell keys apart. It was cut at 12 characters, and since the keys start with `looptrace_live_` every key showed `looptrace_li`. Migration `0034_api_key_prefix_width` widens the column. Keys minted earlier keep the cut text.

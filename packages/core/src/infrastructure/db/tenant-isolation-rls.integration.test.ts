@@ -19,8 +19,10 @@
  * @see migrations/0033_rls_fail_closed.sql
  */
 import pg from "pg";
+import { drizzle } from "drizzle-orm/node-postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { DrizzleSpanRepository } from "./observability/drizzle-span-repository.js";
 import { tenantScopedPool } from "./tenant-scoped-pool.js";
 import { WorkspaceScopeError, withWorkspaceScope } from "./workspace-scope.js";
 
@@ -119,6 +121,64 @@ suite("tenant isolation is enforced by PostgreSQL", () => {
       return rows.map((r) => r.workspace_id);
     });
     expect(seen).toEqual([WS_A]);
+  });
+
+  it("searching traces by span name under the restricted role finds only its own workspace", async () => {
+    // looptrace#25 searches the span name as well as its content. Through the role production
+    // uses, the name match must stay inside the requesting workspace, even when the request
+    // names another one.
+    const seed = new DrizzleSpanRepository(drizzle(owner));
+    const named = (ws: string) => ({
+      spanId: `span-${ws}`,
+      traceId: `trace-name-${ws}`,
+      name: "acceptance geography question",
+      startTimeUnixNano: "1700000000000000000",
+      endTimeUnixNano: "1700000000100000000",
+    });
+    await seed.save([named(WS_A)], WS_A);
+    await seed.save([named(WS_B)], WS_B);
+
+    try {
+      const { own, forged } = await withWorkspaceScope(WS_A, async () => {
+        const repo = new DrizzleSpanRepository(drizzle(scoped));
+        const ownList = await repo.listTraces({ q: "geography" }, WS_A);
+        const forgedList = await repo.listTraces({ q: "geography" }, WS_B);
+        return { own: ownList.traces.map((t) => t.traceId), forged: forgedList.traces.map((t) => t.traceId) };
+      });
+
+      expect(own).toEqual([`trace-name-${WS_A}`]);
+      expect(forged).toEqual([]);
+    } finally {
+      await owner.query(`DELETE FROM spans WHERE trace_id IN ($1, $2)`, [`trace-name-${WS_A}`, `trace-name-${WS_B}`]);
+      await owner.query(`DELETE FROM traces WHERE trace_id IN ($1, $2)`, [`trace-name-${WS_A}`, `trace-name-${WS_B}`]);
+    }
+  });
+
+  it("latency of GenAI spans under the restricted role counts only its own workspace", async () => {
+    // looptrace#26 classifies model calls with the derived span kind, which reads child spans.
+    // Through the role production uses, each workspace sees only its own model calls: A has an
+    // 800ms call, B a 5s one, so A's p99 cannot reach B's.
+    const seed = new DrizzleSpanRepository(drizzle(owner));
+    const call = (ws: string, endNs: string) => [
+      { spanId: `root-lat-${ws}`, traceId: `trace-lat-${ws}`, name: "agent", startTimeUnixNano: "1700000000000000000", endTimeUnixNano: "1700000009000000000" },
+      { spanId: `chat-lat-${ws}`, traceId: `trace-lat-${ws}`, parentSpanId: `root-lat-${ws}`, name: "chat gpt-4o-mini", model: "gpt-4o-mini", startTimeUnixNano: "1700000000000000000", endTimeUnixNano: endNs },
+    ];
+    await seed.save(call(WS_A, "1700000000800000000"), WS_A);
+    await seed.save(call(WS_B, "1700000005000000000"), WS_B);
+
+    try {
+      const latency = await withWorkspaceScope(WS_A, async () =>
+        (await new DrizzleSpanRepository(drizzle(scoped)).aggregateObservability("24h", WS_A)).latency,
+      );
+
+      expect(latency).toHaveLength(1);
+      expect(latency[0]!.p50Ms).toBeGreaterThan(700);
+      expect(latency[0]!.p99Ms).toBeLessThan(1000);
+    } finally {
+      const ids = [`trace-lat-${WS_A}`, `trace-lat-${WS_B}`];
+      await owner.query(`DELETE FROM spans WHERE trace_id = ANY($1)`, [ids]);
+      await owner.query(`DELETE FROM traces WHERE trace_id = ANY($1)`, [ids]);
+    }
   });
 
   it("a statement with no workspace context is refused before reaching the database", async () => {

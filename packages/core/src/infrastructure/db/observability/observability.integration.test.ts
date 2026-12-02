@@ -101,6 +101,31 @@ suite("aggregateObservability (integration, M11)", () => {
     expect(p50s.some((p) => p >= 400)).toBe(true); // ~500ms, not dragged to 0
   });
 
+  it("test_latency_counts_genai_spans_named_by_the_otel_convention", async () => {
+    // looptrace#26: an agent instrumented with the OpenTelemetry GenAI conventions names its model
+    // call "{operation} {model}" and carries the model; it never says llm_request. The span is an
+    // LLM span by the same rule the Graph tab and `kind:llm` use, so it is what latency measures.
+    // The 1.2s agent root has no model and stays out, as the interaction wall-clock does.
+    await repo.save([
+      span({ spanId: "root", traceId: "t-genai", name: "acceptance answer", startTimeUnixNano: "1700000000000000000", endTimeUnixNano: "1700000001200000000" }),
+      span({
+        spanId: "chat",
+        traceId: "t-genai",
+        parentSpanId: "root",
+        name: "chat gpt-4o-mini",
+        model: "gpt-4o-mini",
+        startTimeUnixNano: "1700000000100000000",
+        endTimeUnixNano: "1700000000900000000", // 800ms
+      }),
+    ]);
+
+    const obs = await repo.aggregateObservability("24h");
+
+    expect(obs.latency).toHaveLength(1);
+    expect(obs.latency[0]!.p50Ms).toBeGreaterThan(700);
+    expect(obs.latency[0]!.p99Ms).toBeLessThan(1000);
+  });
+
   it("test_latency_reflects_llm_request_spans_not_interaction_wall_clock", async () => {
     // M53 / looptrace#74: an interaction trace's wall-clock is minutes (human thinking/typing) — that
     // is NOT request latency. The metric must reflect the child `llm_request` spans (real model-call
