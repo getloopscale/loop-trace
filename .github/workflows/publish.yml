@@ -153,7 +153,7 @@ jobs:
   # vive em `loopzero-workspace/dev/looptrace/` e roda NO host por systemd timer.
   #
   # DUAS RAZÕES, e a primeira não se desfaz depois:
-  #   1. Este repositório é Apache-2.0 e vai ser publicado. Um repo público não carrega IP, caminho,
+  #   1. Este repositório é público. Um repo público não carrega IP, caminho,
   #      usuário nem chave SSH — e histórico publicado é público retroativamente.
   #   2. Um deploy push verifica UMA VEZ. Container que reinicia de imagem antiga, `docker compose up`
   #      manual no box, ou deploy que falha sem sucessor deixavam o ambiente defasado EM SILÊNCIO.
