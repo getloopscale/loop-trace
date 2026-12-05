@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Thin, stdlib-only Python client that records a Claude Code / loopzero-sdk SDKMessage run to LoopTrace via the native POST /v1/runs (the engine maps it to spans — zero client-side OTLP)."
 readme = "README.md"
 requires-python = ">=3.9"
-license = { text = "Apache-2.0" }
+license = { text = "Proprietary" }
 authors = [{ name = "LoopScale" }]
 keywords = ["loopscale", "observability", "otel", "agents", "llm"]
 # ZERO runtime dependencies — stdlib urllib + json only (ADR D2).
