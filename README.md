@@ -192,4 +192,4 @@ single-tenant / local-dev).
 
 ## License
 
-Apache-2.0
+Proprietary. All rights reserved. See [LICENSE](./LICENSE). Third-party attributions are in [NOTICE](./NOTICE).
