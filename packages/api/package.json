@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "description": "OTLP/HTTP JSON trace ingestion API for LoopTrace (Hono)",
   "type": "module",
-  "license": "Apache-2.0",
+  "license": "UNLICENSED",
   "private": true,
   "exports": {
     ".": {

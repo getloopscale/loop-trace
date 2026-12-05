@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "description": "Workspace root for LoopTrace \u2014 OpenTelemetry-native observability for AI agents",
   "type": "module",
-  "license": "Apache-2.0",
+  "license": "UNLICENSED",
   "private": true,
   "packageManager": "pnpm@11.5.3",
   "engines": {
