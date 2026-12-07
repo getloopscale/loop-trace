@@ -12,7 +12,9 @@ import { runPrune } from "../server/retention-run.js";
  * never guesses a window. Exported for testing the fail-loud paths.
  */
 export async function main(): Promise<void> {
-  const uri = process.env["LOOPTRACE_PG_URI"];
+  // Retention spans every workspace. Where row level security confines the owner, the
+  // prune connects as looptrace_worker, the role migration 0033 lets see every workspace (#18).
+  const uri = process.env["LOOPTRACE_WORKER_PG_URI"] || process.env["LOOPTRACE_PG_URI"];
   if (!uri) {
     console.error(JSON.stringify({ level: "error", msg: "LOOPTRACE_PG_URI is required" }));
     process.exit(1);
