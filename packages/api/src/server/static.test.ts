@@ -30,6 +30,21 @@ describe("mountStatic", () => {
     expect(body).toContain('id="root"');
   });
 
+  it("answers an unknown API path with the typed 404, not the SPA page (#1)", async () => {
+    const app = new Hono();
+    app.get("/v1/healthz", (c) => c.json({ ok: true }));
+    mountStatic(app, FIXTURE_ROOT);
+
+    for (const path of ["/v1/does-not-exist", "/v1/traces/abc/nope", "/v1"]) {
+      const res = await app.request(path);
+      expect(res.status, path).toBe(404);
+      expect(res.headers.get("content-type"), path).toContain("application/json");
+      expect(await res.json(), path).toMatchObject({ code: "NOT_FOUND" });
+    }
+    expect((await app.request("/v1/healthz")).status).toBe(200);
+    expect((await app.request("/v1beta")).headers.get("content-type")).toContain("text/html");
+  });
+
   it("test_mount_static_serves_hashed_asset", async () => {
     const app = new Hono();
     mountStatic(app, FIXTURE_ROOT);
