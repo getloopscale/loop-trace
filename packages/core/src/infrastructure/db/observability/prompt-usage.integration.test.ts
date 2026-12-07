@@ -211,6 +211,12 @@ suite("aggregatePromptUsage — uso por revisão (M15)", () => {
     `);
     const texto = plano.rows.map((r) => Object.values(r).join(" ")).join("\n");
 
-    expect(texto, `plano:\n${texto}`).not.toMatch(/Seq Scan on spans/);
+    // `spans` is partitioned (migration 0035): the plan reads every partition, and an empty
+    // one is read with a Seq Scan of cost 0. What must not happen is reading a partition that
+    // holds rows without its index (#32).
+    const varreduras = [...texto.matchAll(/Seq Scan on (spans\S*) .*?\(cost=[\d.]+\.\.([\d.]+) /gu)];
+    const comCusto = varreduras.filter((m) => Number(m[2]) > 0).map((m) => m[1]);
+    expect(comCusto, `plano:\n${texto}`).toEqual([]);
+    expect(texto, `plano:\n${texto}`).toMatch(/Index Scan|Bitmap Index Scan/u);
   });
 });
