@@ -30,6 +30,7 @@ import {
   tenantScopedPool,
   ensureSpanPartitions,
   assertRetentionSeesEveryWorkspace,
+  ensureWorkerPolicies,
   type SpanPartitionGranularity,
 } from "@looptrace/core/infra";
 import type pg from "pg";
@@ -89,6 +90,12 @@ export async function bootstrap(
   // fail-closed policies of migration 0033 read. Repository code is unchanged.
   const rawPool = createPool(uri);
   await migrateLatest(rawPool);
+  // The migrations give looptrace_worker its cross-workspace policies only when the role
+  // already exists; a platform that creates it later gets them here (#18).
+  const workerPolicies = await ensureWorkerPolicies(rawPool);
+  if (workerPolicies.length > 0) {
+    console.error(JSON.stringify({ level: "info", msg: "worker policies created", policies: workerPolicies }));
+  }
   const retention = parseRetentionConfig(process.env);
   if (retention.warning) {
     console.error(JSON.stringify({ level: "warn", msg: retention.warning }));

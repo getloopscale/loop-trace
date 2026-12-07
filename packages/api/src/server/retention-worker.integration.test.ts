@@ -180,6 +180,48 @@ suite("retention sweep across workspaces (integration, #8 #18)", () => {
     }
   });
 
+  it("prunes as looptrace_worker on a database migrated before the role existed", async () => {
+    // Migrations 0033 and 0035 create the worker's policies only when the role exists, and
+    // the platform may create it after looptrace first migrated. Dropping them here leaves
+    // the database in that state; the server has to restore them at boot.
+    await admin.query(`GRANT ${OWNER} TO ${WORKER}`);
+    await recreateDatabase(admin, "lt_retention_late", OWNER);
+    const ownerUri = uriFor("lt_retention_late", OWNER);
+    captureLogs();
+    const first = await bootstrap(ownerUri);
+    first.stop();
+    await first.pool.end();
+    const asSuperuser = new pg.Pool({ connectionString: uriFor("lt_retention_late"), max: 1 });
+    try {
+      const dropped = await asSuperuser.query<{ sql: string }>(
+        `SELECT format('DROP POLICY %I ON %s', polname, polrelid::regclass) AS sql
+           FROM pg_policy WHERE polname LIKE '%\\_worker\\_cross\\_workspace'`,
+      );
+      expect(dropped.rowCount).toBeGreaterThan(0);
+      for (const { sql } of dropped.rows) await asSuperuser.query(sql);
+    } finally {
+      await asSuperuser.end();
+    }
+    process.env["LOOPTRACE_RETENTION_DAYS"] = "30";
+    process.env["LOOPTRACE_WORKER_PG_URI"] = uriFor("lt_retention_late", WORKER);
+    const setI = vi.spyOn(global, "setInterval");
+    const { stop, pool } = await bootstrap(ownerUri);
+    const seeded = await seed(ownerUri);
+    try {
+      await backdateOldTraces("lt_retention_late");
+
+      const outcome = await runScheduledSweep(setI, logs);
+
+      expect(outcome["msg"], JSON.stringify(outcome)).toBe("pruned");
+      expect(outcome["tracesDeleted"]).toBe(2);
+      expect(await remainingTraces("lt_retention_late")).toEqual(WORKSPACES.map((ws) => `${ws}-new`));
+    } finally {
+      stop();
+      await seeded.end();
+      await pool.end();
+    }
+  });
+
   it("the prune command prunes every workspace as looptrace_worker", async () => {
     await admin.query(`GRANT ${OWNER} TO ${WORKER}`);
     await recreateDatabase(admin, "lt_retention_cli", OWNER);
