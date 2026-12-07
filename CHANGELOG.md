@@ -14,6 +14,7 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- The Python SDK requires Python 3.11 or later, the oldest version Python still supports, and CI tests it on 3.11 and 3.14. It required 3.9, which the CI runner no longer ships, so the SDK workflow failed before any test ran. (#4)
 - The LoopScale proprietary license replaces the Apache-2.0 license, and the package manifests declare it. Versions already published keep the license they shipped with. (#28)
 - **BREAKING**: `spans` is partitioned by `RANGE` on `ingested_at` and its primary key is `(workspace_id, span_id, ingested_at)`. Migration `0035_spans_partitioned_by_ingestion_time` keeps the existing rows where they are, as the partition `spans_legacy`, and reuses their indexes. On a table with rows it scans the table once and builds one index while `spans` is locked, so ingestion and reads wait for as long as that takes. A server of an earlier release fails every ingest against a migrated database, so stop the old servers before the new one migrates. (#17)
 - A span sent again is still stored once per workspace. The primary key no longer enforces it: the ingest looks the span ids up before inserting, under the lock it already took per trace. Two requests that send the same span id under two different trace ids at the same moment can both store it. (#17)
