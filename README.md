@@ -135,6 +135,8 @@ for one release; `/v1/monitors*` is canonical.
 | Env var | Default | Purpose |
 |---|---|---|
 | `LOOPTRACE_PG_URI` | (required by the API) | Postgres connection string |
+| `LOOPTRACE_RETENTION_DAYS` | (unset: retention off) | Days of trace data to keep; the server prunes older traces every `LOOPTRACE_RETENTION_SWEEP_HOURS` (default 6) |
+| `LOOPTRACE_WORKER_PG_URI` | (unset) | Connection retention prunes through, as `looptrace_worker`, a member of the database owner. Needed when row level security confines the owner; the server refuses to start with retention on when its retention connection cannot see every workspace |
 | `LOOPTRACE_PORT` | `4318` | Port the API + UI listen on |
 | `LOOPTRACE_WEB_DIST` | `packages/web/dist` | CWD-relative path to the built UI bundle |
 | `LOOPTRACE_PG_PORT` | `5432` | Host port mapped to Postgres in compose |

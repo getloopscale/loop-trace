@@ -5,7 +5,8 @@
  * are the proof.
  */
 import { sql } from "drizzle-orm";
-import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
+import type pg from "pg";
 
 import type { PruneStats } from "../../domain/observability/retention.js";
 import {
@@ -51,6 +52,16 @@ async function assertSeesEveryWorkspace(db: NodePgDatabase): Promise<void> {
   `);
   const row = res.rows[0] as { role: string; confined: boolean; crosses: boolean };
   if (row.confined && !row.crosses) throw new RetentionRowSecurityError(row.role);
+}
+
+/**
+ * Refuses, with {@link RetentionRowSecurityError}, a connection on which retention would see
+ * only part of the data. The server runs it once at boot when retention is on, so a
+ * deployment that cannot prune fails to start instead of logging a failed sweep every few
+ * hours (#18).
+ */
+export async function assertRetentionSeesEveryWorkspace(pool: pg.Pool): Promise<void> {
+  await assertSeesEveryWorkspace(drizzle(pool));
 }
 
 /** How long a drop waits for the lock on `spans` before giving up until the next sweep. */

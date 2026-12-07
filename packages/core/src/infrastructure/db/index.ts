@@ -27,7 +27,7 @@ export {
   SpanPartitionError,
   type SpanPartitionGranularity,
 } from "./span-partitions.js";
-export { RetentionRowSecurityError } from "./retention-repository.js";
+export { RetentionRowSecurityError, assertRetentionSeesEveryWorkspace } from "./retention-repository.js";
 
 /**
  * Apply every pending migration to `pool`.
