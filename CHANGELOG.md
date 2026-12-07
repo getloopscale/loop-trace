@@ -9,6 +9,7 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `@looptrace/core/evaluation` exports the eval harness: `parseEvalDataset`, `runEvalDataset`, `RegressionError`, `SHIPPED_DATASET_PATH` and their types. `scripts/run-eval.mjs` imports them from there and starts in about 0.4 s instead of 2 s, because it no longer loads the database layer. (#3)
 - The server creates the time partitions of `spans` itself, on boot and every hour: the current week and the next when `LOOPTRACE_RETENTION_DAYS` is set, the current month and the next when it is not. It needs no extension. Several servers on one database create each partition once. It has to run as the owner of `spans`; when it cannot, it logs the error and spans are stored in `spans_default` until a later run moves them. (#17)
 - The `pruned` log line and `PruneStats` carry `spanPartitionsDropped`, the number of `spans` partitions a retention run dropped. (#17)
 
