@@ -78,6 +78,10 @@ ENV LOOPTRACE_VERSION=${LOOPTRACE_VERSION} \
 # the network, so /app stays read-only to the runtime user. Ownership is set on the copied trees
 # rather than chown -R at the end, which would duplicate every layer's bytes.
 RUN chown -R node:node /app
+# The shared build workflow leaves these to the Dockerfile (getloopscale/loop-runtime#385).
+LABEL org.opencontainers.image.title="looptrace" \
+      org.opencontainers.image.description="OpenTelemetry-native trace explorer for AI agents" \
+      org.opencontainers.image.licenses="LicenseRef-Proprietary"
 USER node
 
 CMD ["node", "packages/api/dist/server/index.js"]
