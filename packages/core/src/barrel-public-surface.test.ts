@@ -107,6 +107,7 @@ const EXPECTED_PUBLIC_SURFACE = [
   "extractEvaluations",
   "extractGenAi",
   "extractSpanEvents",
+  "extractSpanLinks",
   "failJob",
   "getSessionVerdict",
   "heartbeat",

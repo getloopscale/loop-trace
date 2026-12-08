@@ -237,9 +237,53 @@ describe("parseResourceSpans", () => {
     });
   });
 
+  // #2: links are how OpenTelemetry models causality that is not parent and child (agent
+  // hand-offs, fan-in, async continuations). They were dropped at ingest.
+  it("keeps span links with their ids, trace state and attributes", () => {
+    const withLinks = {
+      ...rawSpan,
+      links: [
+        {
+          traceId: "5B8EFFF798038103D269B633813FC60C",
+          spanId: "eee19b7ec3c1b174",
+          traceState: "vendor=1",
+          attributes: [{ key: "link.kind", value: { stringValue: "follows_from" } }],
+          droppedAttributesCount: 2,
+        },
+        // The protobuf path decodes ids as bytes.
+        { traceId: { data: [1, 2, 3, 4] }, spanId: [171, 205] },
+        // No ids: not a link.
+        { attributes: [] },
+      ],
+    };
+    const result = parseResourceSpansPartial(envelope([withLinks]));
+
+    expect(result.rejected).toBe(0);
+    expect(result.spans[0]?.links).toEqual([
+      {
+        traceId: "5b8efff798038103d269b633813fc60c",
+        spanId: "eee19b7ec3c1b174",
+        traceState: "vendor=1",
+        attributes: { "link.kind": "follows_from" },
+        droppedAttributesCount: 2,
+      },
+      { traceId: "01020304", spanId: "abcd" },
+    ]);
+  });
+
+  it("rejects and counts a span whose link id is in no known encoding, keeping the rest", () => {
+    const badLink = { ...rawSpan, spanId: "a2", links: [{ traceId: 42, spanId: "ab" }] };
+    const result = parseResourceSpansPartial(envelope([rawSpan, badLink]));
+
+    expect(result.spans.map((s) => s.spanId)).toEqual(["a1"]);
+    expect(result.rejected).toBe(1);
+    expect(result.firstError).toMatch(/invalid OTLP span link/u);
+  });
+
   it("test_parse_span_without_events_or_io_is_backward_compatible", () => {
     const span = parseResourceSpans(envelope([rawSpan]))[0];
     expect(span?.events).toBeUndefined();
+    expect(span?.links).toBeUndefined();
     expect(span?.inputValue).toBeUndefined();
     expect(span?.outputValue).toBeUndefined();
   });

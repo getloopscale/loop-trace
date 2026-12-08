@@ -2654,6 +2654,36 @@
               ]
             }
           },
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "traceId": {
+                  "type": "string"
+                },
+                "spanId": {
+                  "type": "string"
+                },
+                "traceState": {
+                  "type": "string"
+                },
+                "attributes": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "nullable": true
+                  }
+                },
+                "droppedAttributesCount": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "traceId",
+                "spanId"
+              ]
+            }
+          },
           "attributes": {
             "type": "object",
             "additionalProperties": {

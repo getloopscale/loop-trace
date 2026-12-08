@@ -49,10 +49,10 @@ export {
 export { defaultAdapter } from "./domain/adapters/default-adapter.js";
 export { claudeCodeAdapter } from "./domain/adapters/claude-code-adapter.js";
 export { selectAdapter } from "./domain/adapters/registry.js";
-// Only extractSpanEvents has a cross-package consumer (the OTLP ingest parser);
-// the caps + capText + SpanEvent type stay module-internal (YAGNI — no orphan
+// Only extractSpanEvents and extractSpanLinks have a cross-package consumer (the OTLP ingest parser);
+// the caps + capText + SpanEvent/SpanLink types stay module-internal (YAGNI — no orphan
 // public exports). Tests import them via relative path.
-export { extractSpanEvents } from "./domain/observability/span-events.js";
+export { extractSpanEvents, extractSpanLinks } from "./domain/observability/span-events.js";
 // M26: online-eval extraction (ingest) + types (consumed by the OTLP parser + API).
 export {
   extractEvaluations,

@@ -1,6 +1,7 @@
 import {
   spanSchema,
   extractSpanEvents,
+  extractSpanLinks,
   extractEvaluations,
   selectAdapter,
   type Span,
@@ -115,6 +116,17 @@ export function parseResourceSpansPartial(envelope: unknown): ParseResourceSpans
         // M12 (D3): OTLP span events are parsed (capped) — previously dropped. M34:
         // the adapter needs them — the tool result lives in a `tool.output` event.
         const events = extractSpanEvents(r["events"], flattenAttrs);
+        // #2: span links (cross-trace causality) persist as events do; they were dropped. A
+        // link id in an unknown encoding rejects this span and is counted, like any other
+        // malformed field, instead of failing the whole batch.
+        let links: ReturnType<typeof extractSpanLinks>;
+        try {
+          links = extractSpanLinks(r["links"], flattenAttrs, normalizeId);
+        } catch (err) {
+          rejected += 1;
+          firstError ??= `invalid OTLP span link: ${err instanceof Error ? err.message : String(err)}`;
+          continue;
+        }
         const genai = adapter.extract(attrs, String(r["name"] ?? ""), events);
         // M12 (D2/EC-8): move-not-copy — when input/output text was actually
         // extracted (string path) into the capped typed field, delete the key
@@ -164,6 +176,7 @@ export function parseResourceSpansPartial(envelope: unknown): ParseResourceSpans
             ? { sessionId: sessionIdOf(attrs) }
             : {}),
           ...(events.length > 0 ? { events } : {}),
+          ...(links.length > 0 ? { links } : {}),
           ...(evaluations.length > 0 ? { evaluations } : {}),
           ...(attrs !== undefined ? { attributes: attrs } : {}),
         };

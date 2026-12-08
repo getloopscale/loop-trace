@@ -77,3 +77,53 @@ function boundAttrs(attrs: Record<string, unknown>): Record<string, unknown> {
   if ([...serialized].length <= EVENT_ATTRS_CAP) return attrs;
   return { __truncated: capText(serialized, EVENT_ATTRS_CAP) };
 }
+
+/** Max stored span links per span: the OpenTelemetry SDKs' default link count limit. */
+export const MAX_LINKS = 128;
+
+/**
+ * A normalized OTLP span link: a span in this or another trace that this span is causally
+ * related to without being its child (agent hand-offs, fan-in, async continuations) (#2).
+ */
+export interface SpanLink {
+  traceId: string;
+  spanId: string;
+  traceState?: string;
+  attributes?: Record<string, unknown>;
+  droppedAttributesCount?: number;
+}
+
+/**
+ * Normalize raw OTLP span links into {@link SpanLink}s: at most {@link MAX_LINKS}, ids through
+ * `normalizeId` (the caller's, so the protobuf byte ids and the JSON hex ids agree with the
+ * span's own), attributes flattened and size-bounded like an event's. A link without both ids
+ * is not a link and is skipped; an id in an unknown encoding throws, as it does for the span.
+ */
+export function extractSpanLinks(
+  rawLinks: unknown,
+  flattenAttrs: (attrs: unknown) => Record<string, unknown> | undefined,
+  normalizeId: (raw: unknown) => string,
+  cap: number = MAX_LINKS,
+): SpanLink[] {
+  if (!Array.isArray(rawLinks)) return [];
+  const out: SpanLink[] = [];
+  for (const raw of rawLinks.slice(0, cap)) {
+    if (raw == null || typeof raw !== "object") continue;
+    const l = raw as {
+      traceId?: unknown;
+      spanId?: unknown;
+      traceState?: unknown;
+      attributes?: unknown;
+      droppedAttributesCount?: unknown;
+    };
+    if (l.traceId == null || l.spanId == null) continue;
+    const link: SpanLink = { traceId: normalizeId(l.traceId), spanId: normalizeId(l.spanId) };
+    if (typeof l.traceState === "string" && l.traceState.length > 0) link.traceState = l.traceState;
+    const attrs = l.attributes != null ? flattenAttrs(l.attributes) : undefined;
+    if (attrs && Object.keys(attrs).length > 0) link.attributes = boundAttrs(attrs);
+    const dropped = Number(l.droppedAttributesCount);
+    if (Number.isInteger(dropped) && dropped > 0) link.droppedAttributesCount = dropped;
+    out.push(link);
+  }
+  return out;
+}

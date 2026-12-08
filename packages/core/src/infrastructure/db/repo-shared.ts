@@ -117,6 +117,7 @@ export function toRow(span: Span, workspaceId: string): SpanRow {
     cacheReadTokens: span.cacheReadTokens ?? null,
     cacheCreationTokens: span.cacheCreationTokens ?? null,
     events: span.events ?? null,
+    links: span.links ?? null,
     attributes: span.attributes ?? null,
   };
 }
@@ -150,6 +151,7 @@ export function fromRow(row: typeof spans.$inferSelect): Span {
     ...(row.events != null
       ? { events: row.events as Span["events"] }
       : {}),
+    ...(row.links != null ? { links: row.links as Span["links"] } : {}),
     ...(row.attributes != null
       ? { attributes: row.attributes as Record<string, unknown> }
       : {}),

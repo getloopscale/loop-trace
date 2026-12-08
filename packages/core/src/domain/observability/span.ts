@@ -43,6 +43,18 @@ export const spanSchema = z.object({
       }),
     )
     .optional(),
+  // #2: OTLP span links, capped at ingest (MAX_LINKS). Optional → backward-compatible.
+  links: z
+    .array(
+      z.object({
+        traceId: z.string(),
+        spanId: z.string(),
+        traceState: z.string().optional(),
+        attributes: z.record(z.string(), z.unknown()).optional(),
+        droppedAttributesCount: z.number().int().optional(),
+      }),
+    )
+    .optional(),
   attributes: z.record(z.string(), z.unknown()).optional(),
   // M26: online evaluations extracted from `eval.<name>.*` attributes at ingest
   // (optional → backward-compatible). The text is the evaluator's, not a human's.
