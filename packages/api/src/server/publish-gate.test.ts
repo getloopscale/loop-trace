@@ -477,7 +477,7 @@ jobs:
    */
   describe("the image reaches Amazon ECR (getloopscale/loop-runtime#446)", () => {
     const REUSABLE =
-      "getloopscale/loop-runtime/.github/workflows/build-publish.yml@5b79e14e1adff7fcd5a895aa00f9ceef3a9bb628";
+      "getloopscale/loop-runtime/.github/workflows/build-publish.yml@cda8121b59a04fcda91bca79e30a67d129d6dc9b";
     /** Declared by the reusable at the pinned SHA — `on.workflow_call.inputs`. */
     const DECLARED_INPUTS = [
       "image", "dockerfile", "context", "registry", "build_args", "sign", "verify", "trivy",

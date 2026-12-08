@@ -122,7 +122,7 @@ jobs:
       packages: write
       id-token: write
       attestations: write
-    uses: getloopscale/loop-runtime/.github/workflows/build-publish.yml@5b79e14e1adff7fcd5a895aa00f9ceef3a9bb628 # develop
+    uses: getloopscale/loop-runtime/.github/workflows/build-publish.yml@cda8121b59a04fcda91bca79e30a67d129d6dc9b # develop
     with:
       # Also the ECR repository name: the reusable pushes `<ecr_registry>/looptrace:<commit sha>`.
       image: looptrace
