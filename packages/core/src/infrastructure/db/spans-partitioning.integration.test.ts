@@ -431,6 +431,29 @@ suite("ensureSpanPartitions: the server creates the partitions ahead", () => {
     // Nothing is left half done: the whole run rolled back.
     expect(await partitionNames(db.pool)).toEqual(["spans_default"]);
   });
+
+  /**
+   * Creating a partition takes an ACCESS EXCLUSIVE lock on spans_default. Without a lock timeout
+   * the request queued behind a long read of that partition, and every ingest and read queued
+   * behind the request until the read ended (#41). It gives up instead and the next hourly run
+   * tries again, as the retention drop already did.
+   */
+  it("gives_up_instead_of_queueing_behind_a_long_read_of_the_default_partition", async () => {
+    const db = await migrated("busy");
+    const reader = await db.pool.connect();
+    try {
+      await reader.query("BEGIN");
+      await reader.query("SELECT count(*) FROM spans_default");
+
+      const started = Date.now();
+      await expect(ensureSpanPartitions(db.pool, NOW, "week")).rejects.toMatchObject({ code: "55P03" });
+      expect(Date.now() - started).toBeLessThan(15_000);
+      expect(await partitionNames(db.pool)).toEqual(["spans_default"]);
+    } finally {
+      await reader.query("ROLLBACK");
+      reader.release();
+    }
+  }, 30_000);
 });
 
 suite("ingest: a span sent again is stored once", () => {
