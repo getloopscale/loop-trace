@@ -4,7 +4,8 @@ Copyright 2026 getloopscale.com
 This product includes software developed at getloopscale.com
 (https://getloopscale.com).
 
-This product is proprietary. All rights reserved. See the LICENSE file.
+This product is proprietary. All rights reserved. See the LICENSE file. The client
+SDKs in packages/sdk, packages/sdk-py and packages/sdk-go are MIT-licensed.
 
 This product includes or depends on the following third-party software,
 each under its own license:
@@ -18,7 +19,7 @@ each under its own license:
   * TanStack Query (MIT)
   * d3-sankey (ISC)
 
-The Go and Python SDKs under sdk-go/ and packages/sdk-py/ depend on the
+The Go and Python SDKs under packages/sdk-go/ and packages/sdk-py/ depend on the
 OpenTelemetry Go and Python distributions respectively (Apache-2.0).
 
 Trademarks: "LoopScale", "LoopTrace", "@looptrace", and the LoopScale logo are

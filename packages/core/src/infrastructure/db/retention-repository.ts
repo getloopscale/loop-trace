@@ -13,6 +13,7 @@ import {
   effectiveRetentionCutoff,
   LIST_SPAN_PARTITIONS_SQL,
   partitionsEndingBy,
+  SPAN_PARTITION_LOCK_TIMEOUT,
   SPAN_PARTITIONS_LOCK_KEY,
   toSpanPartitions,
 } from "./span-partitions.js";
@@ -64,8 +65,6 @@ export async function assertRetentionSeesEveryWorkspace(pool: pg.Pool): Promise<
   await assertSeesEveryWorkspace(drizzle(pool));
 }
 
-/** How long a drop waits for the lock on `spans` before giving up until the next sweep. */
-const DROP_LOCK_TIMEOUT = "5s";
 
 /**
  * Drops one partition of `spans` and returns how many rows it held.
@@ -82,7 +81,7 @@ async function dropSpanPartition(db: NodePgDatabase, name: string): Promise<numb
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${SPAN_PARTITIONS_LOCK_KEY}))`);
     const present = await tx.execute(sql`SELECT to_regclass(${quoted}) IS NOT NULL AS present`);
     if ((present.rows[0] as { present: boolean }).present !== true) return 0;
-    await tx.execute(sql.raw(`SET LOCAL lock_timeout = '${DROP_LOCK_TIMEOUT}'`));
+    await tx.execute(sql.raw(`SET LOCAL lock_timeout = '${SPAN_PARTITION_LOCK_TIMEOUT}'`));
     const counted = await tx.execute(sql.raw(`SELECT count(*)::float8 AS n FROM ${quoted}`));
     await tx.execute(sql.raw(`DROP TABLE ${quoted}`));
     return (counted.rows[0] as { n: number }).n;
