@@ -7,6 +7,10 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- The image declares its license, `LicenseRef-Proprietary`, with its title and description, in the Dockerfile; the build no longer fills them from the repository metadata. (#45)
+
 ## [0.70.0] - 2026-12-08
 
 The product is renamed LoopTrace, `spans` is partitioned by ingestion time, and tenant isolation holds behind a transaction pooler. Upgrading from 0.69.1 needs new environment variables, new API keys and a short stop of the old servers; see the Changed section.
