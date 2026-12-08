@@ -161,6 +161,13 @@ export class SpanPartitionError extends Error {
 export const SPAN_PARTITIONS_LOCK_KEY = "looptrace:span-partitions";
 
 /**
+ * How long creating or dropping a partition waits for a table lock before giving up until the
+ * next run. Both take an ACCESS EXCLUSIVE lock, and a lock request that waits holds up every
+ * ingest and read queued behind it (#41).
+ */
+export const SPAN_PARTITION_LOCK_TIMEOUT = "5s";
+
+/**
  * Creates the partitions that cover the current week or month and the next one, and
  * returns the names it created (none when they already exist).
  *
@@ -177,6 +184,9 @@ export async function ensureSpanPartitions(
   try {
     await client.query("BEGIN");
     await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [SPAN_PARTITIONS_LOCK_KEY]);
+    // Set after the advisory lock, which waits for another server on purpose; this bounds the
+    // table locks the partition DDL takes.
+    await client.query(`SET LOCAL lock_timeout = '${SPAN_PARTITION_LOCK_TIMEOUT}'`);
     const existing = toSpanPartitions((await client.query(LIST_SPAN_PARTITIONS_SQL)).rows);
 
     const current = partitionBucket(now, granularity);
