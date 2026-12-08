@@ -30,12 +30,28 @@ interface RunOut {
   readonly stderr: string;
 }
 
+/**
+ * Each case starts a Node process, which a loaded machine running the whole suite in parallel
+ * can slow well past vitest's 5 s default (#3). The child gets CHILD_TIMEOUT_MS and the case a
+ * margin above it, so a child that hangs is reported as such, with its stderr, instead of as a
+ * case that ran out of time.
+ */
+const CHILD_TIMEOUT_MS = 30_000;
+const CASE_TIMEOUT_MS = CHILD_TIMEOUT_MS + 5_000;
+
 function runCli(args: string[], env: Record<string, string | undefined> = {}): RunOut {
   const r = spawnSync(process.execPath, [CLI, ...args], {
     cwd: REPO_ROOT,
     encoding: "utf8",
     env: { ...process.env, ...env },
+    timeout: CHILD_TIMEOUT_MS,
   });
+  if (r.error !== undefined || r.signal !== null) {
+    throw new Error(
+      `run-eval.mjs ${args.join(" ")} did not exit (${r.error?.message ?? `signal ${String(r.signal)}`}).\n` +
+        `stderr:\n${r.stderr ?? ""}`,
+    );
+  }
   return { status: r.status ?? -1, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
 }
 
@@ -58,10 +74,10 @@ examples:
   return path;
 }
 
-describe("run-eval.mjs — the process contract the CI observes", () => {
+describe("run-eval.mjs — the process contract the CI observes", { timeout: CASE_TIMEOUT_MS }, () => {
   it("exits 0 on the shipped dataset (regression split)", () => {
     const r = runCli(["--splits", "regression", "--fail-on-regression"]);
-    expect(r.status).toBe(0);
+    expect(r.status, r.stderr).toBe(0);
   });
 
   /**
@@ -69,13 +85,13 @@ describe("run-eval.mjs — the process contract the CI observes", () => {
    */
   it("exits 1 on a regression WITH --fail-on-regression", () => {
     const r = runCli(["--dataset", seededRegressionDataset(), "--fail-on-regression"]);
-    expect(r.status).toBe(1);
+    expect(r.status, r.stderr).toBe(1);
   });
 
   /** A flag precisa IMPORTAR — sem ela, o mesmo dataset reporta e não bloqueia (uso local). */
   it("exits 0 on the same regression WITHOUT the flag", () => {
     const r = runCli(["--dataset", seededRegressionDataset()]);
-    expect(r.status).toBe(0);
+    expect(r.status, r.stderr).toBe(0);
   });
 
   it("emits a ::error annotation naming the failing example", () => {
@@ -85,7 +101,7 @@ describe("run-eval.mjs — the process contract the CI observes", () => {
 
   it("FAILURE: a missing dataset exits 2 and names the path", () => {
     const r = runCli(["--dataset", "/nao/existe/ali.yaml"]);
-    expect(r.status).toBe(2);
+    expect(r.status, r.stderr).toBe(2);
     expect(r.stderr).toContain("/nao/existe/ali.yaml");
   });
 
@@ -93,7 +109,7 @@ describe("run-eval.mjs — the process contract the CI observes", () => {
     // `--split` por `--splits` é o typo provável, e ignorá-lo rodaria um escopo diferente do
     // pretendido — silenciosamente.
     const r = runCli(["--split", "regression"]);
-    expect(r.status).toBe(2);
+    expect(r.status, r.stderr).toBe(2);
     expect(r.stderr).toMatch(/unknown argument/i);
   });
 
@@ -103,13 +119,13 @@ describe("run-eval.mjs — the process contract the CI observes", () => {
    */
   it("FAILURE: a split matching zero examples exits 2, not 0", () => {
     const r = runCli(["--splits", "regresion", "--fail-on-regression"]);
-    expect(r.status).toBe(2);
+    expect(r.status, r.stderr).toBe(2);
     expect(r.stderr).toMatch(/no examples matched/i);
   });
 
   it("works without GITHUB_STEP_SUMMARY (local use) and still prints the table", () => {
     const r = runCli(["--splits", "regression"], { GITHUB_STEP_SUMMARY: undefined });
-    expect(r.status).toBe(0);
+    expect(r.status, r.stderr).toBe(0);
     expect(r.stdout).toContain("| Example | Splits | Result |");
   });
 
@@ -118,7 +134,7 @@ describe("run-eval.mjs — the process contract the CI observes", () => {
     const summary = join(dir, "summary.md");
     writeFileSync(summary, "", "utf8");
     const r = runCli(["--splits", "regression"], { GITHUB_STEP_SUMMARY: summary });
-    expect(r.status).toBe(0);
+    expect(r.status, r.stderr).toBe(0);
     const written = readFileSync(summary, "utf8");
     expect(written).toContain("## Eval — rule-evaluators");
     // A contagem por split é o que distingue o que gateia do que apenas informa (DoD item 1).
@@ -130,10 +146,16 @@ describe("run-eval.mjs — the process contract the CI observes", () => {
    * Isto pina que apontam para o MESMO arquivo: uma reorganização que conserte um e não o outro
    * deixaria o teste verde sobre um arquivo que o gate já não roda.
    */
+  it("imports the harness from the evaluation subpath, not the root barrel (#3)", () => {
+    const source = readFileSync(CLI, "utf8");
+    expect(source).toMatch(/from "@looptrace\/core\/evaluation";/u);
+    expect(source).not.toMatch(/from "@looptrace\/core";/u);
+  });
+
   it("the CLI default dataset is the same file the shipped-dataset test reads", () => {
     const fromCli = execFileSync(
       process.execPath,
-      ["-e", "import('@looptrace/core').then(m => console.log(m.SHIPPED_DATASET_PATH))"],
+      ["-e", "import('@looptrace/core/evaluation').then(m => console.log(m.SHIPPED_DATASET_PATH))"],
       { cwd: REPO_ROOT, encoding: "utf8" },
     ).trim();
     expect(fromCli).toBe(SHIPPED_DATASET_PATH);

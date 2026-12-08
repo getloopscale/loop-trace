@@ -5,7 +5,7 @@ name: sdk-py
 # (tests/test_e2e_engine.py) skips here (its LOOPTRACE_E2E_* env vars are unset).
 # O `push` é FILTRADO por branch. Sem `branches:`, um `push` com apenas `paths:` dispara em
 # QUALQUER branch — inclusive `workspace`, onde todo trabalho nasce. Commit em `workspace` não
-# aciona esteira (decisão do dono, 2026-08-08); a matriz 3.9/3.12 em runner self-hosted rodava
+# aciona esteira (decisão do dono, 2026-08-08); a matriz de Python em runner self-hosted rodava
 # a cada commit que tocasse o SDK. A cobertura vem do `pull_request` (mesmo filtro de paths).
 on:
   push:
@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.9", "3.12"]
+        python-version: ["3.11", "3.14"]
     defaults:
       run:
         working-directory: packages/sdk-py

@@ -40,7 +40,8 @@ const tsvector = customType<{ data: string }>({
  *  - ids are canonical lowercase hex (normalizeId, resolves M0 F-otlp-6)
  *  - start/end times are text (unix nanos exceed 2^53)
  *  - GenAI attributes (model/provider/tokens) extracted to typed columns; the full
- *    flattened attribute bag stays in `attributes` jsonb (events/links live there — D4)
+ *    flattened attribute bag stays in `attributes` jsonb; OTLP events and links have
+ *    columns of their own, `events` and `links` (#2)
  */
 export const spans = pgTable(
   "spans",
@@ -74,6 +75,8 @@ export const spans = pgTable(
     cacheReadTokens: integer("cache_read_tokens"),
     cacheCreationTokens: integer("cache_creation_tokens"),
     events: jsonb("events"),
+    // #2: OTLP span links (capped at ingest). Nullable → existing rows read graceful.
+    links: jsonb("links"),
     attributes: jsonb("attributes"),
     ingestedAt: timestamp("ingested_at", { withTimezone: true })
       .defaultNow()

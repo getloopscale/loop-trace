@@ -90,6 +90,26 @@ function newId(): string {
   return `apk-${randomBytes(8).toString("hex")}`;
 }
 
+/**
+ * The workspace a key route acts on: the caller's own, or the one it names. Naming another
+ * workspace requires `observability:platform-admin` (anti-escalation guard #2). Mint, list and
+ * revoke share it, so the caller that may mint a key in a workspace may also list and revoke
+ * it there (#21). Returns the error response when the request is refused.
+ */
+function targetWorkspace(c: Context, caller: CallerCtx, requested: unknown): string | Response {
+  if (requested === undefined) return caller.workspaceId;
+  if (typeof requested !== "string" || !WORKSPACE_RE.test(requested)) {
+    return c.json({ code: "INVALID_WORKSPACE", message: "workspace_id must match [A-Za-z0-9_-]{1,64}" }, 400);
+  }
+  if (requested !== caller.workspaceId && !scopeSatisfies(caller.scopes, "observability:platform-admin")) {
+    return c.json(
+      { code: "INSUFFICIENT_SCOPE_FOR_TARGET", message: "targeting another workspace requires observability:platform-admin" },
+      403,
+    );
+  }
+  return requested;
+}
+
 /** POST /v1/admin/keys — mint a per-tenant key (anti-escalation enforced). */
 export async function createKeyHandler(
   c: Context,
@@ -140,24 +160,9 @@ export async function createKeyHandler(
     return c.json({ code: "AUTH_REQUIRED", message: "caller could not be resolved" }, 401);
   }
 
-  // Target workspace = caller's own unless an explicit workspace_id is given
-  // (which requires platform-admin — anti-escalation guard #2).
-  let targetWorkspace = caller.workspaceId;
-  if (body.workspace_id !== undefined) {
-    if (typeof body.workspace_id !== "string" || !WORKSPACE_RE.test(body.workspace_id)) {
-      return c.json({ code: "INVALID_WORKSPACE", message: "workspace_id must match [A-Za-z0-9_-]{1,64}" }, 400);
-    }
-    if (
-      body.workspace_id !== caller.workspaceId &&
-      !scopeSatisfies(caller.scopes, "observability:platform-admin")
-    ) {
-      return c.json(
-        { code: "INSUFFICIENT_SCOPE_FOR_TARGET", message: "targeting another workspace requires observability:platform-admin" },
-        403,
-      );
-    }
-    targetWorkspace = body.workspace_id;
-  }
+  // Target workspace = caller's own unless an explicit workspace_id is given.
+  const target = targetWorkspace(c, caller, body.workspace_id);
+  if (typeof target !== "string") return target;
 
   // Anti-escalation guard #1: a privileged scope can only be minted by a caller who holds it.
   for (const s of scopesIn) {
@@ -174,7 +179,7 @@ export async function createKeyHandler(
   const WORKSPACE_SQL = `INSERT INTO workspaces (id, name) VALUES ($1, $1) ON CONFLICT DO NOTHING`;
   const KEY_SQL = `INSERT INTO looptrace_api_keys (id, subject, tenant_id, workspace_id, key_name, key_hash, key_prefix, scopes, expires_at)
      VALUES ($1, $2, 'self', $3, $4, $5, $6, $7::jsonb, $8)`;
-  const keyParams = [id, targetWorkspace, targetWorkspace, name, hash, prefix, JSON.stringify(scopesIn), expiresAt];
+  const keyParams = [id, target, target, name, hash, prefix, JSON.stringify(scopesIn), expiresAt];
   // Atomic (LOOPTRACE-AUTH-4): the workspace upsert + key insert run in ONE transaction
   // so a failed key insert never leaves an orphan workspace row. Falls back to two
   // sequential queries when the pool can't pin a connection (e.g. a test stub).
@@ -187,8 +192,8 @@ export async function createKeyHandler(
       // context exists. Declare the workspace being created, for this transaction only,
       // so the setting is gone when the connection returns to the pool. A superuser
       // never needed this, which is how it went unnoticed.
-      await client.query("SELECT set_config('app.workspace_id', $1, true)", [targetWorkspace]);
-      await client.query(WORKSPACE_SQL, [targetWorkspace]);
+      await client.query("SELECT set_config('app.workspace_id', $1, true)", [target]);
+      await client.query(WORKSPACE_SQL, [target]);
       await client.query(KEY_SQL, keyParams);
       await client.query("COMMIT", []);
     } catch (err) {
@@ -198,13 +203,13 @@ export async function createKeyHandler(
       client.release();
     }
   } else {
-    await pool.query(WORKSPACE_SQL, [targetWorkspace]);
+    await pool.query(WORKSPACE_SQL, [target]);
     await pool.query(KEY_SQL, keyParams);
   }
-  return c.json({ id, name, key_prefix: prefix, scopes: scopesIn, workspace_id: targetWorkspace, secret }, 200);
+  return c.json({ id, name, key_prefix: prefix, scopes: scopesIn, workspace_id: target, secret }, 200);
 }
 
-/** GET /v1/admin/keys — list the caller's workspace's active keys (no secrets). */
+/** GET /v1/admin/keys[?workspace_id=] — list a workspace's active keys (no secrets); the caller's own by default. */
 export async function listKeysHandler(
   c: Context,
   pool: AuthPool,
@@ -217,6 +222,8 @@ export async function listKeysHandler(
     return c.json({ code: "SERVICE_UNAVAILABLE", message: "auth backend unavailable" }, 503);
   }
   if (caller === null) return c.json({ code: "AUTH_REQUIRED", message: "caller could not be resolved" }, 401);
+  const target = targetWorkspace(c, caller, c.req.query("workspace_id"));
+  if (typeof target !== "string") return target;
   const { rows } = await pool.query<{
     id: string;
     key_name: string;
@@ -228,7 +235,7 @@ export async function listKeysHandler(
     `SELECT id, key_name, key_prefix, scopes, created_at, expires_at FROM looptrace_api_keys
       WHERE workspace_id = $1 AND tenant_id = 'self' AND revoked_at IS NULL
       ORDER BY created_at DESC LIMIT 100`,
-    [caller.workspaceId],
+    [target],
   );
   const keys = rows.map((r) => ({
     id: r.id,
@@ -241,7 +248,7 @@ export async function listKeysHandler(
   return c.json({ keys }, 200);
 }
 
-/** DELETE /v1/admin/keys/:id — revoke a key in the caller's workspace (404 leak-guard). */
+/** DELETE /v1/admin/keys/:id[?workspace_id=] — revoke a key in a workspace, the caller's own by default (404 leak-guard). */
 export async function revokeKeyHandler(
   c: Context,
   pool: AuthPool,
@@ -256,11 +263,13 @@ export async function revokeKeyHandler(
     return c.json({ code: "SERVICE_UNAVAILABLE", message: "auth backend unavailable" }, 503);
   }
   if (caller === null) return c.json({ code: "AUTH_REQUIRED", message: "caller could not be resolved" }, 401);
+  const target = targetWorkspace(c, caller, c.req.query("workspace_id"));
+  if (typeof target !== "string") return target;
   // Existence-leak guard: not-yours / gone / already-revoked all read as 404.
   const { rows } = await pool.query<{ id: string }>(
     `UPDATE looptrace_api_keys SET revoked_at = NOW()
       WHERE id = $1 AND workspace_id = $2 AND tenant_id = 'self' AND revoked_at IS NULL RETURNING id`,
-    [id, caller.workspaceId],
+    [id, target],
   );
   if (rows.length === 0) return c.json({ code: "NOT_FOUND", message: "not found" }, 404);
   return c.body(null, 204);

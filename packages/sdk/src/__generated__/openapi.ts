@@ -2907,6 +2907,15 @@ export interface components {
                     [key: string]: unknown;
                 };
             }[];
+            links?: {
+                traceId: string;
+                spanId: string;
+                traceState?: string;
+                attributes?: {
+                    [key: string]: unknown;
+                };
+                droppedAttributesCount?: number;
+            }[];
             attributes?: {
                 [key: string]: unknown;
             };
