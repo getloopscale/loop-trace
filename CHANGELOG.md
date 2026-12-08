@@ -7,6 +7,8 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.70.1] - 2026-12-08
+
 ### Fixed
 
 - The image declares its license, `LicenseRef-Proprietary`, with its title and description, in the Dockerfile; the build no longer fills them from the repository metadata. (#45)
