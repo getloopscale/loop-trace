@@ -1,5 +1,7 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 
 import { parse } from "yaml";
 import { describe, expect, it } from "vitest";
@@ -190,17 +192,63 @@ describe("M137 — publication gates", () => {
     });
 
     /**
-     * A guard that cannot fail is decoration. Gutting the body to `echo "TODO re-enable ..."` kept
-     * the substring `compare/main` and passed the first version — so assert the failure path too.
+     * A guard that cannot fail is decoration, and a text check could not tell (gutting the body to
+     * `echo "TODO re-enable ..."` passed the first version). So the guard's own script runs here,
+     * against a throwaway repository: once on a commit `main` contains, once on one it does not.
+     *
+     * It runs with git alone. The first version called `gh api .../compare`, and the company forge's
+     * runner has no `gh` (nor would a Gitea token answer github.com), so every tag pushed there would
+     * have failed before publishing anything.
      */
-    it("the guard can actually fail: compares against main, exits non-zero, fails on error", () => {
+    describe("the guard's script, run against a real repository", () => {
       const guard = jobs(workflow("publish.yml"))["guard-release-on-main"];
-      const run = ((guard?.["steps"] ?? []) as Array<Record<string, unknown>>)
-        .map((s) => String(s["run"] ?? ""))
-        .join("\n");
-      expect(run).toContain("compare/main");
-      expect(run, "the guard must have a non-zero exit path").toMatch(/exit\s+1/);
-      expect(run, "an API/network error must abort, not pass").toContain("set -euo pipefail");
+      const steps = (guard?.["steps"] ?? []) as Array<Record<string, unknown>>;
+      const run = steps.map((s) => String(s["run"] ?? "")).join("\n");
+
+      function git(cwd: string, ...args: string[]): string {
+        const out = spawnSync("git", args, { cwd, encoding: "utf8" });
+        if (out.status !== 0) throw new Error(`git ${args.join(" ")}: ${out.stderr}`);
+        return out.stdout.trim();
+      }
+
+      function guardExitFor(onMain: boolean): number | null {
+        const repo = mkdtempSync(join(tmpdir(), "release-guard-"));
+        try {
+          git(repo, "init", "-q", "-b", "main");
+          git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "on main");
+          const mainSha = git(repo, "rev-parse", "HEAD");
+          git(repo, "update-ref", "refs/remotes/origin/main", mainSha);
+          git(repo, "switch", "-q", "-c", "side");
+          git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "off main");
+          const sha = onMain ? mainSha : git(repo, "rev-parse", "HEAD");
+          const out = spawnSync("bash", ["-c", run], {
+            cwd: repo,
+            encoding: "utf8",
+            env: { PATH: process.env["PATH"] ?? "", SHA: sha, GITHUB_REF_NAME: "v0.0.0-test" },
+          });
+          return out.status;
+        } finally {
+          rmSync(repo, { recursive: true, force: true });
+        }
+      }
+
+      it("checks out the full history, so origin/main is there to compare with", () => {
+        const checkout = steps.find((s) => String(s["uses"] ?? "").startsWith("actions/checkout@"));
+        expect(checkout, "the guard must check the repository out").toBeDefined();
+        expect((checkout?.["with"] as Record<string, unknown> | undefined)?.["fetch-depth"]).toBe(0);
+      });
+
+      it("does not depend on the GitHub CLI", () => {
+        expect(run).not.toMatch(/\bgh\s/);
+      });
+
+      it("passes a tag on a commit main contains", () => {
+        expect(guardExitFor(true)).toBe(0);
+      });
+
+      it("fails a tag on a commit main does not contain", () => {
+        expect(guardExitFor(false)).toBe(1);
+      });
     });
   });
 
@@ -337,8 +385,14 @@ jobs:
 
     it("the sweep actually sees the whole directory", () => {
       // Guards the guard: a glob that silently matched nothing would make every case below vacuous.
-      expect(files.length).toBeGreaterThanOrEqual(9);
-      expect(files).toContain("publish.yml");
+      // It names the workflows the checks above read instead of a count, which broke the day a
+      // workflow was deleted (#36) without saying anything about the sweep.
+      const called = Object.values(jobs(workflow("publish.yml")))
+        .map((job) => String(job?.["uses"] ?? ""))
+        .filter((uses) => uses.startsWith("./.github/workflows/"))
+        .map((uses) => uses.replace("./.github/workflows/", ""));
+      expect(called.length, "publish.yml calls its gates from this directory").toBeGreaterThan(0);
+      for (const name of ["publish.yml", ...called]) expect(files).toContain(name);
     });
 
     it.each(files)("%s declares no ungated caller of build-publish.yml", (file) => {

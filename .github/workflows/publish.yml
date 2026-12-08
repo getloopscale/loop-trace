@@ -85,23 +85,30 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: A tag esta contida em main?
+      # Git only: the company forge's runner has no `gh`, and a Gitea token would not answer
+      # github.com anyway, so the former `gh api .../compare` step failed every forge tag.
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        if: ${{ startsWith(github.ref, 'refs/tags/v') }}
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Is the tag on main?
         if: ${{ startsWith(github.ref, 'refs/tags/v') }}
         env:
-          GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          STATUS="$(gh api "repos/${GITHUB_REPOSITORY}/compare/main...${SHA}" --jq .status)"
-          echo "posicao de ${SHA} em relacao a main: ${STATUS}"
-          case "${STATUS}" in
-            identical|behind)
-              echo "OK — a tag esta em main; :latest pode ser publicada." ;;
-            *)
-              echo "::error::A tag ${GITHUB_REF_NAME} NAO esta em main (${STATUS})." >&2
-              echo "::error::':latest' alimenta a reconciliacao e so pode sair de codigo promovido." >&2
-              exit 1 ;;
-          esac
+          if ! git rev-parse --verify --quiet origin/main >/dev/null; then
+            echo "::error::origin/main is missing from the checkout; refusing to publish." >&2
+            exit 1
+          fi
+          if git merge-base --is-ancestor "${SHA}" origin/main; then
+            echo "OK: ${SHA} is on main; the release may be published."
+          else
+            echo "::error::Tag ${GITHUB_REF_NAME} points at a commit main does not contain." >&2
+            echo "::error::Promote develop -> main by PR and tag the merge commit." >&2
+            exit 1
+          fi
 
   image:
     # M137 — the gate. Removing this line reopens the hole that published rejected artifacts;
