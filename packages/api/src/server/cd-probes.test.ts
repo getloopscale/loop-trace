@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createApp, type HealthApiDeps } from "./app.js";
-import type { Span, SpanRepository } from "looptrace-core";
+import type { Span, SpanRepository } from "@looptrace/core";
 
 /** Minimal repo stub — these probes never touch it; it exists only to satisfy the signature. */
 class NoopRepo implements SpanRepository {

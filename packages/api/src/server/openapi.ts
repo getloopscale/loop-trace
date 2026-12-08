@@ -44,14 +44,14 @@ import {
   askCopilotResponseSchema,
   copilotFeedbackRecordSchema,
   replayResponseSchema,
-} from "looptrace-core";
+} from "@looptrace/core";
 
 extendZodWithOpenApi(z);
 
 /**
  * Named response DTOs surfaced as OpenAPI components (generated from the Zod source of truth).
  * Built lazily (at request time, not module load) so importing this module does no work and does
- * not touch the core DTO exports — keeps composition-root boot tests that mock `looptrace-core`
+ * not touch the core DTO exports — keeps composition-root boot tests that mock `@looptrace/core`
  * from tripping on an unused export.
  */
 function namedSchemas(): Record<string, z.ZodTypeAny> {

@@ -1,5 +1,5 @@
 # LoopTrace image — multi-stage pnpm workspace build (M7: one image serves API + UI).
-# Stage 1 builds looptrace-core + looptrace-api AND the web bundle
+# Stage 1 builds @looptrace/core + @looptrace/api AND the web bundle
 # (built with an empty VITE_LOOPTRACE_API so the UI calls the API same-origin).
 # Stage 2 ships only prod deps + the compiled API dist + the static web dist;
 # the API serves both /v1/* and the UI at one port (D1).
@@ -18,7 +18,7 @@ COPY packages ./packages
 # their deps are intentionally not installed here).
 RUN pnpm exec tsc -b packages/api
 # Same-origin: empty base → the client fetches /v1/... relative (D1).
-RUN VITE_LOOPTRACE_API="" pnpm --filter looptrace-web build
+RUN VITE_LOOPTRACE_API="" pnpm --filter @looptrace/web build
 
 FROM node:22-alpine AS runtime
 
@@ -60,6 +60,16 @@ COPY --from=build /app/packages/core/src/infrastructure/db/migrations ./packages
 COPY --from=build /app/packages/web/dist ./packages/web/dist
 ENV LOOPTRACE_PORT=4318
 EXPOSE 4318
+
+# What this image is, as GET /v1/version reports it. Declared after every COPY so a new
+# commit rebuilds only the layers below. Unset (a local `docker build`), the server
+# answers "dev" and "unknown".
+ARG LOOPTRACE_VERSION=dev
+ARG LOOPTRACE_GIT_SHA=unknown
+ARG LOOPTRACE_BUILD_TIME=unknown
+ENV LOOPTRACE_VERSION=${LOOPTRACE_VERSION} \
+    LOOPTRACE_GIT_SHA=${LOOPTRACE_GIT_SHA} \
+    LOOPTRACE_BUILD_TIME=${LOOPTRACE_BUILD_TIME}
 
 # Drop root. The `node` user ships with the base image (uid 1000), so this needs no useradd —
 # it only needs to be said. Surfaced by the CD SAST lane (dockerfile.security.missing-user).

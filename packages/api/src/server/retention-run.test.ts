@@ -1,11 +1,12 @@
 import { describe, it, expect, vi } from "vitest";
 import { runPrune } from "./retention-run.js";
-import type { PruneStats } from "looptrace-core";
+import type { PruneStats } from "@looptrace/core";
 
 const STATS: PruneStats = {
   cutoff: "2026-03-26T00:00:00.000Z",
   tracesDeleted: 2,
   spansDeleted: 5,
+  spanPartitionsDropped: 1,
   tagsDeleted: 1,
   replaySessionsDeleted: 0,
   sessionsDeleted: 1,

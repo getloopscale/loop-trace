@@ -14,7 +14,7 @@ import { projectVectors } from "../../../scripts/export-loopzero-vectors.js";
 
 const COMMITTED_PATH = fileURLToPath(new URL("./loopzero-vectors.json", import.meta.url));
 const REGEN_HINT =
-  "loopzero-vectors.json is stale — run `pnpm --filter looptrace-core exec tsx scripts/export-loopzero-vectors.ts` to regenerate.";
+  "loopzero-vectors.json is stale — run `pnpm --filter @looptrace/core exec tsx scripts/export-loopzero-vectors.ts` to regenerate.";
 
 describe("loopzero-vectors.json cross-language contract (M124 D3)", () => {
   it("test_committed_vectors_json_matches_mapper_vectors", () => {

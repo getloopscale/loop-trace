@@ -14,9 +14,9 @@
  *  - o compose de deploy puxar de um namespace diferente do que o build publica → CI verde e
  *    `403 Forbidden` só no deploy. Aconteceu de verdade no looprag (CM3).
  *
- * Quando `getloopscale/loop-runtime` migrar para `getloopscale`: apague `.github/workflows/build-publish.yml`,
- * devolva o `uses:` ao reusable e atualize este teste NO MESMO COMMIT. Se um andar sem o outro,
- * isto fica vermelho — que é o ponto.
+ * The reusable lives in `getloopscale/loop-runtime` and no vendored copy exists today. If a copy comes
+ * back, the `uses:` line and this test change IN THE SAME COMMIT; one moving without the other
+ * turns this red, which is the point.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -33,6 +33,9 @@ const LOCAL_REF = 'uses: ./.github/workflows/build-publish.yml';
 const UPSTREAM_REF = 'uses: getloopscale/loop-runtime/.github/workflows/build-publish.yml';
 const EXPECTED_IDENTITY =
   String.raw`^https://github\.com/getloopscale/loop-trace/\.github/workflows/build-publish\.yml@`;
+
+// Any GHCR namespace but the one this repository publishes to.
+const FOREIGN_GHCR_NAMESPACE = /ghcr\.io\/(?!getloopscale\/|getloopscale"|getloopscale$)/u;
 
 const read = (p: string): string => readFileSync(p, 'utf8');
 
@@ -82,10 +85,10 @@ describe('vendored build-publish', () => {
     // não serve, e casar o arquivo inteiro sinalizaria a própria explicação como o defeito.
     const offending = vendored
       .split('\n')
-      .filter((l) => !l.trimStart().startsWith('#') && l.includes('ghcr.io/getloopscale'));
+      .filter((l) => !l.trimStart().startsWith('#') && FOREIGN_GHCR_NAMESPACE.test(l));
     expect(
       offending,
-      'linha ativa ainda aponta para ghcr.io/getloopscale — um run de getloopscale não tem push lá (403)',
+      'an active line points at a GHCR namespace other than getloopscale; a run of this repository cannot push there (403)',
     ).toEqual([]);
   });
 
@@ -97,14 +100,14 @@ describe('vendored build-publish', () => {
 
     const stale = compose
       .split('\n')
-      .filter((l) => !l.trimStart().startsWith('#') && l.includes('ghcr.io/getloopscale'));
+      .filter((l) => !l.trimStart().startsWith('#') && FOREIGN_GHCR_NAMESPACE.test(l));
     expect(
       stale,
-      'o compose de deploy puxa de ghcr.io/getloopscale — o host recebe 403 e o deploy falha com a CI verde',
+      'the deploy compose pulls from a GHCR namespace other than getloopscale; the host gets 403 and the deploy fails with CI green',
     ).toEqual([]);
 
     expect(
-      compose.includes('ghcr.io/getloopscale/loop-trace'),
+      compose.includes('ghcr.io/getloopscale/looptrace'),
       'o compose de deploy nao referencia a imagem publicada em ghcr.io/getloopscale',
     ).toBe(true);
   });
@@ -120,5 +123,15 @@ describe('vendored build-publish', () => {
       .split('\n')
       .filter((l) => /^\s*run:.*cosign/u.test(l) && l.includes('${{'));
     expect(runLines, 'cosign com ${{ }} interpolado direto no run — shell injection').toEqual([]);
+  });
+});
+
+describe('the version the image reports', () => {
+  test('a branch build is named after its commit, as its image tag is', () => {
+    // `github.ref_name` alone is `develop` for every develop build, so GET /v1/version could not
+    // tell two images apart. The tag pinned on staging is `develop-<sha>`; the version says the same.
+    expect(read(PUBLISH)).toContain(
+      "LOOPTRACE_VERSION=${{ github.ref_type == 'tag' && github.ref_name || format('develop-{0}', github.sha) }}",
+    );
   });
 });

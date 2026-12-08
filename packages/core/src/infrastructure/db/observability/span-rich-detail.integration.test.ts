@@ -59,6 +59,19 @@ suite("rich span detail persistence (integration, M12)", () => {
     expect(read?.events?.[0]).toMatchObject({ name: "chunk", attributes: { i: 1 } });
   });
 
+  it("persists span links and returns them in the trace tree (#2)", async () => {
+    const link = {
+      traceId: "5b8efff798038103d269b633813fc60c",
+      spanId: "eee19b7ec3c1b174",
+      attributes: { "link.kind": "follows_from" },
+    };
+    await repo.save([span({ spanId: "s4", traceId: "t4", links: [link] })]);
+
+    expect((await repo.getBySpanId("s4"))?.links).toEqual([link]);
+    const tree = await repo.getTraceTree("t4");
+    expect(tree?.links).toEqual([link]);
+  });
+
   it("test_integration_oversized_input_truncated", async () => {
     // The domain caps at extraction; here we assert a capped value persists +
     // reads back intact (≤ 8192 code points + marker), no pg encoding error.
@@ -75,6 +88,7 @@ suite("rich span detail persistence (integration, M12)", () => {
     expect(read?.inputValue).toBeUndefined();
     expect(read?.outputValue).toBeUndefined();
     expect(read?.events).toBeUndefined();
+    expect(read?.links).toBeUndefined();
     expect(read?.spanId).toBe("s3"); // existing span shape intact (backward-compat)
   });
 

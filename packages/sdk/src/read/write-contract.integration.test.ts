@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { type SpanRepository } from "looptrace-core";
-import { createSpanRepository, migrateLatest } from "looptrace-core/infra";
-import { createApp } from "looptrace-api";
+import { type SpanRepository } from "@looptrace/core";
+import { createSpanRepository, migrateLatest } from "@looptrace/core/infra";
+import { createApp } from "@looptrace/api";
 import type pg from "pg";
 
 import { LoopTraceReadClient } from "./client.js";
@@ -33,7 +33,7 @@ suite("LoopTraceReadClient write↔read contract (M109)", () => {
       app.fetch(new Request(typeof input === "string" ? input : input.toString(), init));
     client = new LoopTraceReadClient({
       baseUrl: "http://engine.local",
-      apiKey: "loopscale_live_contract_test",
+      apiKey: "looptrace_live_contract_test",
       fetch: engineFetch,
     });
   });

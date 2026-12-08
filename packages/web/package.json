@@ -1,5 +1,5 @@
 {
-  "name": "looptrace-web",
+  "name": "@looptrace/web",
   "version": "0.0.0",
   "description": "LoopTrace Trace Explorer — React + Vite UI for exploring agent execution traces",
   "type": "module",
@@ -18,8 +18,7 @@
   },
   "dependencies": {
     "@tanstack/react-query": "^5.59.0",
-    "loopzero-ui": "^1.3.2",
-    "@getloopscale/ui": "^0.28.2",
+    "@getloopscale/ui": "^0.38.0",
     "d3-sankey": "^0.12.3",
     "lucide-react": "^1.21.0",
     "react": "^18.3.1",

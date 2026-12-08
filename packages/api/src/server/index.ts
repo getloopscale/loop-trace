@@ -20,15 +20,19 @@ import {
   EvaluatorRunJobRegistry,
   DEFAULT_WORKSPACE_ID,
   type EngineDeps,
-} from "looptrace-core";
-import { createProviderClients } from "looptrace-core/provider";
+} from "@looptrace/core";
+import { createProviderClients } from "@looptrace/core/provider";
 import {
   migrateLatest,
   evaluatorRepoFromPool,
   createPool,
   spanRepoFromPool,
   tenantScopedPool,
-} from "looptrace-core/infra";
+  ensureSpanPartitions,
+  assertRetentionSeesEveryWorkspace,
+  ensureWorkerPolicies,
+  type SpanPartitionGranularity,
+} from "@looptrace/core/infra";
 import type pg from "pg";
 
 import { createApp } from "./app.js";
@@ -40,6 +44,8 @@ import { startRetentionScheduler } from "./retention-scheduler.js";
 import { makeEnqueueAutoEval, startAutoEval } from "./auto-eval-wiring.js";
 
 const HOUR_MS = 3_600_000;
+/** How often the server checks that the partitions of `spans` for the time ahead exist. */
+const SPAN_PARTITION_CHECK_MS = HOUR_MS;
 
 /**
  * Default CWD-relative location of the built web bundle. The server is launched
@@ -48,6 +54,16 @@ const HOUR_MS = 3_600_000;
  * roots (EC-1), so this MUST stay CWD-relative.
  */
 const DEFAULT_WEB_DIST = "packages/web/dist";
+
+/**
+ * The connection retention prunes through: `LOOPTRACE_WORKER_PG_URI` when the deployment
+ * sets it, else the server's own connection with no workspace scope, which is enough where
+ * that role is a superuser or bypasses row level security.
+ */
+function openRetentionPool(rawPool: pg.Pool): pg.Pool {
+  const workerUri = process.env["LOOPTRACE_WORKER_PG_URI"];
+  return workerUri !== undefined && workerUri.trim() !== "" ? createPool(workerUri) : rawPool;
+}
 
 /**
  * Migrate-then-wire (D2): apply the committed migrations to the pool BEFORE the
@@ -74,10 +90,36 @@ export async function bootstrap(
   // fail-closed policies of migration 0033 read. Repository code is unchanged.
   const rawPool = createPool(uri);
   await migrateLatest(rawPool);
+  // The migrations give looptrace_worker its cross-workspace policies only when the role
+  // already exists; a platform that creates it later gets them here (#18).
+  const workerPolicies = await ensureWorkerPolicies(rawPool);
+  if (workerPolicies.length > 0) {
+    console.error(JSON.stringify({ level: "info", msg: "worker policies created", policies: workerPolicies }));
+  }
+  const retention = parseRetentionConfig(process.env);
+  if (retention.warning) {
+    console.error(JSON.stringify({ level: "warn", msg: retention.warning }));
+  }
+  // Retention removes stale traces of every workspace, so it cannot run on the
+  // workspace-scoped pool, which refuses a query with no workspace (#8). Where row level
+  // security confines the owner, as on the platform's PostgreSQL, it connects as
+  // `looptrace_worker`, the role the cross-workspace policies of migration 0033 name
+  // (#18). Checked here, before anything is scheduled: a deployment that turns retention
+  // on and cannot prune fails to start.
+  const retentionPool = retention.retentionDays != null ? openRetentionPool(rawPool) : undefined;
+  if (retentionPool !== undefined) {
+    try {
+      await assertRetentionSeesEveryWorkspace(retentionPool);
+    } catch (err) {
+      if (retentionPool !== rawPool) await retentionPool.end();
+      await rawPool.end();
+      throw err;
+    }
+  }
   const pool = tenantScopedPool(rawPool);
   const repo = spanRepoFromPool(pool);
   // M22: in multi-tenant mode (LOOPTRACE_REQUIRE_CREDENTIAL) resolve a Principal from
-  // the per-tenant `loopscale_api_keys` table; single-tenant dev collapses to `default`.
+  // the per-tenant `looptrace_api_keys` table; single-tenant dev collapses to `default`.
   const requireCredential = parseRequireCredentialEnv(
     process.env["LOOPTRACE_REQUIRE_CREDENTIAL"],
   );
@@ -205,12 +247,40 @@ export async function bootstrap(
     ).stop;
   }
 
-  const retention = parseRetentionConfig(process.env);
-  if (retention.warning) {
-    console.error(JSON.stringify({ level: "warn", msg: retention.warning }));
-  }
+  // `spans` is partitioned by ingestion time (migration 0035) and nothing in the database
+  // creates the partitions ahead, so this process does: now, and every hour after. Weeks
+  // when retention is configured, since retention drops whole partitions; months when it
+  // is not. On the raw pool: partitions belong to no workspace. A failure is logged and
+  // the server keeps serving, because `spans_default` takes the rows meanwhile and the
+  // next run moves them.
+  const partitionGranularity: SpanPartitionGranularity =
+    retention.retentionDays != null ? "week" : "month";
+  const ensurePartitions = async (): Promise<void> => {
+    try {
+      const created = await ensureSpanPartitions(rawPool, new Date(), partitionGranularity);
+      if (created.length > 0) {
+        console.error(
+          JSON.stringify({ level: "info", msg: "span partitions created", partitions: created }),
+        );
+      }
+    } catch (err) {
+      console.error(
+        JSON.stringify({
+          level: "error",
+          msg: "span partitions could not be created; spans go to spans_default until the next run",
+          granularity: partitionGranularity,
+          error: err instanceof Error ? err.message : String(err),
+        }),
+      );
+    }
+  };
+  await ensurePartitions();
+  const partitionTimer = setInterval(() => void ensurePartitions(), SPAN_PARTITION_CHECK_MS);
+  partitionTimer.unref();
+
   let stop = (): void => {};
-  if (retention.retentionDays != null) {
+  if (retentionPool !== undefined) {
+    const retentionRepo = spanRepoFromPool(retentionPool);
     console.error(
       JSON.stringify({
         level: "info",
@@ -222,11 +292,14 @@ export async function bootstrap(
     const handle = startRetentionScheduler({
       intervalMs: retention.sweepHours * HOUR_MS,
       runOnce: async () => {
-        const stats = await runPrune(repo, retention, new Date());
+        const stats = await runPrune(retentionRepo, retention, new Date());
         if (stats) console.error(JSON.stringify({ level: "info", msg: "pruned", ...stats }));
       },
     });
-    stop = handle.stop;
+    stop = (): void => {
+      handle.stop();
+      if (retentionPool !== rawPool) void retentionPool.end();
+    };
   }
   // Compose retention stop with the eval-sweep timer clear + the M134 auto-eval
   // daemon (graceful shutdown/tests). A background loop with no shutdown path
@@ -235,6 +308,7 @@ export async function bootstrap(
   const retentionStop = stop;
   stop = (): void => {
     retentionStop();
+    clearInterval(partitionTimer);
     if (evalSweepTimer !== undefined) clearInterval(evalSweepTimer);
     stopAutoEval();
   };

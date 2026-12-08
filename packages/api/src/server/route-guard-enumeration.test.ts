@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { AuthVerifier, Principal, SpanRepository } from "looptrace-core";
+import type { AuthVerifier, Principal, SpanRepository } from "@looptrace/core";
 
 import { createApp } from "./app.js";
 import type { EvaluatorApiDeps } from "./handlers/evaluators.js";
@@ -164,7 +164,7 @@ describe("M37 route guard enumeration", () => {
         // M94 — /health + /ready are intentionally UNAUTHENTICATED probes (no scope guard).
         // M96 — /openapi.json + /v1 + /version are intentionally UNAUTHENTICATED discovery endpoints.
         // B-117 — /v1/health + /v1/health/ready are the ecosystem-canonical spelling of the same
-        // two probes (contracts/httpsurface, D5), mounted alongside the healthz pair. Same
+        // two probes (loopzero-contracts/httpsurface, D5), mounted alongside the healthz pair. Same
         // reason for the exclusion: they are unauthenticated by design and are not data routes.
         //
         // This audit failing when they were added is the audit WORKING — it enumerates the live

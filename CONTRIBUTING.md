@@ -1,4 +1,4 @@
-# Contributing to LoopTrace (`looptrace`)
+# Contributing to LoopTrace (`@looptrace`)
 
 Notes for human contributors and downstream maintainers. This file documents only what a contributor
 needs hands-on; it does not restate the engineering process.
@@ -16,7 +16,7 @@ A pnpm workspace. The packages that matter when you are finding your way in:
 
 ## Build before you typecheck across packages
 
-`looptrace-api` resolves `looptrace-core` through its **built** `dist/`, not through source.
+`@looptrace/api` resolves `@looptrace/core` through its **built** `dist/`, not through source.
 A stale or absent `dist/` means the API typechecks against old symbols.
 
 ```bash

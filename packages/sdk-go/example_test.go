@@ -20,7 +20,7 @@ func ExampleClient_RecordRun() {
 	defer engine.Close()
 
 	in, out := 1200, 340
-	client := looptrace.New(looptrace.WithBaseURL(engine.URL), looptrace.WithAPIKey("loopscale_live_xxx"))
+	client := looptrace.New(looptrace.WithBaseURL(engine.URL), looptrace.WithAPIKey("looptrace_live_xxx"))
 	msgs := []looptrace.SDKMessage{{Type: "system", Subtype: "init", AgentID: "agent-1", RunID: "run-1"}}
 	result := &looptrace.RunResult{Usage: &looptrace.TokenUsage{InputTokens: &in, OutputTokens: &out}}
 	outcome, err := client.RecordRun(context.Background(), msgs, result)

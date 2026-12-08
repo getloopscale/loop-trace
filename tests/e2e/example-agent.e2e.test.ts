@@ -32,13 +32,13 @@ describe("Example agent ingestion (e2e)", () => {
 
   it("example_instrumentation_is_at_most_10_lines", () => {
     // The M2 onboarding promise measures ONLY the user-written instrumentation,
-    // delimited in the example by `// loopscale:instrument:start/end` markers — so the
+    // delimited in the example by `// looptrace:instrument:start/end` markers — so the
     // e2e-only harness (env default, trace-id print) is genuinely excluded, not
     // just claimed to be (review F-test-7).
     const src = readFileSync(EXAMPLE, "utf8");
     const all = src.split("\n");
-    const start = all.findIndex((l) => l.includes("loopscale:instrument:start"));
-    const end = all.findIndex((l) => l.includes("loopscale:instrument:end"));
+    const start = all.findIndex((l) => l.includes("looptrace:instrument:start"));
+    const end = all.findIndex((l) => l.includes("looptrace:instrument:end"));
     expect(start, "instrumentation start marker missing").toBeGreaterThanOrEqual(0);
     expect(end, "instrumentation end marker missing").toBeGreaterThan(start);
     const body = all

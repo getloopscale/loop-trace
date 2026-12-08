@@ -36,10 +36,35 @@ export async function save(
   ];
 
   await db.transaction(async (tx) => {
-    await tx
-      .insert(spans)
-      .values(unique.map((s) => toRow(s, workspaceId)))
-      .onConflictDoNothing({ target: [spans.workspaceId, spans.spanId] });
+    // Every trace of the batch is locked before anything is read. The lock used to be
+    // taken after the insert, when the primary key (workspace_id, span_id) was what kept
+    // a resent span out. `spans` is partitioned by ingested_at now, so its key carries
+    // that column and no longer says a span id appears once: the lookup below does, and
+    // it is only right if two ingests of the same trace cannot both run it before either
+    // inserts. Keyed on the (workspace, trace) pair, since trace_id is not unique across
+    // workspaces (M22). The locks release at commit.
+    for (const traceId of traceIds) {
+      await tx.execute(
+        sql`SELECT pg_advisory_xact_lock(hashtext(${workspaceId + ":" + traceId}))`,
+      );
+    }
+
+    // No bound on ingested_at: a span sent again weeks later is still a repeat. The
+    // lookup reads every partition through the primary key index.
+    const stored = await tx
+      .select({ spanId: spans.spanId })
+      .from(spans)
+      .where(
+        and(
+          eq(spans.workspaceId, workspaceId),
+          inArray(spans.spanId, unique.map((s) => s.spanId)),
+        ),
+      );
+    const storedIds = new Set(stored.map((r) => r.spanId));
+    const fresh = unique.filter((s) => !storedIds.has(s.spanId));
+    if (fresh.length > 0) {
+      await tx.insert(spans).values(fresh.map((s) => toRow(s, workspaceId)));
+    }
 
     // M26: persist extracted online-evals to the side-table. Idempotent on
     // (span_id, name) so re-ingest of the same span never duplicates rows.
@@ -70,15 +95,9 @@ export async function save(
     // Recompute each affected trace's aggregate FROM the spans table (idempotent
     // under retry + race-safe — ADR D3 / EC-1). Never an incremental sum.
     for (const traceId of traceIds) {
-      // Serialize concurrent ingests of the SAME trace so each recompute sees
-      // all prior-committed spans (READ COMMITTED recompute alone undercounts
-      // under interleaving). pg_advisory_xact_lock releases at commit.
-      // Keyed on the (workspace, trace) PAIR — trace_id is no longer globally
-      // unique (composite PK), so locking on trace_id alone would falsely
-      // serialize two tenants ingesting a colliding trace_id (M22).
-      await tx.execute(
-        sql`SELECT pg_advisory_xact_lock(hashtext(${workspaceId + ":" + traceId}))`,
-      );
+      // The lock taken at the top of this transaction also serializes concurrent
+      // ingests of the SAME trace here, so each recompute sees all prior-committed
+      // spans (READ COMMITTED recompute alone undercounts under interleaving).
       // Trace-level status = 'error' if ANY span errored (error propagates from
       // child to parent — the common error-propagation convention), else 'ok'. This populates the
       // previously-unset traces.status_code so the list can surface + filter it
@@ -104,8 +123,8 @@ export async function save(
           CASE WHEN bool_or(status_code IN (${sql.raw(errorList)})) THEN 'error' ELSE 'ok' END,
           now()
         FROM spans WHERE trace_id = ${traceId} AND workspace_id = ${workspaceId}
-        -- #52: guard against a phantom rollup. When the span INSERT above was skipped by
-        -- ON CONFLICT (workspace_id, span_id) DO NOTHING (a span_id re-ingested under a new
+        -- #52: guard against a phantom rollup. When the span INSERT above was skipped because
+        -- the workspace already stores that span id (a span_id re-ingested under a new
         -- trace_id), zero spans match here; without this HAVING the aggregate still yields one
         -- all-NULL row and would insert a spans-less traces row that 404s on GET /v1/traces/:id.
         HAVING count(*) > 0
@@ -361,11 +380,16 @@ export async function listTraces(
     opts.q != null
       ? sql`websearch_to_tsquery('english', ${opts.q})`
       : undefined;
+  // What a span is searched by: its input/output (the stored `search_tsv`) and its name, which
+  // the search field promises too (looptrace#25). The name is vectorized at query time rather
+  // than folded into the generated column, which would rewrite the partitioned `spans` table;
+  // the EXISTS below is already narrowed to one trace, so the GIN index was not what served it.
+  const searchDoc = sql.raw(`(s.search_tsv || to_tsvector('english', coalesce(s.name, '')))`);
   if (tsq) {
-    // Full-text search over ANY span's input/output (D1 — not root-only; EXISTS
+    // Full-text search over ANY span's input/output and name (D1 — not root-only; EXISTS
     // lists the trace once, no row multiplication).
     conds.push(
-      sql`EXISTS (SELECT 1 FROM spans s WHERE s.trace_id = ${traces.traceId} AND s.workspace_id = ${workspaceId} AND s.search_tsv @@ ${tsq})`,
+      sql`EXISTS (SELECT 1 FROM spans s WHERE s.trace_id = ${traces.traceId} AND s.workspace_id = ${workspaceId} AND ${searchDoc} @@ ${tsq})`,
     );
   }
   // M30: span-query DSL — a trace matches iff ONE span satisfies EVERY clause
@@ -391,7 +415,7 @@ export async function listTraces(
   const relevanceSort =
     tsq != null && (opts.orderBy == null || opts.orderBy === "recent");
   const sortCol = relevanceSort
-    ? sql`(SELECT max(ts_rank(s.search_tsv, ${tsq})) FROM spans s WHERE s.trace_id = ${traces.traceId} AND s.workspace_id = ${workspaceId} AND s.search_tsv @@ ${tsq})`
+    ? sql`(SELECT max(ts_rank(${searchDoc}, ${tsq})) FROM spans s WHERE s.trace_id = ${traces.traceId} AND s.workspace_id = ${workspaceId} AND ${searchDoc} @@ ${tsq})`
     : opts.orderBy === "latency"
       ? // A one-sided NULL (only start OR only end) must sort NULLS LAST, not as
         // 0 — `greatest(0, end - NULL)` returns 0, so guard with an explicit CASE

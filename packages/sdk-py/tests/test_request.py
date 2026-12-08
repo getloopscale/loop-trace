@@ -13,7 +13,7 @@ def test_record_run_sends_post_bearer_auth_and_json_content_type() -> None:
 
     call = transport.last
     assert call["method"] == "POST"
-    assert call["headers"]["authorization"] == "Bearer loopscale_live_x"
+    assert call["headers"]["authorization"] == "Bearer looptrace_live_x"
     assert call["headers"]["content-type"] == "application/json"
 
 

@@ -19,8 +19,10 @@
  * @see migrations/0033_rls_fail_closed.sql
  */
 import pg from "pg";
+import { drizzle } from "drizzle-orm/node-postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { DrizzleSpanRepository } from "./observability/drizzle-span-repository.js";
 import { tenantScopedPool } from "./tenant-scoped-pool.js";
 import { WorkspaceScopeError, withWorkspaceScope } from "./workspace-scope.js";
 
@@ -121,6 +123,64 @@ suite("tenant isolation is enforced by PostgreSQL", () => {
     expect(seen).toEqual([WS_A]);
   });
 
+  it("searching traces by span name under the restricted role finds only its own workspace", async () => {
+    // looptrace#25 searches the span name as well as its content. Through the role production
+    // uses, the name match must stay inside the requesting workspace, even when the request
+    // names another one.
+    const seed = new DrizzleSpanRepository(drizzle(owner));
+    const named = (ws: string) => ({
+      spanId: `span-${ws}`,
+      traceId: `trace-name-${ws}`,
+      name: "acceptance geography question",
+      startTimeUnixNano: "1700000000000000000",
+      endTimeUnixNano: "1700000000100000000",
+    });
+    await seed.save([named(WS_A)], WS_A);
+    await seed.save([named(WS_B)], WS_B);
+
+    try {
+      const { own, forged } = await withWorkspaceScope(WS_A, async () => {
+        const repo = new DrizzleSpanRepository(drizzle(scoped));
+        const ownList = await repo.listTraces({ q: "geography" }, WS_A);
+        const forgedList = await repo.listTraces({ q: "geography" }, WS_B);
+        return { own: ownList.traces.map((t) => t.traceId), forged: forgedList.traces.map((t) => t.traceId) };
+      });
+
+      expect(own).toEqual([`trace-name-${WS_A}`]);
+      expect(forged).toEqual([]);
+    } finally {
+      await owner.query(`DELETE FROM spans WHERE trace_id IN ($1, $2)`, [`trace-name-${WS_A}`, `trace-name-${WS_B}`]);
+      await owner.query(`DELETE FROM traces WHERE trace_id IN ($1, $2)`, [`trace-name-${WS_A}`, `trace-name-${WS_B}`]);
+    }
+  });
+
+  it("latency of GenAI spans under the restricted role counts only its own workspace", async () => {
+    // looptrace#26 classifies model calls with the derived span kind, which reads child spans.
+    // Through the role production uses, each workspace sees only its own model calls: A has an
+    // 800ms call, B a 5s one, so A's p99 cannot reach B's.
+    const seed = new DrizzleSpanRepository(drizzle(owner));
+    const call = (ws: string, endNs: string) => [
+      { spanId: `root-lat-${ws}`, traceId: `trace-lat-${ws}`, name: "agent", startTimeUnixNano: "1700000000000000000", endTimeUnixNano: "1700000009000000000" },
+      { spanId: `chat-lat-${ws}`, traceId: `trace-lat-${ws}`, parentSpanId: `root-lat-${ws}`, name: "chat gpt-4o-mini", model: "gpt-4o-mini", startTimeUnixNano: "1700000000000000000", endTimeUnixNano: endNs },
+    ];
+    await seed.save(call(WS_A, "1700000000800000000"), WS_A);
+    await seed.save(call(WS_B, "1700000005000000000"), WS_B);
+
+    try {
+      const latency = await withWorkspaceScope(WS_A, async () =>
+        (await new DrizzleSpanRepository(drizzle(scoped)).aggregateObservability("24h", WS_A)).latency,
+      );
+
+      expect(latency).toHaveLength(1);
+      expect(latency[0]!.p50Ms).toBeGreaterThan(700);
+      expect(latency[0]!.p99Ms).toBeLessThan(1000);
+    } finally {
+      const ids = [`trace-lat-${WS_A}`, `trace-lat-${WS_B}`];
+      await owner.query(`DELETE FROM spans WHERE trace_id = ANY($1)`, [ids]);
+      await owner.query(`DELETE FROM traces WHERE trace_id = ANY($1)`, [ids]);
+    }
+  });
+
   it("a statement with no workspace context is refused before reaching the database", async () => {
     await expect(scoped.query(`SELECT workspace_id FROM sessions`)).rejects.toBeInstanceOf(
       WorkspaceScopeError,
@@ -162,13 +222,67 @@ suite("tenant isolation is enforced by PostgreSQL", () => {
     expect(survivor.rowCount).toBe(1);
   });
 
+  it("a connection released with a transaction open is rolled back before it is reused", async () => {
+    await withWorkspaceScope(WS_A, async () => {
+      const client = await scoped.connect();
+      await client.query("BEGIN");
+      await client.query(
+        `INSERT INTO sessions (session_id, workspace_id, first_seen_at, last_seen_at)
+         VALUES ($1, $2, now(), now())`,
+        ["sess-left-open", WS_A],
+      );
+      client.release();
+    });
+
+    // Every connection of the pool is borrowed at once, so the one left open is among them.
+    const seen = await Promise.all(
+      Array.from({ length: 4 }, () =>
+        withWorkspaceScope(WS_B, async () => {
+          const client = await scoped.connect();
+          try {
+            const { rows } = await client.query<{ workspace_id: string }>(
+              `SELECT workspace_id FROM sessions WHERE session_id IN ($1, $2, $3)`,
+              [`sess-${WS_A}`, `sess-${WS_B}`, "sess-left-open"],
+            );
+            return rows.map((r) => r.workspace_id);
+          } finally {
+            client.release();
+          }
+        }),
+      ),
+    );
+    expect(seen).toEqual([[WS_B], [WS_B], [WS_B], [WS_B]]);
+
+    const left = await owner.query(`SELECT 1 FROM sessions WHERE session_id = $1`, [
+      "sess-left-open",
+    ]);
+    expect(left.rowCount).toBe(0);
+  });
+
+  it("a callback-style query outside a transaction is refused instead of running unscoped", async () => {
+    await withWorkspaceScope(WS_A, async () => {
+      const client = await scoped.connect();
+      try {
+        const callbackStyle = client.query.bind(client) as unknown as (
+          text: string,
+          done: () => void,
+        ) => Promise<unknown>;
+        await expect(
+          callbackStyle(`SELECT workspace_id FROM sessions`, () => undefined),
+        ).rejects.toBeInstanceOf(WorkspaceScopeError);
+      } finally {
+        client.release();
+      }
+    });
+  });
+
   it("the credential table stays readable without a scope, and that is deliberate", async () => {
     // Credential resolution DISCOVERS the workspace, so it runs before any scope
     // exists. Policing that table by workspace would be circular and would fail
     // every login closed. Asserted here so the exemption stays a decision rather
     // than drifting into an oversight nobody notices.
     const { rows } = await restrictedRaw.query<{ enabled: boolean }>(
-      `SELECT relrowsecurity AS enabled FROM pg_class WHERE relname = 'loopscale_api_keys'`,
+      `SELECT relrowsecurity AS enabled FROM pg_class WHERE relname = 'looptrace_api_keys'`,
     );
     expect(rows[0]?.enabled).toBe(false);
   });

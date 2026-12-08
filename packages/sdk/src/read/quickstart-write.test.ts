@@ -37,7 +37,7 @@ describe("README write quickstart — doc-smoke (M110)", () => {
     // ─── BEGIN write quickstart (mirrored verbatim in README.md § Write — keep in sync) ───
     const client = new LoopTraceReadClient({
       baseUrl: "https://api.getloopscale.com",
-      apiKey: process.env["LOOPTRACE_API_KEY"] ?? "loopscale_live_demo",
+      apiKey: process.env["LOOPTRACE_API_KEY"] ?? "looptrace_live_demo",
       fetch: mockEngine(), // in real code: omit `fetch`
     });
 

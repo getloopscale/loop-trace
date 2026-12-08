@@ -15,7 +15,7 @@ not by this module.
 
 from __future__ import annotations
 
-from typing import Any, Literal, TypedDict, Union
+from typing import Any, Literal, TypedDict
 
 # ---------------------------------------------------------------------------
 # Content blocks
@@ -143,17 +143,17 @@ class SDKObjectDelta(TypedDict):
     attempt: int
 
 
-SDKMessage = Union[
-    SDKSystemMessage,
-    SDKUserMessage,
-    SDKAssistantMessage,
-    SDKThinkingMessage,
-    SDKToolCallMessage,
-    SDKStatusMessage,
-    SDKTaskMessage,
-    SDKRequestMessage,
-    SDKObjectDelta,
-]
+SDKMessage = (
+    SDKSystemMessage
+    | SDKUserMessage
+    | SDKAssistantMessage
+    | SDKThinkingMessage
+    | SDKToolCallMessage
+    | SDKStatusMessage
+    | SDKTaskMessage
+    | SDKRequestMessage
+    | SDKObjectDelta
+)
 
 # ---------------------------------------------------------------------------
 # RunResult (terminal, once at run end)

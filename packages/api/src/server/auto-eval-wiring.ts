@@ -16,7 +16,7 @@ import {
   type FilterClause,
   type Queryable,
   type Span,
-} from "looptrace-core";
+} from "@looptrace/core";
 
 import {
   startAutoEvalScheduler,

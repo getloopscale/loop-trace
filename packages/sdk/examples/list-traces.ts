@@ -1,9 +1,9 @@
 /**
  * Runnable sample — list recent traces. Run against a real engine:
- *   LOOPTRACE_BASE_URL=https://api.getloopscale.com LOOPTRACE_API_KEY=loopscale_live_… npx tsx examples/list-traces.ts
+ *   LOOPTRACE_BASE_URL=https://api.getloopscale.com LOOPTRACE_API_KEY=looptrace_live_… npx tsx examples/list-traces.ts
  * Skips honestly (no crash) when the env is unset.
  */
-import { LoopTraceReadClient } from "looptrace-sdk";
+import { LoopTraceReadClient } from "@looptrace/sdk";
 
 const baseUrl = process.env["LOOPTRACE_BASE_URL"];
 const apiKey = process.env["LOOPTRACE_API_KEY"];

@@ -16,13 +16,13 @@ import {
   apiError,
   type RateLimiter,
   type SpanRepository,
-} from "looptrace-core";
+} from "@looptrace/core";
 import {
   ChatError,
   ProviderBreakerOpenError,
   type ChatMessage,
   type ReplayClient,
-} from "looptrace-core/provider";
+} from "@looptrace/core/provider";
 
 import { getPrincipal } from "../auth/middleware.js";
 import { replayRuns, replayRateLimited, replayUnavailable } from "../metrics.js";

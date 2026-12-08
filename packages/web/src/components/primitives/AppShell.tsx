@@ -65,7 +65,7 @@ function tabForPath(pathname: string): string {
 /**
  * The persistent app chrome: a left Sidebar (product nav), a TopNav (title +
  * an actions slot), the Arize project-view Tabs, and the routed content via
- * React Router's <Outlet/>. Built entirely from loopzero-ui primitives.
+ * React Router's <Outlet/>. Built entirely from @getloopscale/ui primitives.
  */
 export function AppShell() {
   const loc = useLocation();

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { createSpanRepository, migrateLatest } from "looptrace-core/infra";
+import { createSpanRepository, migrateLatest } from "@looptrace/core/infra";
 import type pg from "pg";
 import { createApp } from "./app.js";
 import { ApiKeyAuthVerifier } from "./auth/api-key-verifier.js";
@@ -24,7 +24,7 @@ suite("M22 admin keys (integration)", () => {
     });
   });
   beforeEach(async () => {
-    await pool.query("DELETE FROM loopscale_api_keys WHERE id LIKE 'apk-%'");
+    await pool.query("DELETE FROM looptrace_api_keys WHERE id LIKE 'apk-%'");
   });
   afterAll(async () => {
     await pool.end();
@@ -46,10 +46,10 @@ suite("M22 admin keys (integration)", () => {
     });
     expect(res.status).toBe(200);
     const body = (await res.json()) as { id: string; secret: string };
-    expect(body.secret.startsWith("loopscale_live_")).toBe(true);
+    expect(body.secret.startsWith("looptrace_live_")).toBe(true);
     // The raw secret is NOT stored — only its SHA-256 hash.
     const { rows } = await pool.query<{ key_hash: string }>(
-      "SELECT key_hash FROM loopscale_api_keys WHERE id = $1",
+      "SELECT key_hash FROM looptrace_api_keys WHERE id = $1",
       [body.id],
     );
     expect(rows[0]?.key_hash).not.toBe(body.secret);
@@ -84,7 +84,7 @@ suite("M22 admin keys (integration)", () => {
     // committed atomically), with the normalized expiry stored.
     const id = ((await ok.json()) as { id: string }).id;
     const { rows } = await pool.query<{ expires_at: Date | null }>(
-      "SELECT expires_at FROM loopscale_api_keys WHERE id = $1",
+      "SELECT expires_at FROM looptrace_api_keys WHERE id = $1",
       [id],
     );
     expect(rows).toHaveLength(1);
@@ -146,6 +146,45 @@ suite("M22 admin keys (integration)", () => {
       headers: { authorization: `Bearer ${BOOTSTRAP}` },
     });
     expect(ok.status).toBe(204);
+  });
+
+  // #21: the caller that may mint a key in another workspace may list and revoke it there,
+  // naming the workspace as the mint does.
+  it("lists and revokes a key in the workspace it was minted in, as platform admin", async () => {
+    const minted = await mint(BOOTSTRAP, { name: "far", scopes: ["observability:read"], workspace_id: "ws-far" });
+    const { id, secret } = (await minted.json()) as { id: string; secret: string };
+    const auth = { authorization: `Bearer ${BOOTSTRAP}` };
+
+    const listed = await app.request("http://x/v1/admin/keys?workspace_id=ws-far", { headers: auth });
+    expect(listed.status).toBe(200);
+    expect(((await listed.json()) as { keys: { id: string }[] }).keys.map((k) => k.id)).toEqual([id]);
+
+    const revoked = await app.request(`http://x/v1/admin/keys/${id}?workspace_id=ws-far`, { method: "DELETE", headers: auth });
+    expect(revoked.status).toBe(204);
+    const probe = await app.request("http://x/v1/traces", { headers: { authorization: `Bearer ${secret}` } });
+    expect(probe.status).toBe(401);
+  });
+
+  it("refuses to list or revoke in another workspace without platform admin", async () => {
+    const tenant = await mint(BOOTSTRAP, {
+      name: "tenant",
+      scopes: ["observability:read", "observability:admin"],
+      workspace_id: "ws-own",
+    });
+    const tenantAuth = { authorization: `Bearer ${((await tenant.json()) as { secret: string }).secret}` };
+    const other = await mint(BOOTSTRAP, { name: "other", scopes: ["observability:read"], workspace_id: "ws-other" });
+    const otherId = ((await other.json()) as { id: string }).id;
+
+    const listed = await app.request("http://x/v1/admin/keys?workspace_id=ws-other", { headers: tenantAuth });
+    expect(listed.status).toBe(403);
+    expect(((await listed.json()) as { code: string }).code).toBe("INSUFFICIENT_SCOPE_FOR_TARGET");
+    const revoked = await app.request(`http://x/v1/admin/keys/${otherId}?workspace_id=ws-other`, {
+      method: "DELETE",
+      headers: tenantAuth,
+    });
+    expect(revoked.status).toBe(403);
+    const invalid = await app.request("http://x/v1/admin/keys?workspace_id=bad%20ws", { headers: tenantAuth });
+    expect(invalid.status).toBe(400);
   });
 
   it("test_admin_routes_reject_non_admin_credential", async () => {

@@ -3,13 +3,13 @@ import {
   RateLimiter,
   type Principal,
   type AuthVerifier,
-} from "looptrace-core";
+} from "@looptrace/core";
 import {
   ChatError,
   type ChatClient,
   type ChatMessage,
-} from "looptrace-core/provider";
-import { createSpanRepository, migrateLatest } from "looptrace-core/infra";
+} from "@looptrace/core/provider";
+import { createSpanRepository, migrateLatest } from "@looptrace/core/infra";
 import type pg from "pg";
 
 import { createApp } from "./app.js";

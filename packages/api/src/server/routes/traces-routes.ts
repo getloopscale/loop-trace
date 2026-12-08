@@ -22,7 +22,7 @@ import {
   DEFAULT_ANNOTATOR_KIND,
   apiError,
   zodFieldErrors,
-} from "looptrace-core";
+} from "@looptrace/core";
 
 import { getPrincipal, requireScopeOnPrincipal } from "../auth/middleware.js";
 import { bodyLimit413, DEFAULT_ADVANCED_MAX_BYTES } from "../body-caps.js"; // M118 (D1)

@@ -54,7 +54,7 @@ separate: an agent that only corrects fails silently when it is itself the thing
 |---|---|---|---|
 | Services deployed | `api` + `worker` | `api` only | no worker; evaluation runs in-process on the sweep |
 | Database | recreated with the stack | inherited, never touched | the dev database holds real data — monitors, evaluators, months of traces. A deploy that can recreate the database is a deploy that can lose it |
-| Build step in CI | none | `pnpm build` before `test:integration` | `looptrace-api` resolves `looptrace-core` through its built `dist/`, so an unbuilt core imports stale symbols. Not hypothetical: during M136 typecheck stayed green while the API imported a renamed symbol and 500'd at runtime |
+| Build step in CI | none | `pnpm build` before `test:integration` | `@looptrace/api` resolves `@looptrace/core` through its built `dist/`, so an unbuilt core imports stale symbols. Not hypothetical: during M136 typecheck stayed green while the API imported a renamed symbol and 500'd at runtime |
 | Probe paths | already canonical | migrated from `/health`, `/ready`, `/version` | the semantics were already right (M94 built the liveness/readiness split deliberately); only the paths were per-service. A gate that must learn per-service paths is a gate nobody reuses |
 
 ## Runtime config lives on the host, not in a process
@@ -131,7 +131,7 @@ does not share your machine's memory.
 `trustPolicy: no-downgrade` and `minimumReleaseAge` immediately rejected the existing lockfile. The
 rejections split cleanly:
 
-- `@getloopscale/ui`, `loopzero-ui` — **our own packages**, published inside the 7-day window. The rule
+- `@getloopscale/ui` — **our own package**, published inside the 7-day window. The rule
   exists to guard against an unknown publisher; waiting a week to consume a fix we just shipped buys
   nothing. Excluded by scope.
 - `semver@6.3.1`, `tailwind-merge@2.6.1`, `undici-types@6.21.0` — old, ubiquitous, transitive. They

@@ -29,15 +29,15 @@ origin. Open **http://localhost:4318** — the UI is there, ready and empty.
 The SDK instruments a TS/Node agent in ≤ 10 lines:
 
 ```ts
-import { initLoopTrace, startAgent, recordToolCall } from "looptrace-sdk";
+import { initLoopTrace, startAgent, recordToolCall } from "@looptrace/sdk";
 
-const loopscale = initLoopTrace({ endpoint: "http://localhost:4318", serviceName: "example-agent" });
-const traceId = await startAgent(loopscale.tracer, "checkout", async (span) => {
+const looptrace = initLoopTrace({ endpoint: "http://localhost:4318", serviceName: "example-agent" });
+const traceId = await startAgent(looptrace.tracer, "checkout", async (span) => {
   span.setModel("gpt-4o").setProvider("openai").setUsage({ inputTokens: 12, outputTokens: 8 });
   recordToolCall(span, "search-products", { query: "running shoes" });
   return span.raw.spanContext().traceId;
 });
-await loopscale.shutdown();
+await looptrace.shutdown();
 ```
 
 Point your instrumented agent at the running stack and run it:
@@ -60,8 +60,8 @@ see the trace.**
 The SDK packs into a local tarball you can install anywhere:
 
 ```bash
-pnpm --filter looptrace-sdk pack --pack-destination .
-npm install ./getloopscale-looptrace-sdk-0.0.0.tgz
+pnpm --filter @looptrace/sdk pack --pack-destination .
+npm install ./looptrace-sdk-0.0.0.tgz
 ```
 
 (Within this monorepo, packages reference the SDK via the pnpm workspace.)
@@ -74,7 +74,7 @@ and session grouping). With the stack up (`docker compose up` → `http://localh
 
 ```bash
 # set the traces-only recipe in your shell, then run Claude Code as usual
-eval "$(scripts/loopscale-instrument-claude.sh)"          # or: ... <your-loopscale-endpoint>
+eval "$(scripts/looptrace-instrument-claude.sh)"          # or: ... <your-looptrace-endpoint>
 claude -p "summarize this repo"
 ```
 
@@ -83,7 +83,7 @@ The helper enables Claude Code's telemetry + beta trace export, disables metrics
 Explorer to see the run as a waterfall with cost and tokens, grouped into a session.
 
 How it works: an extensible **agent adapter** (selected by the span's `service.name`)
-maps Claude Code's attribute convention onto LoopScale's typed fields — so other external
+maps Claude Code's attribute convention onto LoopTrace's typed fields — so other external
 agents integrate by adding one adapter, with no change to existing traces.
 
 **Caveats.** Claude Code's trace export is **beta** (`CLAUDE_CODE_ENHANCED_TELEMETRY_BETA`);
@@ -120,12 +120,12 @@ for one release; `/v1/monitors*` is canonical.
 
 ## How it works
 
-- **SDK** (`looptrace-sdk`) emits OTLP `gen_ai` spans over HTTP.
-- **API** (`looptrace-api`, [Hono](https://hono.dev)) ingests OTLP
+- **SDK** (`@looptrace/sdk`) emits OTLP `gen_ai` spans over HTTP.
+- **API** (`@looptrace/api`, [Hono](https://hono.dev)) ingests OTLP
   (`POST /v1/traces`, JSON + protobuf), persists spans to Postgres via
   [Drizzle](https://orm.drizzle.team), and exposes read endpoints under `/v1/*`.
   It also serves the built UI same-origin, so there is one port and no CORS.
-- **UI** (`looptrace-web`, React + Vite) is the Trace Explorer: execution
+- **UI** (`@looptrace/web`, React + Vite) is the Trace Explorer: execution
   list, span tree, session replay, cost view, and tool analytics.
 - **Storage** is plain Postgres 16. Spans are the source of truth; traces and
   sessions are aggregates recomputed from spans.
@@ -135,6 +135,8 @@ for one release; `/v1/monitors*` is canonical.
 | Env var | Default | Purpose |
 |---|---|---|
 | `LOOPTRACE_PG_URI` | (required by the API) | Postgres connection string |
+| `LOOPTRACE_RETENTION_DAYS` | (unset: retention off) | Days of trace data to keep. Every `LOOPTRACE_RETENTION_SWEEP_HOURS` (default 6) the server drops the weekly `spans` partitions that ended before the cutoff, by the time each span was ingested, so data can stay up to seven days longer |
+| `LOOPTRACE_WORKER_PG_URI` | (unset) | Connection retention prunes through, as `looptrace_worker`, a member of the database owner. Needed when row level security confines the owner; the server refuses to start with retention on when its retention connection cannot see every workspace |
 | `LOOPTRACE_PORT` | `4318` | Port the API + UI listen on |
 | `LOOPTRACE_WEB_DIST` | `packages/web/dist` | CWD-relative path to the built UI bundle |
 | `LOOPTRACE_PG_PORT` | `5432` | Host port mapped to Postgres in compose |
@@ -177,17 +179,17 @@ pnpm build                 # typecheck + compile the libraries
 pnpm test                  # contract tests (no Postgres needed)
 pnpm test:integration      # integration tests (needs LOOPTRACE_PG_URI)
 pnpm test:e2e              # end-to-end against a composed stack
-pnpm --filter looptrace-web dev   # UI dev server (calls the API on :4318)
+pnpm --filter @looptrace/web dev   # UI dev server (calls the API on :4318)
 ```
 
 ## Platform integration
 
-LoopTrace is a **Level-2 (Model B) capability** behind the LoopScale unified edge at `/v1/looptrace` — a customer
-uses it multi-tenant with a single `loopscale_live_*` platform key; the edge mints a per-tenant key and LoopScale
+LoopTrace is a **Level-2 (Model B) capability** behind the LoopZero unified edge at `/v1/looptrace` — a customer
+uses it multi-tenant with a single `loopzero_live_*` platform key; the edge mints a per-tenant key and
 LoopTrace enforces scope per verb (`observability:read`/`observability:write`/`observability:delete`). All six data-plane invariants are
 closed — see [`.claude/knowledge-base/adrs/0001-model-b-level-2-graduation.md`](./.claude/knowledge-base/adrs/0001-model-b-level-2-graduation.md)
 (the M37–M43 edge-integration roadmap was retired in `675e6cb`). Multi-tenant UI is the
-central LoopScale dashboard via the `/v1/dashboard/looptrace/*` read BFF (the same-origin SPA in this repo stays
+central LoopZero dashboard via the `/v1/dashboard/looptrace/*` read BFF (the same-origin SPA in this repo stays
 single-tenant / local-dev).
 
 ## License

@@ -38,7 +38,7 @@ jobs:
 
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:19-alpine
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
@@ -80,7 +80,7 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # looptrace DOES need this, unlike looprag: `looptrace-api` resolves `looptrace-core`
+      # looptrace DOES need this, unlike looprag: `@looptrace/api` resolves `@looptrace/core`
       # through its built `dist/`, so an unbuilt core makes the API package import stale or missing
       # symbols. Skipping it is how a rename passes typecheck and fails at runtime.
       - name: Build workspace

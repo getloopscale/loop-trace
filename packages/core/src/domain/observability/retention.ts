@@ -7,10 +7,18 @@ import { z } from "zod";
  * when all its traces are gone.
  */
 export interface PruneStats {
-  /** ISO cutoff — traces with `updated_at < cutoff` were pruned. */
+  /**
+   * ISO cutoff: traces with `updated_at < cutoff` were pruned. It is the cutoff that was
+   * applied: when a partition of `spans` ends within the seven days before the one asked
+   * for, retention moves back to that bound, so whole partitions leave and no span is
+   * deleted as a row.
+   */
   cutoff: string;
   tracesDeleted: number;
+  /** Spans removed: the rows of the dropped partitions plus those deleted one by one. */
   spansDeleted: number;
+  /** Partitions of `spans` that ended at or before the cutoff and were dropped whole. */
+  spanPartitionsDropped: number;
   tagsDeleted: number;
   replaySessionsDeleted: number;
   sessionsDeleted: number;

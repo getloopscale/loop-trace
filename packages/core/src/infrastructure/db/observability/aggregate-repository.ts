@@ -29,7 +29,7 @@ import { shapeAgent, type Agent, type RawAgent } from "../../../domain/observabi
 import {   replaySessions } from "../schema.js";
 import {
     LATENCY_MS_EXPR,
-  DERIVED_AGENT_NAME_SQL } from "../repo-shared.js";
+  DERIVED_AGENT_NAME_SQL, DERIVED_SPAN_KIND_SQL } from "../repo-shared.js";
 import { rowsAs } from "../../../domain/sql-rows.js";
 
 
@@ -293,11 +293,13 @@ export async function aggregateObservability(
            percentile_cont(0.75) WITHIN GROUP (ORDER BY ${sql.raw(LATENCY_MS_EXPR)})::double precision AS p75,
            percentile_cont(0.95) WITHIN GROUP (ORDER BY ${sql.raw(LATENCY_MS_EXPR)})::double precision AS p95,
            percentile_cont(0.99) WITHIN GROUP (ORDER BY ${sql.raw(LATENCY_MS_EXPR)})::double precision AS p99
-    FROM spans
+    FROM spans s
     WHERE ingested_at >= now() - ${sql.raw(`interval '${interval}'`)} AND workspace_id = ${workspaceId}
-      -- exact substring match via position(): a LIKE %llm_request% would treat the literal _ as a
-      -- single-char wildcard (also matching llm<x>request); position() is an exact substring test.
-      AND position('llm_request' in name) > 0
+      -- A model call is either Claude Code's llm_request (exact substring via position(): a LIKE
+      -- %llm_request% would treat _ as a wildcard) or any span the derived kind calls 'llm', the
+      -- rule the Graph tab and the kind:llm clause use, so a GenAI span named "chat gpt-4o-mini" counts
+      -- (looptrace#26). An agent root without a model is 'chain' and stays out.
+      AND (position('llm_request' in s.name) > 0 OR (${DERIVED_SPAN_KIND_SQL}) = 'llm')
       AND start_time_unix_nano ~ '^\\d+$' AND end_time_unix_nano ~ '^\\d+$'
     GROUP BY bucket
     ORDER BY bucket ASC

@@ -6,7 +6,7 @@
 
 ## What is measured
 
-The **loopscale-side latency** of `POST /v1/traces/:traceId/ask` — everything looptrace does
+The **looptrace-side latency** of `POST /v1/traces/:traceId/ask` — everything looptrace does
 around the LLM call: the per-workspace rate-limit check (D3), the `getTraceTree` read,
 the bounded prompt assembly (`buildCopilotPrompt`), and the 32 KiB answer cap (EC-6).
 
@@ -29,16 +29,16 @@ Every figure is a real timed `app.request` against a real DB — no fabricated n
 
 ## Interpretation
 
-- LoopScale-side overhead is **~1.4 ms mean / ~2.1 ms p95** — negligible next to a real LLM
+- LoopTrace-side overhead is **~1.4 ms mean / ~2.1 ms p95** — negligible next to a real LLM
   call (typically 100s of ms to seconds). The endpoint is dominated by the provider
   round-trip, exactly as designed: looptrace grounds + bounds the request cheaply and
   lets the model do the expensive work.
-- The dominant loopscale-side cost is the single `getTraceTree` DB read; rate-limit check and
+- The dominant looptrace-side cost is the single `getTraceTree` DB read; rate-limit check and
   prompt assembly are in-memory and sub-millisecond.
 - **Fail-closed is free:** the 503 (no provider) / 429 (rate-limited) paths short-circuit
   before the DB read, so a disabled or throttled deployment answers even faster.
 - **Optimization headroom (follow-up):** none warranted — the endpoint is LLM-bound in
-  production; optimizing a ~1.4 ms loopscale-side path would be premature (YAGNI).
+  production; optimizing a ~1.4 ms looptrace-side path would be premature (YAGNI).
 
 ## Reproduce
 

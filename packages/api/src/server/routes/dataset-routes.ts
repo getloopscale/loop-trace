@@ -13,7 +13,7 @@ import {
   normalizeDatasetName,
   NameConflictError,
   apiError,
-} from "looptrace-core";
+} from "@looptrace/core";
 
 import { getPrincipal, requireScopeOnPrincipal } from "../auth/middleware.js";
 import {

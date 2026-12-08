@@ -8,8 +8,8 @@ import {
 } from "vitest";
 import {
   type SpanRepository,
-} from "looptrace-core";
-import { createSpanRepository, migrateLatest } from "looptrace-core/infra";
+} from "@looptrace/core";
+import { createSpanRepository, migrateLatest } from "@looptrace/core/infra";
 import type pg from "pg";
 
 import { createApp } from "./app.js";
@@ -112,6 +112,50 @@ suite("createApp (integration)", () => {
     const res = await app.request("/v1/spans/api-a1");
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ spanId: "api-a1" });
+  });
+
+  // #2: a link sent over OTLP comes back on the span and in the trace detail.
+  it("keeps span links from OTLP JSON and protobuf and returns them in the trace detail", async () => {
+    const link = { traceId: "5b8efff798038103d269b633813fc60c", spanId: "eee19b7ec3c1b174" };
+    const json = await post(
+      tracesEnvelope({
+        ...rawSpan,
+        links: [{ ...link, attributes: [{ key: "link.kind", value: { stringValue: "follows_from" } }] }],
+      }),
+    );
+    expect(await json.json()).toEqual({ partialSuccess: {} });
+    const detail = await app.request("/v1/traces/api-t1");
+    expect(detail.status).toBe(200);
+    expect(((await detail.json()) as { links?: unknown }).links).toEqual([
+      { ...link, attributes: { "link.kind": "follows_from" } },
+    ]);
+
+    const bytes = encodeOtlpProtobuf({
+      resourceSpans: [
+        {
+          scopeSpans: [
+            {
+              spans: [
+                {
+                  name: "op",
+                  traceId: Buffer.from([0x0a, 0x0b]),
+                  spanId: Buffer.from([0x0c, 0x0e]),
+                  startTimeUnixNano: "1",
+                  endTimeUnixNano: "2",
+                  links: [{ traceId: Buffer.from(link.traceId, "hex"), spanId: Buffer.from(link.spanId, "hex") }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    await app.request("/v1/traces", {
+      method: "POST",
+      headers: { "content-type": "application/x-protobuf" },
+      body: bytes,
+    });
+    expect((await repo.getBySpanId("0c0e"))?.links).toEqual([link]);
   });
 
   it("get_unknown_span_returns_404", async () => {
