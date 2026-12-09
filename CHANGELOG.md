@@ -7,6 +7,10 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- The Python SDK is published as `looptrace` (it was `looptrace-sdk`, never published); its import name stays `looptrace_sdk`.
+
 ## [0.70.1] - 2026-12-08
 
 ### Fixed
