@@ -9,8 +9,8 @@ from __future__ import annotations
 
 import json
 
-from looptrace_sdk import SDKMessage, record_run
-from looptrace_sdk.messages import (
+from looptrace import SDKMessage, record_run
+from looptrace.messages import (
     SDKAssistantMessage,
     SDKObjectDelta,
     SDKRequestMessage,

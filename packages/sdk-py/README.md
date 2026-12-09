@@ -7,8 +7,6 @@ agent run to LoopTrace. It serializes the raw `SDKMessage` batch and POSTs it to
 
 ## Install
 
-The distribution is named `looptrace`; the module you import is `looptrace_sdk`.
-
 ```bash
 pip install -e 'packages/sdk-py'          # from the repo
 # dev tooling (pytest/ruff/mypy):
@@ -18,7 +16,7 @@ pip install -e 'packages/sdk-py[dev]'
 ## Usage
 
 ```python
-from looptrace_sdk import record_run
+from looptrace import record_run
 
 messages = [
     {"type": "system", "subtype": "init", "agent_id": "demo", "run_id": "run-1", "model": "claude-opus-4-8"},

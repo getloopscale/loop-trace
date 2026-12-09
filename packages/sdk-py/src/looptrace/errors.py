@@ -10,7 +10,7 @@ from __future__ import annotations
 
 
 class LoopTraceBaseError(Exception):
-    """Base class for every error raised by ``looptrace_sdk``."""
+    """Base class for every error raised by ``looptrace``."""
 
 
 class LoopTraceError(LoopTraceBaseError):
