@@ -38,7 +38,7 @@ class Transport(Protocol):  # pragma: no cover - structural type only
     """The injectable HTTP seam. The default is :func:`urllib_transport`; tests pass a stub.
 
     A transport returns a :class:`Response` for ANY HTTP status (mapping non-2xx to a typed error is
-    ``record_run``'s job) and raises :class:`~looptrace_sdk.errors.LoopTraceTransportError` only when
+    ``record_run``'s job) and raises :class:`~looptrace.errors.LoopTraceTransportError` only when
     no response arrives (network failure).
     """
 

@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from looptrace_sdk import LoopTraceSerializationError, record_run
+from looptrace import LoopTraceSerializationError, record_run
 
 from ._transport_stub import BASE, CapturingTransport
 

@@ -24,7 +24,7 @@ Homepage = "https://getloopscale.com"
 where = ["src"]
 
 [tool.setuptools.package-data]
-looptrace_sdk = ["py.typed"]
+looptrace = ["py.typed"]
 
 [tool.ruff]
 line-length = 110

@@ -8,12 +8,12 @@ from unittest import mock
 
 import pytest
 
-from looptrace_sdk import (
+from looptrace import (
     LoopTraceError,
     LoopTraceTransportError,
     record_run,
 )
-from looptrace_sdk.client import Response, urllib_transport
+from looptrace.client import Response, urllib_transport
 
 from ._transport_stub import BASE, CapturingTransport, RaisingTransport
 

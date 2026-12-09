@@ -14,7 +14,7 @@ from typing import Any, cast
 
 import pytest
 
-from looptrace_sdk import record_run
+from looptrace import record_run
 
 E2E_URL = os.environ.get("LOOPTRACE_E2E_URL")
 E2E_KEY = os.environ.get("LOOPTRACE_E2E_KEY")

@@ -9,7 +9,7 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- The Python SDK is published as `looptrace` (it was `looptrace-sdk`, never published); its import name stays `looptrace_sdk`.
+- The Python SDK is installed and imported as `looptrace` (`pip install looptrace`, `import looptrace`). It was `looptrace-sdk` with the module `looptrace_sdk`, never published.
 
 ## [0.70.1] - 2026-12-08
 
@@ -757,7 +757,7 @@ The product is renamed LoopTrace, `spans` is partitioned by ingestion time, and 
 ## [0.3.0] - 2026-06-20
 
 ### Added
-- `@looptrace/sdk`: instrument a TS/Node agent in ≤10 lines and emit OTLP `gen_ai` spans to LoopTrace — `initLoopTrace`, `startAgent`, `recordToolCall`, with `setModel`/`setResponseModel`/`setProvider`/`setUsage` helpers (M2)
+- `@looptrace/sdk`: instrument a TS/Node agent in ≤10 lines and emit OTLP `gen_ai` spans to LoopTrace: `initLoopTrace`, `startAgent`, `recordToolCall`, with `setModel`/`setResponseModel`/`setProvider`/`setUsage` helpers (M2)
 - Example agent under `examples/agent/` showing the ≤10-line onboarding, validated end-to-end (M2)
 
 ## [0.2.0] - 2026-06-20
