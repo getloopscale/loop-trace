@@ -137,6 +137,8 @@ for one release; `/v1/monitors*` is canonical.
 | `LOOPTRACE_PG_URI` | (required by the API) | Postgres connection string |
 | `LOOPTRACE_RETENTION_DAYS` | (unset: retention off) | Days of trace data to keep. Every `LOOPTRACE_RETENTION_SWEEP_HOURS` (default 6) the server drops the weekly `spans` partitions that ended before the cutoff, by the time each span was ingested, so data can stay up to seven days longer |
 | `LOOPTRACE_WORKER_PG_URI` | (unset) | Connection retention prunes through, as `looptrace_worker`, a member of the database owner. Needed when row level security confines the owner; the server refuses to start with retention on when its retention connection cannot see every workspace |
+| `LOOPTRACE_REQUIRE_CREDENTIAL` | (unset: single-tenant) | Multi-tenant mode. Only `true` or `1` (any case) turn it on. When on, every request needs a `looptrace_live_*` API key, which resolves to its workspace through the `looptrace_api_keys` table, and a request without one gets 401. When off, requests fall back to the `default` workspace. Turn it on for any shared deployment; see `SECURITY.md` |
+| `LOOPTRACE_PLATFORM_ADMIN_BOOTSTRAP` | (unset: no bootstrap token) | Bootstrap admin token for `/v1/admin/keys`. A bearer that matches it exactly passes the `observability:admin` check, so it can mint the first admin key. It opens only the admin routes, not the data plane. Blank values are ignored. Treat it as a secret and keep it long and random |
 | `LOOPTRACE_PORT` | `4318` | Port the API + UI listen on |
 | `LOOPTRACE_WEB_DIST` | `packages/web/dist` | CWD-relative path to the built UI bundle |
 | `LOOPTRACE_PG_PORT` | `5432` | Host port mapped to Postgres in compose |
