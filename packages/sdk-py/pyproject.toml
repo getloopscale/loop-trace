@@ -3,7 +3,7 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "looptrace-sdk"
+name = "looptrace"
 version = "0.1.0"
 description = "Thin, stdlib-only Python client that records a Claude Code / loopzero-sdk SDKMessage run to LoopTrace via the native POST /v1/runs (the engine maps it to spans — zero client-side OTLP)."
 readme = "README.md"
@@ -24,7 +24,7 @@ Homepage = "https://getloopscale.com"
 where = ["src"]
 
 [tool.setuptools.package-data]
-looptrace_sdk = ["py.typed"]
+looptrace = ["py.typed"]
 
 [tool.ruff]
 line-length = 110

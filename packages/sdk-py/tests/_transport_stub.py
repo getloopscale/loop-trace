@@ -7,7 +7,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, TypedDict
 
-from looptrace_sdk.client import Response
+from looptrace.client import Response
 
 
 class Base(TypedDict):

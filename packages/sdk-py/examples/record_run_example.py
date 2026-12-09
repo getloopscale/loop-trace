@@ -1,7 +1,7 @@
 # Minimal LoopTrace run recording. Run: LOOPTRACE_URL=... LOOPTRACE_KEY=looptrace_live_... python record_run_example.py
 import os
 
-from looptrace_sdk import SDKMessage, record_run
+from looptrace import SDKMessage, record_run
 
 MESSAGES: list[SDKMessage] = [
     {"type": "system", "subtype": "init", "agent_id": "demo", "run_id": "run-1", "model": "claude-opus-4-8"},

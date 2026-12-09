@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from looptrace_sdk import record_run
+from looptrace import record_run
 
 from ._transport_stub import BASE, CapturingTransport
 
