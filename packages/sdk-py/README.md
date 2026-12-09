@@ -1,4 +1,4 @@
-# looptrace-sdk (Python)
+# looptrace (Python)
 
 A thin, **stdlib-only** Python client that records a Claude Code / [`loopzero-sdk`](https://getloopscale.com)
 agent run to LoopTrace. It serializes the raw `SDKMessage` batch and POSTs it to the native
@@ -6,6 +6,8 @@ agent run to LoopTrace. It serializes the raw `SDKMessage` batch and POSTs it to
 **zero runtime dependencies** (`urllib` + `json` only).
 
 ## Install
+
+The distribution is named `looptrace`; the module you import is `looptrace_sdk`.
 
 ```bash
 pip install -e 'packages/sdk-py'          # from the repo
