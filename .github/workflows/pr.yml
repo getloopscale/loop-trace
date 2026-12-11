@@ -17,8 +17,9 @@
 #   actionlint  only when something under .github/ changed
 #
 # What stays on develop (publish.yml, before any image is pushed, plus sdk-go.yml and sdk-py.yml):
-# the full contract suite, the Postgres integration suite, the eval, semgrep, the Go race detector,
-# the Python version matrix, the image build and the Trivy scan. Nothing left the pipeline; it moved
+# the full contract suite, the jsdom suite of packages/web (ci.yml, job `web`), the Postgres
+# integration suite, the eval, semgrep, the Go race detector, the Python version matrix, the image
+# build and the Trivy scan. Nothing left the pipeline; it moved
 # to where its cost is paid once per merge.
 #
 # `workspace` is a target too: Dependabot opens its pull requests against workspace.
