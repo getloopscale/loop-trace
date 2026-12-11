@@ -196,9 +196,13 @@ suite("aggregatePromptUsage — uso por revisão (M15)", () => {
     // Dado sintético, porque o app-dev não reproduz volume (ADR-3). Sem o índice
     // parcial a consulta é varredura, e a tela ficaria utilizável aqui e
     // inutilizável no primeiro cliente com tráfego.
+    // 20k spans across 50 prompts, grouped into 10 traces. The plan depends on the volume and
+    // on the spread of `prompt.id`, not on how spans group into traces, and `save` takes a lock
+    // and recomputes the aggregate once per trace: one trace per span made this load take about
+    // a minute in CI.
     const lote: Span[] = [];
     for (let i = 0; i < 20_000; i++) {
-      lote.push(resolucao(`bulk${String(i)}`, `bs${String(i)}`, (i % 12) + 1, `outro-${String(i % 50)}`));
+      lote.push(resolucao(`bulk${String(i % 10)}`, `bs${String(i)}`, (i % 12) + 1, `outro-${String(i % 50)}`));
     }
     for (let i = 0; i < lote.length; i += 2000) await repo.save(lote.slice(i, i + 2000), WS_A);
     await repo.save([resolucao("alvo", "salvo", 3)], WS_A);
