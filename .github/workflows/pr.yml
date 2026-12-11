@@ -79,17 +79,6 @@ jobs:
             echo "sdk_py=$sdk_py"
           } >> "$GITHUB_OUTPUT"
 
-      - name: gitleaks
-        uses: ./.github/actions/gitleaks
-
-      # Same digest as actionlint.yml.
-      - name: actionlint (workflows + shellcheck of run blocks)
-        if: ${{ steps.changes.outputs.workflows == 'true' }}
-        run: |
-          docker run --rm -v "$PWD:/repo" --workdir /repo \
-            rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 \
-            -color
-
       # TypeScript: one install and one build serve typecheck, lint, the contract tests and the
       # web suite. No `version:` on pnpm: the action reads `packageManager` from package.json.
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.4.0
@@ -174,3 +163,24 @@ jobs:
           ruff check .
           mypy .
           python -m pytest -q
+
+      # Last, and even when a step above failed, so one run reports every problem it can find.
+      - name: gitleaks
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/gitleaks
+
+      # The release binary from GitHub, checksum-verified, not the Docker Hub image actionlint.yml
+      # uses: anonymous Docker Hub pulls failed this step twice in a row (pr runs 48867570459
+      # attempt 2 and 48867575006). shellcheck comes with the runner image.
+      - name: actionlint (workflows + shellcheck of run blocks)
+        if: ${{ !cancelled() && steps.changes.outputs.workflows == 'true' }}
+        run: |
+          set -euo pipefail
+          VER=1.7.12
+          SUM=8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+          TGZ="$RUNNER_TEMP/actionlint.tar.gz"
+          curl -fsSL --retry 3 -o "$TGZ" \
+            "https://github.com/rhysd/actionlint/releases/download/v${VER}/actionlint_${VER}_linux_amd64.tar.gz"
+          echo "${SUM}  ${TGZ}" | sha256sum -c -
+          tar -xzf "$TGZ" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint" -color
