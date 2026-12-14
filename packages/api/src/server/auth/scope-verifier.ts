@@ -33,7 +33,8 @@ SELECT scopes FROM looptrace_api_keys
 
 export interface RequireScopeOptions {
   readonly pool: AuthPool;
-  readonly requiredScope: string;
+  /** The scope the key must satisfy; with a list, any one of them. */
+  readonly requiredScope: string | readonly string[];
   /** Optional env-sourced bootstrap admin token; an exact match bypasses the scope check. */
   readonly bootstrapToken?: string;
 }
@@ -111,11 +112,12 @@ export function requireScope(opts: RequireScopeOptions): MiddlewareHandler {
     } catch {
       scopes = [];
     }
-    if (!scopeSatisfies(scopes, opts.requiredScope)) {
+    const required = typeof opts.requiredScope === "string" ? [opts.requiredScope] : opts.requiredScope;
+    if (!required.some((r) => scopeSatisfies(scopes, r))) {
       return c.json(
         {
           code: "SCOPE_INSUFFICIENT",
-          message: `Required scope "${opts.requiredScope}" not granted by this API key.`,
+          message: `Required scope "${required.join('" or "')}" not granted by this API key.`,
         },
         403,
       );
