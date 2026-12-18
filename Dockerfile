@@ -24,7 +24,10 @@ FROM node:22-alpine AS runtime
 
 # Patch the base image's OS packages. The node:22-alpine tag is rebuilt on its own cadence, so
 # between rebuilds it accumulates fixed-but-unshipped CVEs that the Trivy gate blocks on.
-RUN apk upgrade --no-cache
+# OS_PATCH_RUN changes on every publish (publish.yml passes the run id), so this layer never
+# comes from the build cache (getloopscale/loop-runtime#748). Local builds keep the default.
+ARG OS_PATCH_RUN=local
+RUN echo "patching OS packages for run ${OS_PATCH_RUN}" && apk upgrade --no-cache
 
 RUN npm install -g pnpm@11.5.3
 
