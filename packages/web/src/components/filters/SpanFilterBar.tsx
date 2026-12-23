@@ -20,7 +20,7 @@ export function SpanFilterBar({
   onChange: (spanQuery: string | undefined) => void;
 }) {
   const [input, setInput] = useState(value ?? "");
-  const timer = useRef<ReturnType<typeof setTimeout>>();
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => setInput(value ?? ""), [value]);
   useEffect(() => () => {
     if (timer.current) clearTimeout(timer.current);

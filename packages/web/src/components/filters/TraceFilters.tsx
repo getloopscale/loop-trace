@@ -24,7 +24,7 @@ export function TraceFilters({
 }) {
   // Debounce the model input so typing does not fire a request per keystroke (F-fe-9).
   const [modelInput, setModelInput] = useState(query.model ?? "");
-  const timer = useRef<ReturnType<typeof setTimeout>>();
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => setModelInput(query.model ?? ""), [query.model]);
   const onModelInput = (value: string) => {
     setModelInput(value);
@@ -40,7 +40,7 @@ export function TraceFilters({
   // M14: a tag filter, debounced like the model input (own timer so the two
   // debounces don't clobber each other).
   const [tagInput, setTagInput] = useState(query.tag ?? "");
-  const tagTimer = useRef<ReturnType<typeof setTimeout>>();
+  const tagTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => setTagInput(query.tag ?? ""), [query.tag]);
   const onTagInput = (value: string) => {
     setTagInput(value);
@@ -55,7 +55,7 @@ export function TraceFilters({
 
   // M24: full-text search over span input/output, debounced like model/tag (own timer).
   const [searchInput, setSearchInput] = useState(query.q ?? "");
-  const searchTimer = useRef<ReturnType<typeof setTimeout>>();
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => setSearchInput(query.q ?? ""), [query.q]);
   const onSearchInput = (value: string) => {
     setSearchInput(value);
