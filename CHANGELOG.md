@@ -7,6 +7,8 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.71.0] - 2026-12-23
+
 ### Added
 
 - New API key scope `observability:mint-write`, for a service that serves many tenants and exports each tenant's spans into that tenant's own workspace. A key with it may call `POST /v1/admin/keys` to mint a key whose scopes are exactly `observability:write`, in any workspace, with an `expires_at` in the future and at most 24 hours away. Any other scope answers 403 `INSUFFICIENT_SCOPE_FOR_MINT`, and a missing or longer expiry answers 400 `INVALID_EXPIRES_AT`. It cannot list or revoke keys and has no data scope. Only an `observability:platform-admin` caller can mint a `mint-write` key. (getloopscale/loop-prompt#67)
