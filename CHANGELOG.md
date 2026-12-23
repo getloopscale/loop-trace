@@ -15,6 +15,10 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 - The web UI runs on React 19 and `@getloopscale/ui` 0.39, the versions the other LoopScale apps use
 
+### Security
+
+- The image rebuilds its Alpine OS patch layer on every publish, so it carries the Alpine fixes of its build day. The build cache had kept busybox 1.38.0-r9 (CVE-2026-124747) after 1.38.0-r12 was published. (getloopscale/loop-runtime#748)
+
 ## [0.70.2] - 2026-12-09
 
 ### Changed
