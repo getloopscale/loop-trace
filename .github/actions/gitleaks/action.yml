@@ -1,0 +1,24 @@
+name: gitleaks
+description: Scan the checked-out tree for secrets with a checksum-verified gitleaks binary.
+# Copied from getloopscale/loop-console (.github/actions/gitleaks), so the version, the checksum
+# and the flags match across repositories. gitleaks reads .gitleaks.toml from the scanned root.
+runs:
+  using: composite
+  steps:
+    - name: gitleaks
+      shell: bash
+      # The binary, not `gitleaks/gitleaks-action`: the action needs a paid license on an
+      # organization repository. The scanner itself is MIT.
+      run: |
+        set -euo pipefail
+        VER=8.30.0
+        # Download, check the pinned SHA-256, and only then extract and run.
+        SUM=79a3ab579b53f71efd634f3aaf7e04a0fa0cf206b7ed434638d1547a2470a66e
+        TGZ="$RUNNER_TEMP/gitleaks.tar.gz"
+        curl -fsSL --retry 3 -o "$TGZ" \
+          "https://github.com/gitleaks/gitleaks/releases/download/v${VER}/gitleaks_${VER}_linux_x64.tar.gz"
+        echo "${SUM}  ${TGZ}" | sha256sum -c -
+        tar -xzf "$TGZ" -C "$RUNNER_TEMP" gitleaks
+        # --no-git scans the tree, not the history. History is never rewritten here, so a secret
+        # already committed is handled by rotation; this gate stops a new one from landing.
+        "$RUNNER_TEMP/gitleaks" detect --no-git --redact --verbose

@@ -35,6 +35,7 @@ jobs:
   integration:
     name: integration (postgres + test:integration)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     services:
       postgres:

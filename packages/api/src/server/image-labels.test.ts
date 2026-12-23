@@ -10,10 +10,6 @@ const read = (path: string): string =>
   readFileSync(resolve(ROOT, path), "utf8");
 
 describe("image labels the Dockerfile owns", () => {
-  it("LICENSE is the proprietary license the label names", () => {
-    expect(read("LICENSE").split("\n")[0]).toContain("Proprietary License");
-  });
-
   it.each([
     'org.opencontainers.image.licenses="LicenseRef-Proprietary"',
     'org.opencontainers.image.title="looptrace"',

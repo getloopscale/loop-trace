@@ -298,7 +298,13 @@ export function createApp(
     const adminGate = auth.bootstrapToken !== undefined
       ? { pool, requiredScope: "observability:admin", bootstrapToken: auth.bootstrapToken }
       : { pool, requiredScope: "observability:admin" };
-    app.use("/v1/admin/*", requireScope(adminGate));
+    // Minting also admits `observability:mint-write`, whose holder the handler restricts to one
+    // short-lived write key. Listing and revoking stay admin only.
+    const adminOnly = requireScope(adminGate);
+    const mintGate = requireScope({ ...adminGate, requiredScope: ["observability:admin", "observability:mint-write"] });
+    app.use("/v1/admin/*", (c, next) =>
+      c.req.method === "POST" && c.req.path === "/v1/admin/keys" ? mintGate(c, next) : adminOnly(c, next),
+    );
     app.post("/v1/admin/keys", (c) => createKeyHandler(c, pool, auth.bootstrapToken));
     app.get("/v1/admin/keys", (c) => listKeysHandler(c, pool, auth.bootstrapToken));
     app.delete("/v1/admin/keys/:id", (c) => revokeKeyHandler(c, pool, auth.bootstrapToken));

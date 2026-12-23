@@ -1,0 +1,16 @@
+# gitleaks configuration for the pull request tier (pr.yml, job `gitleaks`).
+#
+# The default rule set stays on in full; the allowlist below only adds two fixtures, matched by
+# their exact value and never by path, so a real credential in the same files is still caught.
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Test fixtures that have the shape of a credential and are not one"
+regexes = [
+  # packages/sdk/src/read/client.test.ts: the API key the mocked fetch expects.
+  '''^looptrace_live_abc123$''',
+  # scripts/e2e-edge.sh: the two tenant keys the edge isolation test sends (alice and bob).
+  '''^cust_(alice|bob)$''',
+]

@@ -11,7 +11,9 @@
  * by `requireScope('observability:admin')` (a `observability:platform-admin` key satisfies it via the
  * scope hierarchy). Anti-escalation (the CWE-441 mint guard):
  *   - minting `observability:platform-admin` requires the caller to already hold it (403);
- *   - targeting another workspace requires the caller to hold `observability:platform-admin` (403).
+ *   - targeting another workspace requires the caller to hold `observability:platform-admin` (403);
+ *   - an `observability:mint-write` caller passes the mint gate only, and mints exactly
+ *     `observability:write` with an `expires_at` at most 24 hours away, in any workspace.
  */
 import { createHash, randomBytes } from "node:crypto";
 
@@ -31,8 +33,24 @@ const VALID_SCOPES = new Set([
   "observability:delete",
   "observability:admin",
   "observability:platform-admin",
+  "observability:mint-write",
 ]);
-const PRIVILEGED_MINT_SCOPES = new Set(["observability:platform-admin"]);
+/**
+ * Scopes a key may only be minted with by a caller that holds the scope named here. A
+ * `mint-write` key mints write keys in every workspace, so only a platform admin hands it out.
+ */
+const PRIVILEGED_MINT_SCOPES = new Map<string, string>([
+  ["observability:platform-admin", "observability:platform-admin"],
+  ["observability:mint-write", "observability:platform-admin"],
+]);
+/**
+ * `observability:mint-write` lets a multi-tenant service export each tenant's spans into that
+ * tenant's workspace. Its holder may mint exactly `observability:write`, in any workspace, with
+ * an `expires_at` no further than this away. It cannot list or revoke keys (the admin gate
+ * refuses it) and it carries no data scope.
+ */
+const MINT_WRITE_SCOPE = "observability:mint-write";
+export const MINT_WRITE_MAX_LIFETIME_MS = 24 * 60 * 60 * 1000;
 const WORKSPACE_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const ID_RE = /^apk-[0-9a-f]{16}$/;
 /** Strict ISO-8601 datetime: date + T + time, optional fractional seconds, Z or ±hh:mm offset. */
@@ -110,6 +128,15 @@ function targetWorkspace(c: Context, caller: CallerCtx, requested: unknown): str
   return requested;
 }
 
+/** The workspace a `mint-write` caller mints into: the one it names, or its own. Any workspace is allowed. */
+function mintWriteTarget(c: Context, caller: CallerCtx, requested: unknown): string | Response {
+  if (requested === undefined) return caller.workspaceId;
+  if (typeof requested !== "string" || !WORKSPACE_RE.test(requested)) {
+    return c.json({ code: "INVALID_WORKSPACE", message: "workspace_id must match [A-Za-z0-9_-]{1,64}" }, 400);
+  }
+  return requested;
+}
+
 /** POST /v1/admin/keys — mint a per-tenant key (anti-escalation enforced). */
 export async function createKeyHandler(
   c: Context,
@@ -160,13 +187,45 @@ export async function createKeyHandler(
     return c.json({ code: "AUTH_REQUIRED", message: "caller could not be resolved" }, 401);
   }
 
+  // A caller that is not an admin got through the gate on `mint-write` alone: it mints one
+  // short-lived write key, in any workspace, and nothing else.
+  const mintWriteOnly = !scopeSatisfies(caller.scopes, "observability:admin");
+  if (mintWriteOnly) {
+    if (!scopeSatisfies(caller.scopes, MINT_WRITE_SCOPE)) {
+      return c.json({ code: "SCOPE_INSUFFICIENT", message: "minting requires observability:admin" }, 403);
+    }
+    if (scopesIn.length !== 1 || scopesIn[0] !== "observability:write") {
+      return c.json(
+        {
+          code: "INSUFFICIENT_SCOPE_FOR_MINT",
+          message: `${MINT_WRITE_SCOPE} mints keys with exactly the scope observability:write`,
+        },
+        403,
+      );
+    }
+    const lifetime = expiresAt === null ? Number.NaN : Date.parse(expiresAt) - Date.now();
+    if (!(lifetime > 0 && lifetime <= MINT_WRITE_MAX_LIFETIME_MS)) {
+      return c.json(
+        {
+          code: "INVALID_EXPIRES_AT",
+          message: `${MINT_WRITE_SCOPE} needs an expires_at in the future and at most 24 hours away`,
+        },
+        400,
+      );
+    }
+  }
+
   // Target workspace = caller's own unless an explicit workspace_id is given.
-  const target = targetWorkspace(c, caller, body.workspace_id);
+  const target = mintWriteOnly
+    ? mintWriteTarget(c, caller, body.workspace_id)
+    : targetWorkspace(c, caller, body.workspace_id);
   if (typeof target !== "string") return target;
 
-  // Anti-escalation guard #1: a privileged scope can only be minted by a caller who holds it.
+  // Anti-escalation guard #1: a privileged scope can only be minted by a caller who holds the
+  // scope that guards it.
   for (const s of scopesIn) {
-    if (PRIVILEGED_MINT_SCOPES.has(s) && !scopeSatisfies(caller.scopes, s)) {
+    const guard = PRIVILEGED_MINT_SCOPES.get(s);
+    if (guard !== undefined && !scopeSatisfies(caller.scopes, guard)) {
       return c.json(
         { code: "INSUFFICIENT_SCOPE_FOR_MINT", message: `minting scope "${s}" requires the caller to hold it` },
         403,
