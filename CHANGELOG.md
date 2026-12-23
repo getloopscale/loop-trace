@@ -11,6 +11,10 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 - New API key scope `observability:mint-write`, for a service that serves many tenants and exports each tenant's spans into that tenant's own workspace. A key with it may call `POST /v1/admin/keys` to mint a key whose scopes are exactly `observability:write`, in any workspace, with an `expires_at` in the future and at most 24 hours away. Any other scope answers 403 `INSUFFICIENT_SCOPE_FOR_MINT`, and a missing or longer expiry answers 400 `INVALID_EXPIRES_AT`. It cannot list or revoke keys and has no data scope. Only an `observability:platform-admin` caller can mint a `mint-write` key. (getloopscale/loop-prompt#67)
 
+### Changed
+
+- The web UI runs on React 19 and `@getloopscale/ui` 0.39, the versions the other LoopScale apps use
+
 ### Security
 
 - The image rebuilds its Alpine OS patch layer on every publish, so it carries the Alpine fixes of its build day. The build cache had kept busybox 1.38.0-r9 (CVE-2026-124747) after 1.38.0-r12 was published. (getloopscale/loop-runtime#748)
