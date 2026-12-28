@@ -131,11 +131,52 @@ const result = await client.runEvaluator(evaluator.id, { limit: 100 });
 | Guards | `createGuard` · `deleteGuard` |
 | Labeling queue | `enqueueForLabeling` · `resolveLabelingItem` · `exportLabelingAsDataset` |
 | Copilot feedback | `submitAskFeedback` · `deleteAskFeedback` |
-| Experiments / replay | `createExperimentRun` · `replaySpan` · `createReplaySession` |
+| Experiments / replay | `createExperimentRun` · `postExperimentRunItems` · `finishExperimentRun` · `pairedComparison` · `replaySpan` · `createReplaySession` |
 
 **Billing note:** `runEvaluator` (for an `llm_judge`), `createExperimentRun`, and `replaySpan` re-execute
 against your LLM provider (real cost). These are **never auto-retried** on a network/timeout — the client
 surfaces the error so a lost response can never double-run / double-bill.
+
+## Experiments from code
+
+`runExperiment` runs your task over every item of a dataset, posts each item's output, score, cost
+and latency as an external run, finishes it and returns the paired comparison with a baseline:
+
+```ts
+import { initLoopTrace, LoopTraceReadClient, runExperiment } from "@looptrace/sdk";
+
+const client = new LoopTraceReadClient({ baseUrl, apiKey });
+const tracing = initLoopTrace({ endpoint: baseUrl, serviceName: "my-agent" });
+
+const { run, items, comparison } = await runExperiment(client, {
+  dataset: { name: "support-tickets", version: 12 },
+  variant: "prompt-v2",
+  task: async (item, ctx) => {
+    const answer = await myAgent(item.input, ctx.context);
+    return { output: answer.text, costUsd: answer.cost, model: answer.model };
+  },
+  metrics: [{ name: "exact", score: ({ item, output }) => (output === String(item.expected) ? 1 : 0) }],
+  evaluators: ["helpfulness"],
+  concurrency: 4,
+  baseline: { variant: "prompt-v1" },
+  margins: { passRate: 0.05 },
+  tracing,
+});
+console.log(run.status, comparison?.metrics.passRate.verdict);
+```
+
+- An item passes when every metric and evaluator score passes (a bare score passes at 0.5, or at
+  the metric's `threshold`), and its score is their mean.
+- A task or metric that throws fails that item only: it is stored with `passed: false` and the
+  error message.
+- `dataset.version` refuses the run with `DATASET_VERSION_CONFLICT` when the dataset moved past it,
+  before any task runs. `baseline` is `{ runId }` or `{ variant }`, the newest finished run of that
+  variant over the same version.
+- With `tracing`, each item runs under an `experiment.item` span carrying
+  `looptrace.experiment.run_id`, so `listTraces({ spanQuery: "attr:looptrace.experiment.run_id=<run id>" })`
+  finds the run's traces, and `items[i].traceId` names each one. Start the task's own spans under
+  `ctx.context` (or register a context manager) so they land in that trace. `evaluators` score the
+  item span after a flush, so they need `tracing`.
 
 ## Discovery
 

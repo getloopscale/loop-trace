@@ -1,3 +1,5 @@
+import { Input } from "@getloopscale/ui";
+import { NativeSelect } from "loopzero-ui/native-select";
 import { useEffect, useRef, useState } from "react";
 import type { ListTracesQuery } from "../../api/types.js";
 import { tracesExportHref } from "../../api/client.js";
@@ -90,26 +92,26 @@ export function TraceFilters({
   };
 
   // Shared design-token field styling (DRY — presentation only, one source).
-  const fieldCls =
-    "rounded-md border border-border bg-background px-2 py-1 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring";
   const labelCls = "flex flex-col gap-1 text-xs text-muted-foreground";
 
   return (
     <div className="flex flex-wrap items-end gap-3">
       <label className={labelCls}>
         <span>Search</span>
-        <input
+        <Input
+          size="sm"
           type="search"
           aria-label="search content"
           placeholder="Search prompt / response…"
           value={searchInput}
           onChange={(e) => onSearchInput(e.target.value)}
-          className={`${fieldCls} min-w-56`}
+          className="w-56"
         />
       </label>
       <label className={labelCls}>
         <span>Status</span>
-        <select
+        <NativeSelect
+          size="sm"
           aria-label="status filter"
           value={query.status ?? ""}
           onChange={(e) =>
@@ -119,34 +121,35 @@ export function TraceFilters({
                 ? e.target.value
                 : undefined,
             )
-          }
-          className={fieldCls}
+          } className="w-auto"
         >
           <option value="">All</option>
           <option value="ok">OK</option>
           <option value="error">Error</option>
-        </select>
+        </NativeSelect>
       </label>
       <label className={labelCls}>
         <span>Model</span>
-        <input
+        <Input
+          size="sm"
           type="text"
           aria-label="model filter"
           placeholder="e.g. gpt-4o"
           value={modelInput}
           onChange={(e) => onModelInput(e.target.value)}
-          className={fieldCls}
+          className="w-40"
         />
       </label>
       <label className={labelCls}>
         <span>Tag</span>
-        <input
+        <Input
+          size="sm"
           type="text"
           aria-label="tag filter"
           placeholder="e.g. prod"
           value={tagInput}
           onChange={(e) => onTagInput(e.target.value)}
-          className={fieldCls}
+          className="w-40"
         />
       </label>
       <a

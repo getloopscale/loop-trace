@@ -31,7 +31,7 @@ import type {
   LabelingQueuePage,
   LabelingQueueStatus,
   NormalizedResolution } from "../../../domain/evaluation/labeling-queue.js";
-import type { ExperimentRun } from "../../../domain/evaluation/experiment.js";
+import type { ExperimentRun, ExperimentRunItem, ExternalRunWrite } from "../../../domain/evaluation/experiment.js";
 import {  type PriceTable } from "../../../domain/observability/pricing.js";
 import { DEFAULT_PRICES } from "../../../domain/observability/default-prices.js";
 import type {
@@ -53,7 +53,7 @@ import type { PruneStats } from "../../../domain/observability/retention.js";
 import type { EvaluatorSummary, ScoreBucket } from "../../../domain/evaluation/evaluation.js";
 import type { SpanAttributeKey, SpanAttributeValue } from "../../../domain/observability/span-facets.js";
 import type { Annotation, NormalizedAnnotation } from "../../../domain/observability/annotation.js";
-import type { Dataset, DatasetDetail } from "../../../domain/evaluation/dataset.js";
+import type { Dataset, DatasetDetail, DatasetItemFields, SyntheticItemIdPrefix } from "../../../domain/evaluation/dataset.js";
 import {  type Agent } from "../../../domain/observability/agent-catalog.js";
 
 /** Build a pg connection pool for the given Postgres URI. M94: the pool carries resilience config
@@ -214,8 +214,13 @@ export class DrizzleSpanRepository implements SpanRepository {
     return datasetRepo.getDataset(this.db, datasetId, workspaceId);
   }
 
-  addDatasetItem(datasetId: string, traceId: string, workspaceId: string = DEFAULT_WORKSPACE_ID): Promise<boolean> {
-    return datasetRepo.addDatasetItem(this.db, datasetId, traceId, workspaceId);
+  addDatasetItem(
+    datasetId: string,
+    traceId: string,
+    workspaceId: string = DEFAULT_WORKSPACE_ID,
+    fields?: DatasetItemFields,
+  ): Promise<boolean> {
+    return datasetRepo.addDatasetItem(this.db, datasetId, traceId, workspaceId, fields);
   }
 
   addSyntheticDatasetItem(
@@ -223,8 +228,10 @@ export class DrizzleSpanRepository implements SpanRepository {
     input: string,
     output: string,
     workspaceId: string = DEFAULT_WORKSPACE_ID,
+    fields?: DatasetItemFields,
+    idPrefix?: SyntheticItemIdPrefix,
   ): Promise<boolean> {
-    return datasetRepo.addSyntheticDatasetItem(this.db, datasetId, input, output, workspaceId);
+    return datasetRepo.addSyntheticDatasetItem(this.db, datasetId, input, output, workspaceId, fields, idPrefix);
   }
 
   removeDatasetItem(datasetId: string, traceId: string, workspaceId: string = DEFAULT_WORKSPACE_ID): Promise<void> {
@@ -309,6 +316,18 @@ export class DrizzleSpanRepository implements SpanRepository {
 
   getExperimentRun(runId: string, workspaceId: string = DEFAULT_WORKSPACE_ID): Promise<ExperimentRun | null> {
     return experimentRepo.getExperimentRun(this.db, runId, workspaceId);
+  }
+
+  recordExternalRunItems(
+    runId: string,
+    items: ExperimentRunItem[],
+    workspaceId: string = DEFAULT_WORKSPACE_ID,
+  ): Promise<ExternalRunWrite> {
+    return experimentRepo.recordExternalRunItems(this.db, runId, items, workspaceId);
+  }
+
+  finishExternalRun(runId: string, workspaceId: string = DEFAULT_WORKSPACE_ID): Promise<ExternalRunWrite> {
+    return experimentRepo.finishExternalRun(this.db, runId, workspaceId);
   }
 
   aggregateAgents(workspaceId: string = DEFAULT_WORKSPACE_ID): Promise<Agent[]> {

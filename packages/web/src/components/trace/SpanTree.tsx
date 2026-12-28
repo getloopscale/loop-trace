@@ -1,3 +1,5 @@
+import { Badge } from "@getloopscale/ui";
+import { CircleX } from "lucide-react";
 import { useEffect, useMemo, useRef } from "react";
 import type { TraceTreeNode } from "../../api/types.js";
 import { durationMs, formatDuration } from "../../lib/duration.js";
@@ -68,9 +70,10 @@ function SpanNode({ node, depth, selectedId, onSelect, timeline }: SpanNodeProps
         </span>
         {/* Status is conveyed by text, not color alone (review F-fe-3). */}
         {errored && (
-          <span className="text-[0.7rem] font-semibold uppercase tracking-wide text-destructive">
-            ⚠ error
-          </span>
+          <Badge variant="destructive" size="sm">
+            <CircleX aria-hidden="true" className="size-3" />
+            Error
+          </Badge>
         )}
         {/* Proportional waterfall bar (M10) — decorative; the duration text is the a11y value. */}
         {bar && (
@@ -127,7 +130,8 @@ export function SpanTree({ root, selectedId, onSelect }: SpanTreeProps) {
           className="m-0 flex items-center gap-1 rounded-md bg-destructive/10 px-2 py-1.5 text-sm font-semibold text-destructive"
           role="status"
         >
-          <span aria-hidden="true">⚠ </span>This trace contains an error
+          <CircleX aria-hidden="true" className="size-4 shrink-0" />
+          This trace contains an error
         </p>
       )}
       <ul ref={ref} className="m-0 list-none p-0 [&_ul]:list-none [&_ul]:p-0" aria-label="span tree">

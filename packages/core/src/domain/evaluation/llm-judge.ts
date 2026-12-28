@@ -8,7 +8,7 @@
  */
 import { z } from "zod";
 
-import type { Verdict } from "./evaluator.js";
+import { ABSTAIN_LABEL, type JudgeClient, type Verdict } from "./evaluator.js";
 import {
   ChatError,
   openaiChatCompletion,
@@ -23,11 +23,7 @@ export class JudgeError extends Error {
   }
 }
 
-/** The seam the engine depends on (DIP — real impl or a test stub). */
-export interface JudgeClient {
-  /** Returns a Verdict or THROWS JudgeError. */
-  judge(prompt: string, spanIO: string): Promise<Verdict>;
-}
+export type { JudgeClient };
 
 const MAX_SPAN_IO_BYTES = 8 * 1024; // bound the prompt (cost/latency)
 
@@ -44,6 +40,8 @@ const verdictShape = z
  *  - non-JSON / shape mismatch → JudgeError
  *  - score present but outside [0,1] → JudgeError (EC-2; NO silent clamp)
  *  - neither score nor label → JudgeError (EC-3; explanation alone is not a verdict)
+ *  - `{"label":"abstain"}` is the judge saying it cannot tell; it may carry an explanation, never
+ *    a score, and counts in no pass rate (see `calibration.ts`)
  */
 export function parseJudgeVerdict(raw: string): Verdict {
   let obj: unknown;
@@ -62,6 +60,11 @@ export function parseJudgeVerdict(raw: string): Verdict {
   }
   if (v.score == null && v.label == null) {
     throw new JudgeError("judge verdict has neither score nor label");
+  }
+  // An abstention says the judge could not tell. A score beside it would still count in every
+  // average, which is what abstaining exists to avoid.
+  if (v.label === ABSTAIN_LABEL && v.score != null) {
+    throw new JudgeError("judge abstained and gave a score; an abstention carries no score");
   }
   // Build with only-present keys (exactOptionalPropertyTypes — no `undefined` values).
   const out: Verdict = {};

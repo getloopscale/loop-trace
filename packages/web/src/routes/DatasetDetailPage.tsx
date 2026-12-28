@@ -1,5 +1,5 @@
 import { Link, useParams } from "react-router-dom";
-import { DataTable, Timestamp, type DataTableColumn } from "@getloopscale/ui";
+import { Button, DataTable, Timestamp, type DataTableColumn } from "@getloopscale/ui";
 import { X } from "lucide-react";
 import { useDataset } from "../hooks/useDatasets.js";
 import { Loading, ErrorState, EmptyState } from "../components/primitives/States.js";
@@ -65,14 +65,16 @@ export function DatasetDetailPage() {
       key: "remove",
       label: "",
       render: (i) => (
-        <button
+        <Button
+          variant="ghost"
+          size="icon"
           type="button"
           aria-label={`remove ${i.traceId} from dataset`}
           onClick={() => removeItem.mutate(i.traceId)}
-          className="leading-none text-muted-foreground transition-colors hover:text-foreground"
+          className="size-6 text-muted-foreground"
         >
           <X className="size-4" aria-hidden />
-        </button>
+        </Button>
       ),
     },
   ];

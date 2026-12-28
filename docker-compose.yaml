@@ -14,10 +14,13 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${LOOPTRACE_PG_USER:-looptrace}
-      POSTGRES_PASSWORD: ${LOOPTRACE_PG_PASSWORD:-looptrace}
+      # No default: a known password on a published port is an open database. Compose refuses to
+      # start until it is set. It goes into a URI below, so keep it to URL-safe characters.
+      POSTGRES_PASSWORD: ${LOOPTRACE_PG_PASSWORD:?set LOOPTRACE_PG_PASSWORD (in .env or the shell) to the database password}
       POSTGRES_DB: ${LOOPTRACE_PG_DB:-looptrace}
     ports:
-      - "${LOOPTRACE_PG_PORT:-5432}:5432"
+      # Loopback by default. LOOPTRACE_PG_BIND=0.0.0.0 publishes it on every interface.
+      - "${LOOPTRACE_PG_BIND:-127.0.0.1}:${LOOPTRACE_PG_PORT:-5432}:5432"
     volumes:
       - looptrace_pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -37,17 +40,21 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      LOOPTRACE_PG_URI: postgresql://${LOOPTRACE_PG_USER:-looptrace}:${LOOPTRACE_PG_PASSWORD:-looptrace}@postgres:5432/${LOOPTRACE_PG_DB:-looptrace}
+      LOOPTRACE_PG_URI: postgresql://${LOOPTRACE_PG_USER:-looptrace}:${LOOPTRACE_PG_PASSWORD:?set LOOPTRACE_PG_PASSWORD (in .env or the shell) to the database password}@postgres:5432/${LOOPTRACE_PG_DB:-looptrace}
       LOOPTRACE_PORT: "4318"
       # Pass-through runtime config. Defaulted so a clean `docker compose up` still works, and
       # supplied by the dev host's .env at deploy — the values are secrets and never live here.
       LOOPTRACE_REQUIRE_CREDENTIAL: ${LOOPTRACE_REQUIRE_CREDENTIAL:-false}
       LOOPTRACE_PLATFORM_ADMIN_BOOTSTRAP: ${LOOPTRACE_PLATFORM_ADMIN_BOOTSTRAP:-}
       LOOPTRACE_JUDGE_BASE_URL: ${LOOPTRACE_JUDGE_BASE_URL:-}
+      LOOPTRACE_JUDGE_MODEL: ${LOOPTRACE_JUDGE_MODEL:-}
       LOOPTRACE_JUDGE_API_KEY: ${LOOPTRACE_JUDGE_API_KEY:-}
+      # No value: passed through only when set, because an empty temperature stops the API at boot.
+      LOOPTRACE_JUDGE_TEMPERATURE:
       DISABLE_ERROR_REPORTING: ${DISABLE_ERROR_REPORTING:-0}
     ports:
-      - "${LOOPTRACE_API_PORT:-4318}:4318"
+      # Loopback by default. LOOPTRACE_API_BIND=0.0.0.0 publishes it on every interface.
+      - "${LOOPTRACE_API_BIND:-127.0.0.1}:${LOOPTRACE_API_PORT:-4318}:4318"
     healthcheck:
       # LIVENESS only, never readiness. A DB blip must not make Docker restart a process that is
       # perfectly alive; readiness is a different question, asked by the deploy gate and the LB.

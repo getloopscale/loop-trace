@@ -137,3 +137,16 @@ describe("M94 resilience config", () => {
     expect(parseProviderRetry({ LOOPTRACE_PROVIDER_MAX_ATTEMPTS: "0" }).maxAttempts).toBe(2);
   });
 });
+
+describe("a judge may abstain", () => {
+  it("parses an abstention as the abstain label, with its explanation", () => {
+    expect(parseJudgeVerdict('{"label":"abstain","explanation":"the output is cut off"}')).toEqual({
+      label: "abstain",
+      explanation: "the output is cut off",
+    });
+  });
+
+  it("refuses an abstention that also carries a score, since it would count in the averages", () => {
+    expect(() => parseJudgeVerdict('{"label":"abstain","score":0.5}')).toThrow(JudgeError);
+  });
+});

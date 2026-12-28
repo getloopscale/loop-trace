@@ -1,3 +1,5 @@
+import { Button, Input } from "@getloopscale/ui";
+import { NativeSelect } from "loopzero-ui/native-select";
 import { useState } from "react";
 import { Plus } from "lucide-react";
 import { useDatasets } from "../../hooks/useDatasets.js";
@@ -43,28 +45,30 @@ export function AddToDataset({ traceId }: { traceId: string }) {
 
   if (!open) {
     return (
-      <button
+      <Button
+        variant="secondary"
+        size="sm"
         type="button"
         aria-label={`add trace ${traceId} to a dataset`}
         onClick={(e) => {
           e.stopPropagation();
           setOpen(true);
         }}
-        className="inline-flex items-center gap-1 rounded border border-border px-2 py-1 text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
       >
         <Plus className="size-3" aria-hidden />
         {added ? "Added" : "Dataset"}
-      </button>
+      </Button>
     );
   }
 
   return (
     <span className="inline-flex items-center gap-1" onClick={stop}>
-      <select
+      <NativeSelect
+        size="sm"
         aria-label="choose a dataset"
         value={selectedId}
         onChange={(e) => setSelectedId(e.target.value)}
-        className="rounded border border-border bg-background px-1 py-0.5 text-xs text-foreground"
+        className="w-auto"
       >
         <option value="">— pick —</option>
         {datasets.map((d) => (
@@ -72,25 +76,27 @@ export function AddToDataset({ traceId }: { traceId: string }) {
             {d.name}
           </option>
         ))}
-      </select>
-      <input
+      </NativeSelect>
+      <Input
+        size="sm"
         type="text"
         aria-label="new dataset name"
         placeholder="or new name"
         value={newName}
         maxLength={120}
         onChange={(e) => setNewName(e.target.value)}
-        className="w-24 rounded border border-border bg-background px-1 py-0.5 text-xs text-foreground placeholder:text-muted-foreground"
+        className="w-28"
       />
-      <button
+      <Button
+        variant="secondary"
+        size="sm"
         type="button"
         aria-label="confirm add to dataset"
         disabled={!canAdd}
         onClick={onAdd}
-        className="rounded border border-border px-2 py-0.5 text-xs text-foreground transition-colors hover:bg-muted disabled:opacity-50"
       >
         Add
-      </button>
+      </Button>
       {failed ? (
         <span role="alert" className="text-xs text-destructive">
           failed

@@ -1,3 +1,5 @@
+import { Button, Input } from "@getloopscale/ui";
+import { NativeSelect } from "loopzero-ui/native-select";
 import { useState } from "react";
 
 /**
@@ -34,11 +36,6 @@ function appendClause(current: string, field: Field, value: string): string {
   return current ? `${current} ${clause}` : clause;
 }
 
-const fieldCls =
-  "rounded-md border border-border bg-background px-2 py-1 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring";
-const btnCls =
-  "rounded-md border border-border bg-background px-3 py-1 text-sm text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring";
-
 export function AddFilterBuilder({
   value,
   onChange,
@@ -63,53 +60,57 @@ export function AddFilterBuilder({
     <div className="flex flex-wrap items-end gap-2">
       <label className="flex flex-col gap-1 text-xs text-muted-foreground">
         <span>Field</span>
-        <select
+        <NativeSelect
+          size="sm"
           aria-label="filter field"
           value={field}
           onChange={(e) => changeField(e.target.value as Field)}
-          className={fieldCls}
+          className="w-auto"
         >
           {FIELDS.map((f) => (
             <option key={f} value={f}>
               {f}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </label>
       <label className="flex flex-col gap-1 text-xs text-muted-foreground">
         <span>Value</span>
         {options ? (
-          <select
+          <NativeSelect
+            size="sm"
             aria-label="filter value"
             value={fieldValue}
             onChange={(e) => setFieldValue(e.target.value)}
-            className={fieldCls}
+            className="w-auto"
           >
             {options.map((o) => (
               <option key={o} value={o}>
                 {o}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         ) : (
-          <input
+          <Input
+            size="sm"
             type="text"
             aria-label="filter value"
             placeholder={field === "model" ? "gpt-4o" : "span name"}
             value={fieldValue}
             onChange={(e) => setFieldValue(e.target.value)}
-            className={fieldCls}
+            className="w-44"
           />
         )}
       </label>
-      <button
+      <Button
+        variant="secondary"
+        size="sm"
         type="button"
-        className={btnCls}
         onClick={add}
         disabled={fieldValue.trim().length === 0}
       >
         Add filter
-      </button>
+      </Button>
     </div>
   );
 }

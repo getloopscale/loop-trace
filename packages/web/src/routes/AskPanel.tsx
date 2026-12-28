@@ -1,3 +1,4 @@
+import { Button, Textarea } from "@getloopscale/ui";
 import { useState } from "react";
 import { Sparkles } from "lucide-react";
 import { useCopilot } from "../hooks/useCopilot.js";
@@ -59,22 +60,24 @@ export function AskPanel({
         Ask about this {spanId != null ? "step" : "trace"}
       </h2>
       <form onSubmit={onSubmit} className="flex flex-col gap-2">
-        <textarea
+        <Textarea
+          size="sm"
           aria-label="question"
           placeholder="e.g. Why did this step fail?"
           value={question}
           maxLength={4096}
           rows={2}
           onChange={(e) => setQuestion(e.target.value)}
-          className="w-full resize-y rounded border border-border bg-background px-2 py-1 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
         />
-        <button
+        <Button
+          variant="secondary"
+          size="sm"
           type="submit"
           disabled={trimmed.length === 0 || ask.isPending}
-          className="self-start rounded border border-border px-3 py-1 text-sm text-foreground transition-colors hover:bg-muted disabled:opacity-50"
+          className="self-start"
         >
           {ask.isPending ? "Asking…" : "Ask"}
-        </button>
+        </Button>
       </form>
 
       {ask.isError ? (

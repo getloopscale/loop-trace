@@ -12,3 +12,5 @@
  */
 @import "@getloopscale/ui/styles.css";
 @source "./";
+/* loopzero-ui gives the select. Its classes sit in a chunk whose name changes with each release. */
+@source "../node_modules/loopzero-ui/dist";

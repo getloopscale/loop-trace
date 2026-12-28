@@ -34,6 +34,13 @@ export const evaluatorSummarySchema = z
     avgScore: z.number().optional(),
     /** Label → occurrence count. */
     labels: z.record(z.string(), z.number().int().nonnegative()),
+    /** Verdicts labelled `abstain` (omitted when none). They count in `count` and in no rate. */
+    abstained: z.number().int().nonnegative().optional(),
+    /**
+     * pass / (pass + fail) over the evaluator's own pass and fail labels (`pass` and `fail` when it
+     * sets none). Abstentions and other labels are left out. Omitted when no verdict passed or failed.
+     */
+    passRate: z.number().min(0).max(1).optional(),
   })
   .strict();
 

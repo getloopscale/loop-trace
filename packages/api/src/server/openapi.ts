@@ -19,6 +19,7 @@ import {
   datasetSchema,
   datasetsResponseSchema,
   evaluatorsResponseSchema,
+  metricCatalogResponseSchema,
   labelingQueueItemSchema,
   labelingQueuePageSchema,
   northStarResponseSchema,
@@ -35,16 +36,27 @@ import {
   // M118 (D4) — advanced WRITE response components (server-side zod → GENERATED SDK types).
   evaluatorRecordSchema,
   evaluatorsListResponseSchema,
+  calibrationRecordSchema,
+  calibrationRequestSchema,
+  calibrationsListResponseSchema,
   monitorRecordSchema,
+  createdMonitorRecordSchema,
+  monitorDeliveriesResponseSchema,
   monitorsListResponseSchema,
   runResultResponseSchema,
   experimentRunSchema,
   experimentRunsListResponseSchema,
   experimentCompareResponseSchema,
+  experimentRunItemsAcceptedResponseSchema,
+  experimentPairedComparisonResponseSchema,
+  experimentRunCreateBodySchema,
+  externalItemResultsBodySchema,
+  datasetItemCreateBodySchema,
   askCopilotResponseSchema,
   copilotFeedbackRecordSchema,
   replayResponseSchema,
 } from "@looptrace/core";
+import { syntheticCaseJobResponseSchema, syntheticCasesRequestSchema } from "@looptrace/core/evaluation";
 
 extendZodWithOpenApi(z);
 
@@ -83,6 +95,7 @@ function namedSchemas(): Record<string, z.ZodTypeAny> {
     AgentCatalogResponse: agentCatalogResponseSchema,
     NorthStarResponse: northStarResponseSchema,
     EvaluatorsResponse: evaluatorsResponseSchema,
+    MetricCatalogResponse: metricCatalogResponseSchema,
     ScoresResponse: scoresResponseSchema,
     SpanFacetsResponse: spanFacetsResponseSchema,
     SessionDetailResponse: sessionDetailResponseSchema,
@@ -92,11 +105,25 @@ function namedSchemas(): Record<string, z.ZodTypeAny> {
     EvaluatorRecord: evaluatorRecordSchema,
     EvaluatorsListResponse: evaluatorsListResponseSchema,
     MonitorRecord: monitorRecordSchema,
+    CreatedMonitorRecord: createdMonitorRecordSchema,
+    MonitorDeliveriesResponse: monitorDeliveriesResponseSchema,
     GuardsListResponse: monitorsListResponseSchema,
     RunResultResponse: runResultResponseSchema,
+    CalibrationRecord: calibrationRecordSchema,
+    CalibrationsListResponse: calibrationsListResponseSchema,
     ExperimentRun: experimentRunSchema,
     ExperimentRunsListResponse: experimentRunsListResponseSchema,
     ExperimentCompareResponse: experimentCompareResponseSchema,
+    ExperimentRunItemsAcceptedResponse: experimentRunItemsAcceptedResponseSchema,
+    ExperimentPairedComparisonResponse: experimentPairedComparisonResponseSchema,
+    // Request bodies (#72, #73): generated from the same Zod schemas, referenced by REQUEST_FOR_ROUTE.
+    ExperimentRunCreateBody: experimentRunCreateBodySchema,
+    ExternalItemResultsBody: externalItemResultsBodySchema,
+    DatasetItemCreateBody: datasetItemCreateBodySchema,
+    CalibrationRequestBody: calibrationRequestSchema,
+    // #78 — synthetic cases from traces: the job request and the job.
+    SyntheticCasesRequestBody: syntheticCasesRequestSchema,
+    SyntheticCaseJob: syntheticCaseJobResponseSchema,
     AskCopilotResponse: askCopilotResponseSchema,
     CopilotFeedbackRecord: copilotFeedbackRecordSchema,
     ReplayResponse: replayResponseSchema,
@@ -130,6 +157,7 @@ const RESPONSE_FOR_ROUTE: Record<string, string> = {
   "GET /v1/analytics/tools/:toolName/traces": "TraceListResponse",
   "GET /v1/metrics/north-star": "NorthStarResponse",
   "GET /v1/metrics/evaluators": "EvaluatorsResponse",
+  "GET /v1/metrics/catalog": "MetricCatalogResponse",
   "GET /v1/metrics/scores": "ScoresResponse",
   "GET /v1/metrics/span-attributes": "SpanFacetsResponse",
   "GET /v1/sessions/:sessionId": "SessionDetailResponse",
@@ -142,15 +170,69 @@ const RESPONSE_FOR_ROUTE: Record<string, string> = {
   "GET /v1/evaluators/:id": "EvaluatorRecord",
   "PUT /v1/evaluators/:id": "EvaluatorRecord",
   "POST /v1/evaluators/:id/run": "RunResultResponse",
-  "POST /v1/guards": "MonitorRecord",
+  "POST /v1/guards": "CreatedMonitorRecord",
+  "POST /v1/monitors": "CreatedMonitorRecord",
+  "GET /v1/monitors/:id/deliveries": "MonitorDeliveriesResponse",
+  "GET /v1/guards/:id/deliveries": "MonitorDeliveriesResponse",
+  "POST /v1/evaluators/:id/calibrations": "CalibrationRecord",
+  "GET /v1/evaluators/:id/calibrations": "CalibrationsListResponse",
   "GET /v1/guards": "GuardsListResponse",
   "POST /v1/experiment-runs": "ExperimentRun",
   "GET /v1/experiment-runs": "ExperimentRunsListResponse",
   "GET /v1/experiment-runs/:runId": "ExperimentRun",
   "GET /v1/experiment-runs/compare": "ExperimentCompareResponse",
+  "GET /v1/experiment-runs/paired-comparison": "ExperimentPairedComparisonResponse",
+  "POST /v1/experiment-runs/:runId/items": "ExperimentRunItemsAcceptedResponse",
+  "POST /v1/experiment-runs/:runId/finish": "ExperimentRun",
   "POST /v1/traces/:traceId/ask": "AskCopilotResponse",
   "POST /v1/traces/:traceId/ask/feedback": "CopilotFeedbackRecord",
   "POST /v1/traces/:traceId/replay": "ReplayResponse",
+  "POST /v1/datasets/:datasetId/synthetic-jobs": "SyntheticCaseJob",
+  "GET /v1/datasets/:datasetId/synthetic-jobs/:jobId": "SyntheticCaseJob",
+};
+
+/** Routes whose success status is not 200 (an async job answers 202 Accepted). */
+const SUCCESS_STATUS_FOR_ROUTE: Record<string, { status: string; description: string }> = {
+  "POST /v1/datasets/:datasetId/synthetic-jobs": {
+    status: "202",
+    description: "Accepted: the job is queued. Poll GET /v1/datasets/{datasetId}/synthetic-jobs/{jobId}.",
+  },
+};
+
+/** Which named component a route takes as its JSON body (documented where the schema is the boundary's). */
+const REQUEST_FOR_ROUTE: Record<string, string> = {
+  "POST /v1/datasets/:datasetId/items": "DatasetItemCreateBody",
+  "POST /v1/experiment-runs": "ExperimentRunCreateBody",
+  "POST /v1/experiment-runs/:runId/items": "ExternalItemResultsBody",
+  "POST /v1/evaluators/:id/calibrations": "CalibrationRequestBody",
+  "POST /v1/datasets/:datasetId/synthetic-jobs": "SyntheticCasesRequestBody",
+};
+
+/** Query parameters a route reads, beyond its path parameters. */
+const QUERY_FOR_ROUTE: Record<string, Array<{ name: string; required: boolean; type: "string" | "number"; description: string }>> = {
+  "GET /v1/experiment-runs/paired-comparison": [
+    { name: "baseline", required: true, type: "string", description: "The baseline run id." },
+    { name: "candidate", required: true, type: "string", description: "The candidate run id." },
+    {
+      name: "passRateMargin",
+      required: false,
+      type: "number",
+      description: "Non-inferiority margin for the pass rate, as a proportion (0.1 is 10 points).",
+    },
+    { name: "scoreMargin", required: false, type: "number", description: "Non-inferiority margin for the mean score." },
+    {
+      name: "costMargin",
+      required: false,
+      type: "number",
+      description: "Non-inferiority margin for the mean cost per item, in USD (higher cost is worse).",
+    },
+    {
+      name: "latencyMargin",
+      required: false,
+      type: "number",
+      description: "Non-inferiority margin for the mean latency per item, in ms (higher latency is worse).",
+    },
+  ],
 };
 
 const HONO_PARAM = /:([A-Za-z0-9_]+)/g;
@@ -244,23 +326,41 @@ function generateOpenApiDocument(routes: MountedRoute[], version: string): Recor
       ? { "application/json": { schema: { $ref: `#/components/schemas/${okSchemaName}` } } }
       : { "application/json": { schema: { type: "object" } } };
 
+    const success = SUCCESS_STATUS_FOR_ROUTE[key] ?? { status: "200", description: "OK" };
     const op: Record<string, unknown> = {
       summary: key,
       responses: {
-        "200": { description: "OK", content: okContent },
+        [success.status]: { description: success.description, content: okContent },
         "400": errorResponse("Validation failure — see details[]"),
         "401": errorResponse("Missing or invalid credential"),
         "403": errorResponse("Scope not permitted"),
         "404": errorResponse("Not found"),
       },
     };
-    if (params.length > 0) {
-      op["parameters"] = params.map((name) => ({
-        name,
-        in: "path",
+    const queryParams = QUERY_FOR_ROUTE[key] ?? [];
+    if (params.length > 0 || queryParams.length > 0) {
+      op["parameters"] = [
+        ...params.map((name) => ({
+          name,
+          in: "path",
+          required: true,
+          schema: { type: "string" },
+        })),
+        ...queryParams.map((q) => ({
+          name: q.name,
+          in: "query",
+          required: q.required,
+          description: q.description,
+          schema: { type: q.type },
+        })),
+      ];
+    }
+    const requestSchemaName = REQUEST_FOR_ROUTE[key];
+    if (requestSchemaName) {
+      op["requestBody"] = {
         required: true,
-        schema: { type: "string" },
-      }));
+        content: { "application/json": { schema: { $ref: `#/components/schemas/${requestSchemaName}` } } },
+      };
     }
     (paths[path] ??= {})[r.method.toLowerCase()] = op;
   }

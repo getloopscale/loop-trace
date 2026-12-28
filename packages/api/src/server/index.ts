@@ -18,6 +18,8 @@ import {
   runSweep,
   RateLimiter,
   EvaluatorRunJobRegistry,
+  EvaluatorJudges,
+  parseJudgeEndpointPolicy,
   DEFAULT_WORKSPACE_ID,
   type EngineDeps,
 } from "@looptrace/core";
@@ -25,14 +27,18 @@ import { createProviderClients } from "@looptrace/core/provider";
 import {
   migrateLatest,
   evaluatorRepoFromPool,
+  calibrationRepoFromPool,
   createPool,
   spanRepoFromPool,
   tenantScopedPool,
   ensureSpanPartitions,
   assertRetentionSeesEveryWorkspace,
   ensureWorkerPolicies,
+  alertsSeeEveryWorkspace,
+  seesEveryWorkspace,
   type SpanPartitionGranularity,
 } from "@looptrace/core/infra";
+import { parseWebhookAllowlist, SyntheticCaseJobRegistry } from "@looptrace/core/evaluation";
 import type pg from "pg";
 
 import { createApp } from "./app.js";
@@ -42,6 +48,7 @@ import { ApiKeyAuthVerifier } from "./auth/api-key-verifier.js";
 import { runPrune } from "./retention-run.js";
 import { startRetentionScheduler } from "./retention-scheduler.js";
 import { makeEnqueueAutoEval, startAutoEval } from "./auto-eval-wiring.js";
+import { buildMonitorAlertDeps, startMonitorAlerts } from "./monitor-alerts/monitor-alerts.js";
 
 const HOUR_MS = 3_600_000;
 /** How often the server checks that the partitions of `spans` for the time ahead exist. */
@@ -144,10 +151,20 @@ export async function bootstrap(
   // M55: span replay, and the judge all reuse the SAME provider config (D1). Each surface keeps its own
   // per-workspace rate limiter (the billable-abuse guard, D3).
   const { judge, chat, replay: replayClient } = createProviderClients(judgeConfig);
+  // #74 — an llm_judge evaluator may name its own endpoint, only one listed in
+  // LOOPTRACE_JUDGE_ENDPOINT_ALLOWLIST (unset: none), with its key read from the
+  // LOOPTRACE_JUDGE_KEY_<NAME> env var it names. A bad allowlist entry fails startup here.
+  const judges = new EvaluatorJudges({
+    policy: parseJudgeEndpointPolicy(process.env),
+    ...(judgeConfig?.model != null ? { defaultModel: judgeConfig.model } : {}),
+  });
   const engine: EngineDeps = {
     evaluatorRepo,
     spanRepo: repo,
     judge,
+    judges,
+    // #77: a metric evaluator reads its reference from the dataset items of the workspace.
+    references: evaluatorRepo,
     backfillMax: parseBackfillMax(process.env),
   };
   const copilotLimiter = new RateLimiter(parseCopilotRpm(process.env));
@@ -196,10 +213,10 @@ export async function bootstrap(
     repo,
     webDistDir,
     authOptions,
-    { repo: evaluatorRepo, engine, runJobs: evaluatorRunJobs, limiter: evaluatorRunLimiter },
+    { repo: evaluatorRepo, engine, runJobs: evaluatorRunJobs, limiter: evaluatorRunLimiter, calibrations: calibrationRepoFromPool(pool) },
     { spanRepo: repo, chat, limiter: copilotLimiter },
     { spanRepo: repo, chat: replayClient, limiter: replayLimiter },
-    { spanRepo: repo, evaluatorRepo, chat: replayClient, judge, limiter: experimentLimiter },
+    { spanRepo: repo, evaluatorRepo, chat: replayClient, judge, judges, limiter: experimentLimiter },
     ingestDeps,
     // M94: readiness probe — a bounded `SELECT 1` (the pool's connectionTimeoutMillis bounds it);
     // it throwing → /ready 503 so the edge drains a DB-unreachable node.
@@ -215,6 +232,9 @@ export async function bootstrap(
       },
     },
     sessionCoherenceDeps,
+    // #78 — synthetic cases from traces: the server's chat provider writes the variations (null: a job
+    // fails with the reason), behind the evaluator-run rate (each job calls the model up to its count).
+    { registry: new SyntheticCaseJobRegistry(), model: chat, limiter: new RateLimiter(parseEvaluatorRpm(process.env)) },
   );
 
   // M36: opt-in periodic evaluator sweep (default OFF, D5). v1 sweeps the `default`
@@ -232,19 +252,69 @@ export async function bootstrap(
     evalSweepTimer.unref();
   }
 
+  // The daemons that span every workspace share one connection: retention's when it has one,
+  // else LOOPTRACE_WORKER_PG_URI, else the raw one. Opened at most once, on first use.
+  let workerPool: pg.Pool | undefined = retentionPool;
+  const crossWorkspacePool = (): pg.Pool => (workerPool ??= openRetentionPool(rawPool));
+
   // M134 — automatic evaluation of new traces. Opt-in per deployment:
   // LOOPTRACE_AUTO_EVAL=1 starts the claim daemon. The ingest hook is wired
   // regardless (it is a no-op for a workspace with no auto evaluators), so
   // enabling the daemon later still finds the work that arrived meanwhile —
   // the queue is a table, not an in-memory buffer (ADR D1).
+  //
+  // The daemon runs outside any request, so the queue of every workspace is claimed on the
+  // cross-workspace connection, the way retention prunes (#8), and each job then runs in its
+  // own workspace's scope on the scoped pool (#84). A connection row security confines would
+  // claim nothing, so the daemon is then not started and says why.
   let stopAutoEval = (): void => {};
   if (process.env["LOOPTRACE_AUTO_EVAL"] === "1") {
-    console.error(JSON.stringify({ level: "info", msg: "auto_eval enabled" }));
-    stopAutoEval = startAutoEval(
-      pool,
-      engine,
-      (id, ws) => evaluatorRepo.getEvaluator(id, ws),
-    ).stop;
+    const claimPool = crossWorkspacePool();
+    if (await seesEveryWorkspace(claimPool, ["public.eval_jobs"])) {
+      console.error(JSON.stringify({ level: "info", msg: "auto_eval enabled" }));
+      stopAutoEval = startAutoEval(
+        claimPool,
+        engine,
+        (id, ws) => evaluatorRepo.getEvaluator(id, ws),
+      ).stop;
+    } else {
+      console.error(
+        JSON.stringify({
+          level: "error",
+          msg:
+            "auto_eval is off: row security confines this connection to one workspace. " +
+            "Set LOOPTRACE_WORKER_PG_URI to a role that sees every workspace (looptrace_worker), " +
+            "or unset LOOPTRACE_AUTO_EVAL to silence this.",
+        }),
+      );
+    }
+  }
+
+  // Delivery of monitor breaches to webhooks: on unless LOOPTRACE_MONITOR_ALERTS=0, and a no-op
+  // until a monitor names a webhook. It spans every workspace, so it runs on the same connection
+  // as retention (LOOPTRACE_WORKER_PG_URI, else the raw one). A connection row security confines
+  // would see no monitor at all, so the daemon is then not started and says why, instead of
+  // passing in silence.
+  let stopMonitorAlerts = (): void => {};
+  if (process.env["LOOPTRACE_MONITOR_ALERTS"] !== "0") {
+    const alertPool = crossWorkspacePool();
+    if (await alertsSeeEveryWorkspace(alertPool)) {
+      stopMonitorAlerts = startMonitorAlerts(
+        buildMonitorAlertDeps(alertPool, {
+          allowlist: parseWebhookAllowlist(process.env["LOOPTRACE_WEBHOOK_ALLOWED_HOSTS"]),
+        }),
+      ).stop;
+    } else {
+      console.error(
+        JSON.stringify({
+          level: "error",
+          msg:
+            "monitor webhooks are off: row security confines this connection to one workspace. " +
+            "Set LOOPTRACE_WORKER_PG_URI to a role that sees every workspace (looptrace_worker), " +
+            "or LOOPTRACE_MONITOR_ALERTS=0 to silence this.",
+        }),
+      );
+    }
   }
 
   // `spans` is partitioned by ingestion time (migration 0035) and nothing in the database
@@ -311,6 +381,9 @@ export async function bootstrap(
     clearInterval(partitionTimer);
     if (evalSweepTimer !== undefined) clearInterval(evalSweepTimer);
     stopAutoEval();
+    stopMonitorAlerts();
+    // A worker pool opened for the daemons is closed here; one shared with retention is closed by retention.
+    if (workerPool !== undefined && workerPool !== rawPool && workerPool !== retentionPool) void workerPool.end();
   };
   return { app, pool, stop };
 }

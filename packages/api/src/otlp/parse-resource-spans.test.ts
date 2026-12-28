@@ -437,4 +437,24 @@ describe("parseResourceSpans", () => {
     ]);
     expect(span?.attributes).toEqual({ "other.attr": "keep" });
   });
+
+  it("keeps a span's reported gen_ai.usage.cost as reportedCostUsd and out of the bag", () => {
+    const { spans, ignoredCosts } = parseResourceSpansPartial(
+      envelope([{ ...rawSpan, attributes: [{ key: "gen_ai.usage.cost", value: { doubleValue: 0.42 } }] }]),
+    );
+    expect(spans[0]?.reportedCostUsd).toBe(0.42);
+    expect(spans[0]?.attributes?.["gen_ai.usage.cost"]).toBeUndefined();
+    expect(ignoredCosts).toBe(0);
+  });
+
+  it("drops a negative gen_ai.usage.cost, keeps the span and counts the value", () => {
+    const { spans, rejected, ignoredCosts } = parseResourceSpansPartial(
+      envelope([{ ...rawSpan, attributes: [{ key: "gen_ai.usage.cost", value: { doubleValue: -1 } }] }]),
+    );
+    expect(spans).toHaveLength(1);
+    expect(rejected).toBe(0);
+    expect(ignoredCosts).toBe(1);
+    expect(spans[0]?.reportedCostUsd).toBeUndefined();
+    expect(spans[0]?.attributes?.["gen_ai.usage.cost"]).toBeUndefined();
+  });
 });

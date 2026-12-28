@@ -21,6 +21,12 @@ export const DEFAULT_ADVANCED_MAX_BYTES = 64 * 1024; // 64 KiB — cap-less smal
 export const REPLAY_MAX_BYTES = 256 * 1024;
 /** Experiment-run body carries a prompt override bounded to 8 KiB post-parse (`experiment.ts` MAX_PROMPT_LEN). */
 export const EXPERIMENT_MAX_BYTES = 64 * 1024;
+/**
+ * An external run's results batch: up to 500 results (`EXTERNAL_RESULTS_PER_REQUEST`) whose outputs are
+ * capped post-parse. 8 MiB bounds a batch of typical agent outputs; a caller with larger ones posts
+ * smaller batches.
+ */
+export const EXPERIMENT_RESULTS_MAX_BYTES = 8 * 1024 * 1024;
 /** Evaluator/guard config bodies (predicate / judge prompt) — a modest 64 KiB ceiling. */
 export const EVALUATOR_MAX_BYTES = 64 * 1024;
 /**

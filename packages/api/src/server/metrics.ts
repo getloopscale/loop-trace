@@ -24,6 +24,9 @@ export const tracesIngested = counter();
 // M93: spans dropped at ingest for failing validation (OTLP partial-success). A distinct counter so
 // "producer sending malformed spans" is visible at runtime, never a silent drop (data-honesty).
 export const spansRejected = counter();
+// #75: spans kept whose `gen_ai.usage.cost` was not a non-negative number, so the value was
+// dropped. The producer is told in the OTLP partial-success message; this makes it visible here.
+export const spanCostsIgnored = counter();
 // M93: ingest requests shed by the per-workspace backpressure limiter (429).
 export const ingestRateLimited = counter();
 // M26: online-eval results extracted from `eval.*` span attributes at ingest. A
@@ -137,3 +140,6 @@ export const usageByUserReports = counter();
 // nome do prompt) e pode pedir uma janela de até 90 dias. "Quem está chamando, com que
 // frequência" é a pergunta que ops de fato terá quando a consulta pesar.
 export const promptUsageReports = counter();
+// #78 — synthetic-case jobs started, and the ones the per-workspace limiter shed (each job is billable).
+export const syntheticJobsStarted = counter();
+export const syntheticJobsRateLimited = counter();

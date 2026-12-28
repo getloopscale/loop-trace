@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ThumbsUp, ThumbsDown } from "lucide-react";
 import {
   Badge,
+  Button,
   DataTable,
   Timestamp,
   type DataTableColumn,
@@ -44,17 +45,17 @@ function QuickAnnotate({ traceId }: { traceId: string }) {
     mutate.mutate(value);
   };
   const btn = (value: "thumbs_up" | "thumbs_down", Icon: typeof ThumbsUp, aria: string) => (
-    <button
+    <Button
+      variant="ghost"
+      size="icon"
       type="button"
       aria-label={aria}
       aria-pressed={label === value}
       onClick={click(value)}
-      className={`inline-flex items-center rounded p-1 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring ${
-        label === value ? "text-foreground" : "text-muted-foreground hover:text-foreground"
-      }`}
+      className="size-7 text-muted-foreground aria-pressed:bg-muted aria-pressed:text-foreground"
     >
       <Icon className="size-4" aria-hidden />
-    </button>
+    </Button>
   );
   return (
     <span className="inline-flex items-center gap-1">
@@ -89,7 +90,7 @@ const columns: DataTableColumn<TraceListItem>[] = [
           size="sm"
           aria-label={t.statusCode === "error" ? "status: error" : "status: ok"}
         >
-          {t.statusCode === "error" ? "error" : "ok"}
+          {t.statusCode === "error" ? "Error" : "OK"}
         </Badge>
       ),
   },

@@ -17,10 +17,11 @@ You need Docker and Node ≥ 20 (with `pnpm`).
 ```bash
 git clone https://github.com/getloopscale/loop-trace.git
 cd looptrace
+echo "LOOPTRACE_PG_PASSWORD=$(openssl rand -hex 24)" > .env
 docker compose up -d
 ```
 
-`docker compose up` brings up Postgres + the API, applies the database
+Compose refuses to start without `LOOPTRACE_PG_PASSWORD`. `docker compose up` brings up Postgres + the API, applies the database
 migrations on boot, and serves the Trace Explorer UI from the API at the same
 origin. Open **http://localhost:4318** — the UI is there, ready and empty.
 
@@ -94,8 +95,24 @@ only to a LoopTrace you trust.
 ## Monitors, and why they are not guardrails
 
 A **Monitor** is a threshold over evaluator verdicts. It runs *after* the fact: a trace is scored,
-the score crosses a line you set, and — since M135 — the breach notifies through your webhook. It
-observes. It never sits in your request path and it never blocks anything.
+the score crosses a line you set, and the breach notifies through your webhook. It observes. It
+never sits in your request path and it never blocks anything.
+
+A monitor breaches on each trace whose verdict crosses its line, or, with `windowSize` and
+`rateThreshold`, when that share of the last `windowSize` evaluated traces breaches (for example
+`label_eq sent_back`, `windowSize: 50`, `rateThreshold: 0.2`). A rate monitor notifies once when it
+enters a breach and again only after it has recovered.
+
+With `webhookUrl`, the server POSTs each breach once, signed the
+[Standard Webhooks](https://www.standardwebhooks.com) way: `webhook-id` (the same on every retry, so
+deduplicate on it), `webhook-timestamp` and `webhook-signature`, an HMAC-SHA256 over
+`<id>.<timestamp>.<body>` keyed by the `whsec_` secret. The response to `POST /v1/monitors` is the
+only place that secret is ever returned; pass your own as `webhookSecret` to choose it. A receiver
+that does not answer 2xx is tried again with exponential backoff (30 seconds doubling up to an hour,
+8 tries in all). `GET /v1/monitors/:id/deliveries` shows each delivery, its status and its last
+answer. A URL that is or resolves to a private, loopback, link-local or metadata address is refused,
+when the monitor is saved and again before every send, unless `LOOPTRACE_WEBHOOK_ALLOWED_HOSTS`
+names its host; only such a host may use plain http.
 
 A **guardrail** is the opposite: something inline in *your* application that inspects a request or a
 response and refuses it. LoopTrace does not provide one, and deliberately so — an observability data
@@ -139,10 +156,15 @@ for one release; `/v1/monitors*` is canonical.
 | `LOOPTRACE_WORKER_PG_URI` | (unset) | Connection retention prunes through, as `looptrace_worker`, a member of the database owner. Needed when row level security confines the owner; the server refuses to start with retention on when its retention connection cannot see every workspace |
 | `LOOPTRACE_REQUIRE_CREDENTIAL` | (unset: single-tenant) | Multi-tenant mode. Only `true` or `1` (any case) turn it on. When on, every request needs a `looptrace_live_*` API key, which resolves to its workspace through the `looptrace_api_keys` table, and a request without one gets 401. When off, requests fall back to the `default` workspace. Turn it on for any shared deployment; see `SECURITY.md` |
 | `LOOPTRACE_PLATFORM_ADMIN_BOOTSTRAP` | (unset: no bootstrap token) | Bootstrap admin token for `/v1/admin/keys`. A bearer that matches it exactly passes the `observability:admin` check, so it can mint the first admin key. It opens only the admin routes, not the data plane. Blank values are ignored. Treat it as a secret and keep it long and random |
+| `LOOPTRACE_WEBHOOK_ALLOWED_HOSTS` | (unset) | Comma separated host names or IP literals a monitor webhook may reach even when they resolve to a private, loopback or link-local address, over http too. Name only hosts you run |
+| `LOOPTRACE_MONITOR_ALERTS` | (on) | `0` turns off the delivery of monitor breaches to webhooks. It runs on the retention connection (`LOOPTRACE_WORKER_PG_URI` when set), and logs an error and stays off when that connection cannot see every workspace |
 | `LOOPTRACE_PORT` | `4318` | Port the API + UI listen on |
 | `LOOPTRACE_WEB_DIST` | `packages/web/dist` | CWD-relative path to the built UI bundle |
+| `LOOPTRACE_PG_PASSWORD` | (required by compose) | Postgres password in compose. It goes into the API's connection URI, so keep it URL-safe |
 | `LOOPTRACE_PG_PORT` | `5432` | Host port mapped to Postgres in compose |
+| `LOOPTRACE_PG_BIND` | `127.0.0.1` | Host address compose publishes Postgres on. `0.0.0.0` publishes it on every interface |
 | `LOOPTRACE_API_PORT` | `4318` | Host port mapped to the API in compose |
+| `LOOPTRACE_API_BIND` | `127.0.0.1` | Host address compose publishes the API on. `0.0.0.0` publishes it on every interface |
 
 ## V1 ship criterion
 

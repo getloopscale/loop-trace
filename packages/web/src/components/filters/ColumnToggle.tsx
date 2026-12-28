@@ -1,3 +1,4 @@
+import { Checkbox } from "@getloopscale/ui";
 /**
  * Columns menu (M29d — Arize live-parity `Select tracing table columns`). A native
  * `<details>` disclosure (jsdom-stable, keyboard-operable, no Radix) listing a
@@ -5,7 +6,7 @@
  * never passed in (always-on), so the table can never be fully blanked. Token-styled,
  * no raw hex.
  */
-const fieldCls =
+const summaryCls =
   "rounded-md border border-border bg-background px-3 py-1 text-sm text-foreground transition-colors hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring";
 
 export function ColumnToggle({
@@ -19,7 +20,7 @@ export function ColumnToggle({
 }) {
   return (
     <details className="relative">
-      <summary className={`${fieldCls} inline-flex cursor-pointer list-none items-center`}>
+      <summary className={`${summaryCls} inline-flex cursor-pointer list-none items-center`}>
         Columns
       </summary>
       <div
@@ -32,11 +33,9 @@ export function ColumnToggle({
             key={c.key}
             className="flex items-center gap-2 text-sm text-foreground"
           >
-            <input
-              type="checkbox"
+            <Checkbox
               checked={!hidden.has(c.key)}
-              onChange={() => onToggle(c.key)}
-              className="accent-primary"
+              onCheckedChange={() => onToggle(c.key)}
             />
             {c.label}
           </label>

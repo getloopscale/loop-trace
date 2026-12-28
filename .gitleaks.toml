@@ -13,4 +13,8 @@ regexes = [
   '''^looptrace_live_abc123$''',
   # scripts/e2e-edge.sh: the two tenant keys the edge isolation test sends (alice and bob).
   '''^cust_(alice|bob)$''',
+  # packages/core/src/domain/evaluation/secret-redaction.test.ts: the values the redactor must remove.
+  '''^eyJhbGciOiJIUzI1NiJ9\.eyJzdWIiOiIxMjM0NTY3ODkwIn0\.dozjgNryP4J3jVmNHl0w5N$''',
+  '''^q8w7e6r5t4y3u2i1$''',
+  '''^abcdef123456$''',
 ]
