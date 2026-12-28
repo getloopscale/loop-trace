@@ -13,6 +13,7 @@ import { z } from "zod";
 
 import { EVALUATOR_KINDS, MONITOR_OPERATORS, ruleConfigSchema, judgeConfigSchema } from "./evaluator.js";
 import { experimentRunSchema } from "./experiment.js";
+import { pairedRunComparisonSchema } from "./paired-comparison.js";
 
 const NAME_RE = /^[a-z0-9_-]{1,64}$/;
 const ISO = z.string();
@@ -170,5 +171,20 @@ export const replayResponseSchema = z
     latencyMs: z.number(),
     model: z.string(),
     costUsd: z.number().optional(),
+  })
+  .strict();
+
+/** `POST /v1/experiment-runs/:runId/items`: how many results the post stored, and the run after it. */
+export const experimentRunItemsAcceptedResponseSchema = z
+  .object({ accepted: z.number().int().nonnegative(), run: experimentRunSchema })
+  .strict();
+
+/** `GET /v1/experiment-runs/paired-comparison`: the two runs, the dataset version, and the comparison. */
+export const experimentPairedComparisonResponseSchema = pairedRunComparisonSchema
+  .extend({
+    baselineRunId: z.string(),
+    candidateRunId: z.string(),
+    datasetId: z.string(),
+    datasetVersion: z.number().int().positive(),
   })
   .strict();

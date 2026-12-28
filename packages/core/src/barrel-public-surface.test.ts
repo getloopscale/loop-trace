@@ -221,6 +221,24 @@ const EXPECTED_PUBLIC_SURFACE = [
   "validatePredicate",
   "validateQuestion",
   "zodFieldErrors",
+  // #72: dataset item fields and the held-out draw.
+  "DEFAULT_DATASET_SPLIT",
+  "HELD_OUT_SPLIT",
+  "datasetItemFieldsSchema",
+  "datasetItemCreateBodySchema",
+  "drawHeldOut",
+  "normalizeHeldOutSeed",
+  // #73: external runs and the paired comparison.
+  "RUN_MODES",
+  "EXTERNAL_RESULTS_PER_REQUEST",
+  "itemOutcome",
+  "externalItemResultsBodySchema",
+  "externalResultToItem",
+  "experimentRunCreateBodySchema",
+  "runHeldOutRequestSchema",
+  "compareRunsPaired",
+  "experimentRunItemsAcceptedResponseSchema",
+  "experimentPairedComparisonResponseSchema",
 ] as const;
 
 describe("M123 root barrel public surface", () => {

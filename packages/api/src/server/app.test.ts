@@ -278,10 +278,10 @@ class StubSpanRepository implements SpanRepository {
     if (id === undefined) {
       id = `ds-${++this.dsSeq}`;
       this.dsByName.set(name, id);
-      this.dsDetail.set(id, { id, name, createdAt: "2026-06-25T00:00:00.000Z", items: [] });
+      this.dsDetail.set(id, { id, name, createdAt: "2026-06-25T00:00:00.000Z", version: 1, items: [] });
     }
     const d = this.dsDetail.get(id)!;
-    return { id, name: d.name, createdAt: d.createdAt, itemCount: d.items.length };
+    return { id, name: d.name, createdAt: d.createdAt, version: d.version, itemCount: d.items.length };
   }
 
   async listDatasets(): Promise<Dataset[]> {
@@ -289,6 +289,7 @@ class StubSpanRepository implements SpanRepository {
       id: d.id,
       name: d.name,
       createdAt: d.createdAt,
+      version: d.version,
       itemCount: d.items.length,
     }));
   }
@@ -301,7 +302,8 @@ class StubSpanRepository implements SpanRepository {
     const d = this.dsDetail.get(datasetId);
     if (d === undefined || !this.dsItemTraceExists) return false;
     if (!d.items.some((i) => i.traceId === traceId)) {
-      d.items.unshift({ traceId, inputSnapshot: "snap-in", createdAt: "2026-06-25T00:00:00.000Z" });
+      d.items.unshift({ traceId, inputSnapshot: "snap-in", split: "fixed", createdAt: "2026-06-25T00:00:00.000Z" });
+      d.version += 1;
     }
     this.dsItemAddCount += 1;
     return true;
@@ -310,7 +312,8 @@ class StubSpanRepository implements SpanRepository {
   async addSyntheticDatasetItem(datasetId: string, input: string, output: string): Promise<boolean> {
     const d = this.dsDetail.get(datasetId);
     if (d === undefined) return false;
-    d.items.unshift({ traceId: `replay-${this.dsSeq}-${d.items.length}`, inputSnapshot: input, outputSnapshot: output, createdAt: "2026-06-25T00:00:00.000Z" });
+    d.items.unshift({ traceId: `replay-${this.dsSeq}-${d.items.length}`, inputSnapshot: input, outputSnapshot: output, split: "fixed", createdAt: "2026-06-25T00:00:00.000Z" });
+    d.version += 1;
     this.dsItemAddCount += 1;
     return true;
   }
@@ -348,7 +351,7 @@ class StubSpanRepository implements SpanRepository {
     return true;
   }
   async exportResolvedAsDataset(name: string): Promise<Dataset> {
-    return { id: "ds-export", name, createdAt: ISO_NOW, itemCount: 0 };
+    return { id: "ds-export", name, createdAt: ISO_NOW, version: 1, itemCount: 0 };
   }
 }
 

@@ -3,6 +3,8 @@ import { describe, it, expect } from "vitest";
 import {
   aggregateRun,
   compareRuns,
+  externalResultToItem,
+  finishedStatus,
   type ExperimentRunItem,
   type RunAggregate,
 } from "./experiment.js";
@@ -20,6 +22,45 @@ function item(over: Partial<ExperimentRunItem>): ExperimentRunItem {
     ...over,
   };
 }
+
+describe("external results (#73)", () => {
+  it("the caller's own pass and score win over the evaluator scores", () => {
+    const a = aggregateRun([
+      item({ passed: false, score: 0.2, scores: [{ name: "acc", score: 1 }] }),
+      item({ passed: true, score: 0.9 }),
+    ]);
+    expect(a.passCount).toBe(1);
+    expect(a.avgScore).toBeCloseTo(0.55, 10);
+  });
+
+  it("stores a posted result as a row, with tokens summed when only the parts are given", () => {
+    const row = externalResultToItem({
+      datasetItemTraceId: "case-1",
+      passed: true,
+      latencyMs: 42,
+      promptTokens: 3,
+      completionTokens: 4,
+      costUsd: 0.5,
+    });
+    expect(row).toEqual({
+      datasetItemTraceId: "case-1",
+      promptTokens: 3,
+      completionTokens: 4,
+      totalTokens: 7,
+      costUsd: 0.5,
+      latencyMs: 42,
+      model: "",
+      scores: [],
+      passed: true,
+    });
+  });
+
+  it("a run finishes completed, partial or failed by how many rows errored", () => {
+    expect(finishedStatus([item({}), item({})])).toBe("completed");
+    expect(finishedStatus([item({ error: "x" }), item({})])).toBe("partial");
+    expect(finishedStatus([item({ error: "x" })])).toBe("failed");
+  });
+});
 
 describe("M64 aggregateRun (pure)", () => {
   it("test_aggregateRun_computes_passrate_avgscore_totalcost", () => {

@@ -10,9 +10,11 @@ import {
   datasetsResponseSchema,
   datasetSchema,
   datasetDetailSchema,
+  datasetItemFieldsSchema,
   normalizeDatasetName,
   NameConflictError,
   apiError,
+  zodFieldErrors,
 } from "@looptrace/core";
 
 import { getPrincipal, requireScopeOnPrincipal } from "../auth/middleware.js";
@@ -72,11 +74,20 @@ export function registerDatasetRoutes(app: Hono, repo: DatasetRepository): void 
     }
     const datasetId = c.req.param("datasetId");
     const ws = getPrincipal(c).workspaceId;
-    const b = body as { traceId?: unknown; input?: unknown; output?: unknown };
+    if (typeof body !== "object" || body === null || Array.isArray(body)) {
+      return c.json(apiError("INVALID_BODY", "body must be a JSON object"), 400);
+    }
+    const b = body as { traceId?: unknown; input?: unknown; output?: unknown; split?: unknown; expected?: unknown; metadata?: unknown };
+    // #72: the split (default `fixed`), the expected answer and the metadata of the item.
+    const fieldsResult = datasetItemFieldsSchema.safeParse({ split: b.split, expected: b.expected, metadata: b.metadata });
+    if (!fieldsResult.success) {
+      return c.json(apiError("INVALID_BODY", "invalid item fields", zodFieldErrors(fieldsResult.error)), 400);
+    }
+    const fields = fieldsResult.data;
     let ok: boolean;
     if (typeof b.traceId === "string" && b.traceId.length > 0) {
       // M26d: add an existing trace by reference (snapshot at add-time).
-      ok = await repo.addDatasetItem(datasetId, b.traceId, ws);
+      ok = await repo.addDatasetItem(datasetId, b.traceId, ws, fields);
     } else if (typeof b.input === "string") {
       // M55: a synthetic item from a playground replay — input/output supplied directly, no source
       // trace. `output` optional (a failed/empty replay may still be a curated negative example).
@@ -85,7 +96,7 @@ export function registerDatasetRoutes(app: Hono, repo: DatasetRepository): void 
       if (b.input.length > MAX || output.length > MAX) {
         return c.json(apiError("INVALID_BODY", "input/output too large"), 400);
       }
-      ok = await repo.addSyntheticDatasetItem(datasetId, b.input, output, ws);
+      ok = await repo.addSyntheticDatasetItem(datasetId, b.input, output, ws, fields);
     } else {
       return c.json(apiError("INVALID_BODY", "traceId or input is required"), 400);
     }

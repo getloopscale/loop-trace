@@ -8,20 +8,27 @@ import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
-import type { Dataset, DatasetDetail } from "../../../domain/evaluation/dataset.js";
+import type { Dataset, DatasetDetail, DatasetItemFields } from "../../../domain/evaluation/dataset.js";
+import { DEFAULT_DATASET_SPLIT } from "../../../domain/evaluation/dataset.js";
 import { NameConflictError, isForeignKeyViolation, isUniqueViolation } from "../../../domain/errors.js";
 import { DEFAULT_WORKSPACE_ID } from "../../../domain/principal.js";
 import { isoTimestamp } from "../../../domain/observability/session.js";
 import { datasetItems, datasets, experimentRunItems, experimentRuns, spans } from "../schema.js";
 import { isUuid } from "../uuid.js";
 
-function datasetRow(r: { id: string; name: string; createdAt: Date; itemCount: number }): Dataset {
+function datasetRow(r: { id: string; name: string; createdAt: Date; version: number; itemCount: number }): Dataset {
   return {
     id: r.id,
     name: r.name,
     createdAt: isoTimestamp(r.createdAt),
+    version: r.version,
     itemCount: r.itemCount,
   };
+}
+
+/** A JSON value as a `jsonb` bind parameter (text cast in SQL), or SQL NULL when absent. */
+function jsonParam(value: unknown): string | null {
+  return value === undefined || value === null ? null : JSON.stringify(value);
 }
 
 export async function createDataset(
@@ -40,6 +47,7 @@ export async function createDataset(
       id: datasets.id,
       name: datasets.name,
       createdAt: datasets.createdAt,
+      version: datasets.version,
       itemCount: sql<number>`count(${datasetItems.id})::int`.as("item_count"),
     })
     .from(datasets)
@@ -48,7 +56,7 @@ export async function createDataset(
       and(eq(datasetItems.datasetId, datasets.id), eq(datasetItems.workspaceId, datasets.workspaceId)),
     )
     .where(and(eq(datasets.name, name), eq(datasets.workspaceId, workspaceId)))
-    .groupBy(datasets.id, datasets.name, datasets.createdAt)
+    .groupBy(datasets.id, datasets.name, datasets.createdAt, datasets.version)
     .limit(1);
   return datasetRow(rows[0]!);
 }
@@ -64,6 +72,7 @@ export async function listDatasets(
       id: datasets.id,
       name: datasets.name,
       createdAt: datasets.createdAt,
+      version: datasets.version,
       itemCount: sql<number>`count(${datasetItems.id})::int`.as("item_count"),
     })
     .from(datasets)
@@ -72,7 +81,7 @@ export async function listDatasets(
       and(eq(datasetItems.datasetId, datasets.id), eq(datasetItems.workspaceId, datasets.workspaceId)),
     )
     .where(eq(datasets.workspaceId, workspaceId))
-    .groupBy(datasets.id, datasets.name, datasets.createdAt)
+    .groupBy(datasets.id, datasets.name, datasets.createdAt, datasets.version)
     .orderBy(desc(datasets.createdAt));
   return rows.map((r) => datasetRow(r));
 }
@@ -83,29 +92,41 @@ export async function getDataset(
   workspaceId: string = DEFAULT_WORKSPACE_ID,
 ): Promise<DatasetDetail | null> {
   if (!isUuid(datasetId)) return null; // non-uuid path param → absent, not a 500
-  const dsRows = await db
-    .select()
-    .from(datasets)
-    .where(and(eq(datasets.id, datasetId), eq(datasets.workspaceId, workspaceId)))
-    .limit(1);
-  const ds = dsRows[0];
-  if (!ds) return null;
-  const items = await db
-    .select()
-    .from(datasetItems)
-    .where(and(eq(datasetItems.datasetId, datasetId), eq(datasetItems.workspaceId, workspaceId)))
-    .orderBy(desc(datasetItems.createdAt));
-  return {
-    id: ds.id,
-    name: ds.name,
-    createdAt: isoTimestamp(ds.createdAt),
-    items: items.map((i) => ({
-      traceId: i.traceId,
-      ...(i.inputSnapshot != null ? { inputSnapshot: i.inputSnapshot } : {}),
-      ...(i.outputSnapshot != null ? { outputSnapshot: i.outputSnapshot } : {}),
-      createdAt: isoTimestamp(i.createdAt),
-    })),
-  };
+  // One snapshot for the dataset row and its items, so the version returned is the version of exactly
+  // these items: a concurrent add commits its item and its version bump together, and a REPEATABLE READ
+  // transaction sees either both or neither.
+  return db.transaction(
+    async (tx) => {
+      const dsRows = await tx
+        .select()
+        .from(datasets)
+        .where(and(eq(datasets.id, datasetId), eq(datasets.workspaceId, workspaceId)))
+        .limit(1);
+      const ds = dsRows[0];
+      if (!ds) return null;
+      const items = await tx
+        .select()
+        .from(datasetItems)
+        .where(and(eq(datasetItems.datasetId, datasetId), eq(datasetItems.workspaceId, workspaceId)))
+        .orderBy(desc(datasetItems.createdAt));
+      return {
+        id: ds.id,
+        name: ds.name,
+        createdAt: isoTimestamp(ds.createdAt),
+        version: ds.version,
+        items: items.map((i) => ({
+          traceId: i.traceId,
+          ...(i.inputSnapshot != null ? { inputSnapshot: i.inputSnapshot } : {}),
+          ...(i.outputSnapshot != null ? { outputSnapshot: i.outputSnapshot } : {}),
+          split: i.split,
+          ...(i.expected != null ? { expected: i.expected } : {}),
+          ...(i.metadata != null ? { metadata: i.metadata as Record<string, unknown> } : {}),
+          createdAt: isoTimestamp(i.createdAt),
+        })),
+      };
+    },
+    { isolationLevel: "repeatable read", accessMode: "read only" },
+  );
 }
 
 export async function addDatasetItem(
@@ -113,6 +134,7 @@ export async function addDatasetItem(
   datasetId: string,
   traceId: string,
   workspaceId: string = DEFAULT_WORKSPACE_ID,
+  fields?: DatasetItemFields,
 ): Promise<boolean> {
   // D2/D3: snapshot the trace's root input/output AT ADD-TIME (durable past prune), idempotent on
   // (dataset, trace). Returns false if the dataset OR the trace is absent in the workspace (→ 404).
@@ -138,10 +160,20 @@ export async function addDatasetItem(
           AND EXISTS (SELECT 1 FROM traces WHERE trace_id = ${traceId} AND workspace_id = ${workspaceId})
       ),
       ins AS (
-        INSERT INTO dataset_items (workspace_id, dataset_id, trace_id, input_snapshot, output_snapshot)
-        SELECT ${workspaceId}, ${datasetId}, ${traceId}, ${snap?.input ?? null}, ${snap?.output ?? null}
+        INSERT INTO dataset_items
+          (workspace_id, dataset_id, trace_id, input_snapshot, output_snapshot, split, expected, metadata)
+        SELECT ${workspaceId}, ${datasetId}, ${traceId}, ${snap?.input ?? null}, ${snap?.output ?? null},
+          ${fields?.split ?? DEFAULT_DATASET_SPLIT}, ${jsonParam(fields?.expected)}::jsonb,
+          ${jsonParam(fields?.metadata)}::jsonb
         FROM guard
         ON CONFLICT (workspace_id, dataset_id, trace_id) DO NOTHING
+        RETURNING 1
+      ),
+      -- A new item is a new version, in the same statement; an idempotent re-add inserts nothing and
+      -- keeps the version.
+      bump AS (
+        UPDATE datasets SET version = version + 1
+        WHERE id = ${datasetId} AND workspace_id = ${workspaceId} AND EXISTS (SELECT 1 FROM ins)
       )
       SELECT ok FROM guard
     `);
@@ -160,6 +192,7 @@ export async function addSyntheticDatasetItem(
   input: string,
   output: string,
   workspaceId: string = DEFAULT_WORKSPACE_ID,
+  fields?: DatasetItemFields,
 ): Promise<boolean> {
   // M55: a synthetic item from a playground replay — input/output stored directly, sourced by a
   // generated `replay-{uuid}` id (NOT a real trace) so the item stays addressable (view + remove by
@@ -173,11 +206,21 @@ export async function addSyntheticDatasetItem(
     const res = await db.execute(sql`
       WITH guard AS (
         SELECT 1 WHERE EXISTS (SELECT 1 FROM datasets WHERE id = ${datasetId} AND workspace_id = ${workspaceId})
+      ),
+      ins AS (
+        INSERT INTO dataset_items
+          (workspace_id, dataset_id, trace_id, input_snapshot, output_snapshot, split, expected, metadata)
+        SELECT ${workspaceId}, ${datasetId}, ${`replay-${randomUUID()}`}, ${input}, ${output},
+          ${fields?.split ?? DEFAULT_DATASET_SPLIT}, ${jsonParam(fields?.expected)}::jsonb,
+          ${jsonParam(fields?.metadata)}::jsonb
+        FROM guard
+        RETURNING trace_id
+      ),
+      bump AS (
+        UPDATE datasets SET version = version + 1
+        WHERE id = ${datasetId} AND workspace_id = ${workspaceId} AND EXISTS (SELECT 1 FROM ins)
       )
-      INSERT INTO dataset_items (workspace_id, dataset_id, trace_id, input_snapshot, output_snapshot)
-      SELECT ${workspaceId}, ${datasetId}, ${`replay-${randomUUID()}`}, ${input}, ${output}
-      FROM guard
-      RETURNING trace_id
+      SELECT trace_id FROM ins
     `);
     return res.rows.length > 0;
   } catch (err) {
@@ -193,15 +236,16 @@ export async function removeDatasetItem(
   workspaceId: string = DEFAULT_WORKSPACE_ID,
 ): Promise<void> {
   if (!isUuid(datasetId)) return; // idempotent: a non-uuid id removes nothing
-  await db
-    .delete(datasetItems)
-    .where(
-      and(
-        eq(datasetItems.datasetId, datasetId),
-        eq(datasetItems.traceId, traceId),
-        eq(datasetItems.workspaceId, workspaceId),
-      ),
-    );
+  // The delete and the version bump are one statement; removing an absent item changes nothing.
+  await db.execute(sql`
+    WITH del AS (
+      DELETE FROM dataset_items
+      WHERE dataset_id = ${datasetId} AND trace_id = ${traceId} AND workspace_id = ${workspaceId}
+      RETURNING 1
+    )
+    UPDATE datasets SET version = version + 1
+    WHERE id = ${datasetId} AND workspace_id = ${workspaceId} AND EXISTS (SELECT 1 FROM del)
+  `);
 }
 
 export async function renameDataset(
@@ -231,6 +275,7 @@ export async function renameDataset(
       id: datasets.id,
       name: datasets.name,
       createdAt: datasets.createdAt,
+      version: datasets.version,
       itemCount: sql<number>`count(${datasetItems.id})::int`.as("item_count"),
     })
     .from(datasets)
@@ -239,7 +284,7 @@ export async function renameDataset(
       and(eq(datasetItems.datasetId, datasets.id), eq(datasetItems.workspaceId, datasets.workspaceId)),
     )
     .where(and(eq(datasets.id, datasetId), eq(datasets.workspaceId, workspaceId)))
-    .groupBy(datasets.id, datasets.name, datasets.createdAt)
+    .groupBy(datasets.id, datasets.name, datasets.createdAt, datasets.version)
     .limit(1);
   return rows[0] ? datasetRow(rows[0]) : null;
 }
