@@ -11,6 +11,7 @@
  * operator, threshold and label passed as parameters.
  */
 import type { Queryable } from "../../../domain/evaluation/eval-job-claim.js";
+import { seesEveryWorkspace } from "../worker-policies.js";
 import type { MonitorOperator } from "../../../domain/evaluation/evaluator.js";
 import type { MonitorSeverity } from "../../../domain/evaluation/monitor-webhook.js";
 
@@ -295,24 +296,14 @@ export async function pruneSettledDeliveries(q: Queryable, days: number): Promis
 }
 
 /**
- * Whether this connection sees the monitors and deliveries of every workspace: true for a
- * role that row security does not confine, or one a `USING (true)` policy names (the
- * `looptrace_worker` policies). On any other connection the daemon would see nothing.
+ * Whether this connection sees the monitors and deliveries of every workspace. On any other
+ * connection the daemon would see nothing.
  */
-export async function alertsSeeEveryWorkspace(q: Queryable): Promise<boolean> {
-  const res = await q.query(
-    `SELECT bool_and(NOT row_security_active(t) OR EXISTS (
-              SELECT 1 FROM pg_policy p
-               WHERE p.polrelid = t
-                 AND p.polcmd = '*'
-                 AND pg_get_expr(p.polqual, p.polrelid) = 'true'
-                 AND EXISTS (
-                   SELECT 1 FROM unnest(p.polroles) r
-                    WHERE r = 0 OR pg_has_role(current_user, r, 'MEMBER')
-                 )
-            )) AS sees_all
-       FROM unnest(ARRAY['public.monitors', 'public.monitor_webhook_deliveries',
-                         'public.span_evaluations', 'public.evaluators']::regclass[]) AS t`,
-  );
-  return res.rows[0]?.["sees_all"] === true;
+export function alertsSeeEveryWorkspace(q: Queryable): Promise<boolean> {
+  return seesEveryWorkspace(q, [
+    "public.monitors",
+    "public.monitor_webhook_deliveries",
+    "public.span_evaluations",
+    "public.evaluators",
+  ]);
 }

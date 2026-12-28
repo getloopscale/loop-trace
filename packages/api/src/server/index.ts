@@ -32,6 +32,7 @@ import {
   assertRetentionSeesEveryWorkspace,
   ensureWorkerPolicies,
   alertsSeeEveryWorkspace,
+  seesEveryWorkspace,
   type SpanPartitionGranularity,
 } from "@looptrace/core/infra";
 import { parseWebhookAllowlist } from "@looptrace/core/evaluation";
@@ -235,19 +236,42 @@ export async function bootstrap(
     evalSweepTimer.unref();
   }
 
+  // The daemons that span every workspace share one connection: retention's when it has one,
+  // else LOOPTRACE_WORKER_PG_URI, else the raw one. Opened at most once, on first use.
+  let workerPool: pg.Pool | undefined = retentionPool;
+  const crossWorkspacePool = (): pg.Pool => (workerPool ??= openRetentionPool(rawPool));
+
   // M134 — automatic evaluation of new traces. Opt-in per deployment:
   // LOOPTRACE_AUTO_EVAL=1 starts the claim daemon. The ingest hook is wired
   // regardless (it is a no-op for a workspace with no auto evaluators), so
   // enabling the daemon later still finds the work that arrived meanwhile —
   // the queue is a table, not an in-memory buffer (ADR D1).
+  //
+  // The daemon runs outside any request, so the queue of every workspace is claimed on the
+  // cross-workspace connection, the way retention prunes (#8), and each job then runs in its
+  // own workspace's scope on the scoped pool (#84). A connection row security confines would
+  // claim nothing, so the daemon is then not started and says why.
   let stopAutoEval = (): void => {};
   if (process.env["LOOPTRACE_AUTO_EVAL"] === "1") {
-    console.error(JSON.stringify({ level: "info", msg: "auto_eval enabled" }));
-    stopAutoEval = startAutoEval(
-      pool,
-      engine,
-      (id, ws) => evaluatorRepo.getEvaluator(id, ws),
-    ).stop;
+    const claimPool = crossWorkspacePool();
+    if (await seesEveryWorkspace(claimPool, ["public.eval_jobs"])) {
+      console.error(JSON.stringify({ level: "info", msg: "auto_eval enabled" }));
+      stopAutoEval = startAutoEval(
+        claimPool,
+        engine,
+        (id, ws) => evaluatorRepo.getEvaluator(id, ws),
+      ).stop;
+    } else {
+      console.error(
+        JSON.stringify({
+          level: "error",
+          msg:
+            "auto_eval is off: row security confines this connection to one workspace. " +
+            "Set LOOPTRACE_WORKER_PG_URI to a role that sees every workspace (looptrace_worker), " +
+            "or unset LOOPTRACE_AUTO_EVAL to silence this.",
+        }),
+      );
+    }
   }
 
   // Delivery of monitor breaches to webhooks: on unless LOOPTRACE_MONITOR_ALERTS=0, and a no-op
@@ -256,9 +280,8 @@ export async function bootstrap(
   // would see no monitor at all, so the daemon is then not started and says why, instead of
   // passing in silence.
   let stopMonitorAlerts = (): void => {};
-  let alertPool: pg.Pool | undefined;
   if (process.env["LOOPTRACE_MONITOR_ALERTS"] !== "0") {
-    alertPool = retentionPool ?? openRetentionPool(rawPool);
+    const alertPool = crossWorkspacePool();
     if (await alertsSeeEveryWorkspace(alertPool)) {
       stopMonitorAlerts = startMonitorAlerts(
         buildMonitorAlertDeps(alertPool, {
@@ -343,8 +366,8 @@ export async function bootstrap(
     if (evalSweepTimer !== undefined) clearInterval(evalSweepTimer);
     stopAutoEval();
     stopMonitorAlerts();
-    // A worker pool opened only for alerts is closed here; one shared with retention is closed by retention.
-    if (alertPool !== undefined && alertPool !== rawPool && alertPool !== retentionPool) void alertPool.end();
+    // A worker pool opened for the daemons is closed here; one shared with retention is closed by retention.
+    if (workerPool !== undefined && workerPool !== rawPool && workerPool !== retentionPool) void workerPool.end();
   };
   return { app, pool, stop };
 }

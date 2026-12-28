@@ -25,6 +25,7 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- With `LOOPTRACE_AUTO_EVAL=1`, automatic evaluators run again. Every sweep had failed with `WorkspaceScopeError` because the daemon claimed jobs on the workspace-scoped pool outside any request, so no trace was ever scored and the queue only grew. The daemon now claims the queue of every workspace on the connection retention uses (`LOOPTRACE_WORKER_PG_URI`, else the server's own), and runs each job in its own workspace, so row security confines what it reads and the verdict it writes to that workspace. Where row security confines the server's connection and no worker connection is set, the daemon does not start and logs why. (#84)
 - `docker-compose.yaml` passes `LOOPTRACE_JUDGE_MODEL` and `LOOPTRACE_JUDGE_TEMPERATURE` to the API, so `llm_judge` evaluators work in a compose deploy. Before, the API never saw a judge model and every `llm_judge` evaluator was off. (#70)
 - With a judge model that takes only its default temperature, such as OpenAI's `gpt-6-luna`, the copilot no longer answers `COPILOT_UNAVAILABLE` and judged experiments no longer fail: the provider had refused every call with 400 `unsupported_value`. (#68)
 
