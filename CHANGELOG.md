@@ -7,6 +7,8 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.72.0] - 2026-12-28
+
 ### Added
 
 - `POST /v1/datasets/:datasetId/synthetic-jobs` generates evaluation cases from production traces. The body names a `split`, a `count` (1 to 100) and a `source`: a period (`from`, `to`) and the trace filters of `GET /v1/traces` (`spanQuery`, `status`, `model`, `tag`, `q`, `sessionId`). The answer is 202 with a job, and `GET /v1/datasets/:datasetId/synthetic-jobs/:jobId` reads its progress. Up to `count` of the newest matching traces seed the job. For each item, the server's model (`LOOPTRACE_JUDGE_*`) rewrites the seed's input for another persona, with constraints and a goal of several steps. The item keeps as `expected` the tools the seed's `execute_tool` spans called and the outcome its root reached. Its `metadata` holds `source: "synthetic"`, `seedTraceId`, the job id, the persona, the constraints and the goal, and its id starts with `synthetic-`. Secrets and email addresses are redacted from the seed text sent to the model and from everything the item stores. The `fixed` split is refused with 400 `SPLIT_NOT_ALLOWED`. With no model configured, no matching trace, or no item written, the job ends `failed` with the reason. An answer that is not a variation is recorded per item and stores nothing. Jobs live in memory, like evaluator-run jobs. `openapi.json` documents both routes. (#78)
