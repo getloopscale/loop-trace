@@ -62,6 +62,7 @@ pnpm test:e2e
 Local stack:
 
 ```bash
+export LOOPTRACE_PG_PASSWORD=...   # compose refuses to start without it
 docker compose up -d
 docker compose down
 ```

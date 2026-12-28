@@ -1,5 +1,12 @@
 import { describe, it, expect } from "vitest";
-import { computeTraceCost, resolveModelPrice, type PriceTable } from "./pricing.js";
+import {
+  computeTraceCost,
+  readReportedCost,
+  resolveModelPrice,
+  spanCost,
+  traceCost,
+  type PriceTable,
+} from "./pricing.js";
 import { DEFAULT_PRICES } from "./default-prices.js";
 import { traceCostSchema, costByPeriodResponseSchema } from "./cost.js";
 
@@ -157,5 +164,71 @@ describe("cost DTOs", () => {
     expect(
       costByPeriodResponseSchema.safeParse({ period: "month", buckets: [] }).success,
     ).toBe(false);
+  });
+});
+
+describe("spanCost", () => {
+  it("takes the reported cost over the price table", () => {
+    expect(spanCost({ model: "gpt-4o", inputTokens: 1000, outputTokens: 500, reportedCostUsd: 0.42 }, table))
+      .toEqual({ costUsd: 0.42, source: "reported" });
+  });
+
+  it("estimates from the price table when nothing was reported", () => {
+    expect(spanCost({ model: "gpt-4o", inputTokens: 1000, outputTokens: 500 }, table))
+      .toEqual({ costUsd: 0.0125, source: "estimated" });
+  });
+
+  it("has no cost for a span with no model and no reported cost", () => {
+    expect(spanCost({ inputTokens: 1000 }, table)).toBeUndefined();
+  });
+});
+
+describe("traceCost", () => {
+  it("sums reported and estimated spans and says mixed", () => {
+    expect(
+      traceCost(
+        [
+          { model: "mystery-llm", inputTokens: 10, outputTokens: 10, reportedCostUsd: 0.25 },
+          { model: "gpt-4o", inputTokens: 1000, outputTokens: 500 },
+        ],
+        table,
+      ),
+    ).toEqual({ costUsd: 0.2625, costSource: "mixed" });
+  });
+
+  it("says reported when every span that has a cost reported it", () => {
+    expect(
+      traceCost([{ reportedCostUsd: 0.42 }, { inputTokens: 5 }], table),
+    ).toEqual({ costUsd: 0.42, costSource: "reported" });
+  });
+
+  it("says estimated when no span reported a cost, and matches computeTraceCost", () => {
+    const usage = [
+      { model: "gpt-4o", inputTokens: 1000, outputTokens: 0 },
+      { model: "claude-3-5-haiku", inputTokens: 0, outputTokens: 1000 },
+    ];
+    expect(traceCost(usage, table)).toEqual({
+      costUsd: computeTraceCost(usage, table),
+      costSource: "estimated",
+    });
+    expect(traceCost([], table)).toEqual({ costUsd: 0, costSource: "estimated" });
+  });
+});
+
+describe("readReportedCost", () => {
+  it("accepts a non-negative number, or a string of one (OTLP intValue arrives as a string)", () => {
+    expect(readReportedCost(0.42)).toEqual({ costUsd: 0.42 });
+    expect(readReportedCost(0)).toEqual({ costUsd: 0 });
+    expect(readReportedCost("3")).toEqual({ costUsd: 3 });
+  });
+
+  it("says absent when the attribute is not there", () => {
+    expect(readReportedCost(undefined)).toBeUndefined();
+  });
+
+  it("refuses a negative, non-finite or non-numeric value", () => {
+    for (const bad of [-1, Number.NaN, Number.POSITIVE_INFINITY, "a lot", "", " ", true, {}, [1]]) {
+      expect(readReportedCost(bad), String(bad)).toEqual({ invalid: true });
+    }
   });
 });

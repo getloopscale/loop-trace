@@ -12,7 +12,10 @@
 import { z } from "zod";
 
 import { EVALUATOR_KINDS, MONITOR_OPERATORS, ruleConfigSchema, judgeConfigSchema } from "./evaluator.js";
+import { metricRecordConfigSchema } from "./metric-catalog.js";
 import { experimentRunSchema } from "./experiment.js";
+import { pairedRunComparisonSchema } from "./paired-comparison.js";
+import { MONITOR_SEVERITIES } from "./monitor-webhook.js";
 
 const NAME_RE = /^[a-z0-9_-]{1,64}$/;
 const ISO = z.string();
@@ -57,6 +60,22 @@ export const evaluatorRecordSchema = z.discriminatedUnion("kind", [
       config: judgeConfigSchema,
     })
     .strict(),
+  z
+    .object({
+      id: z.string(),
+      createdAt: ISO,
+      name: z.string().regex(NAME_RE),
+      target: z.string(),
+      enabled: z.boolean(),
+      passLabel: z.string().optional(),
+      failLabel: z.string().optional(),
+      autoEnabled: z.boolean().optional(),
+      sampling: z.number().min(0).max(1).optional(),
+      filter: z.array(z.unknown()).optional(),
+      kind: z.literal(EVALUATOR_KINDS[2]), // "metric" (#77)
+      config: metricRecordConfigSchema,
+    })
+    .strict(),
 ]);
 export const evaluatorsListResponseSchema = z.object({ evaluators: z.array(evaluatorRecordSchema) }).strict();
 
@@ -70,6 +89,35 @@ export const monitorRecordSchema = z
     threshold: z.number().optional(),
     labelValue: z.string().optional(),
     enabled: z.boolean(),
+    severity: z.enum(MONITOR_SEVERITIES),
+    windowSize: z.number().int().optional(),
+    rateThreshold: z.number().optional(),
+    webhookUrl: z.string().optional(),
+  })
+  .strict();
+/**
+ * What creating a monitor returns: the record and, when this call set it, the webhook secret.
+ * This is the only response that ever carries the secret.
+ */
+export const createdMonitorRecordSchema = monitorRecordSchema.extend({ webhookSecret: z.string().optional() }).strict();
+/** A monitor's webhook deliveries, newest first. `id` is the `webhook-id` header of every try. */
+export const monitorDeliveriesResponseSchema = z
+  .object({
+    deliveries: z.array(
+      z
+        .object({
+          id: z.string(),
+          eventType: z.string(),
+          status: z.enum(["pending", "delivering", "delivered", "failed"]),
+          attempts: z.number().int(),
+          lastResponseStatus: z.number().int().optional(),
+          lastError: z.string().optional(),
+          nextAttemptAt: ISO.optional(),
+          createdAt: ISO,
+          completedAt: ISO.optional(),
+        })
+        .strict(),
+    ),
   })
   .strict();
 /**
@@ -170,5 +218,20 @@ export const replayResponseSchema = z
     latencyMs: z.number(),
     model: z.string(),
     costUsd: z.number().optional(),
+  })
+  .strict();
+
+/** `POST /v1/experiment-runs/:runId/items`: how many results the post stored, and the run after it. */
+export const experimentRunItemsAcceptedResponseSchema = z
+  .object({ accepted: z.number().int().nonnegative(), run: experimentRunSchema })
+  .strict();
+
+/** `GET /v1/experiment-runs/paired-comparison`: the two runs, the dataset version, and the comparison. */
+export const experimentPairedComparisonResponseSchema = pairedRunComparisonSchema
+  .extend({
+    baselineRunId: z.string(),
+    candidateRunId: z.string(),
+    datasetId: z.string(),
+    datasetVersion: z.number().int().positive(),
   })
   .strict();

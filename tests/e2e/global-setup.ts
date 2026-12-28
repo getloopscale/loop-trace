@@ -13,13 +13,16 @@ import { createPool, migrateLatest } from "@looptrace/core/infra";
 
 const PG_PORT = process.env["LOOPTRACE_PG_PORT"] ?? "55432";
 const API_PORT = process.env["LOOPTRACE_API_PORT"] ?? "44318";
-const PG_URI = `postgresql://looptrace:looptrace@localhost:${PG_PORT}/looptrace`;
+// Compose has no default password; the throwaway e2e stack uses a fixed one unless the caller set it.
+const PG_PASSWORD = process.env["LOOPTRACE_PG_PASSWORD"] ?? "looptrace";
+const PG_URI = `postgresql://looptrace:${PG_PASSWORD}@localhost:${PG_PORT}/looptrace`;
 const BASE = `http://localhost:${API_PORT}`;
 
 const composeEnv = {
   ...process.env,
   LOOPTRACE_PG_PORT: PG_PORT,
   LOOPTRACE_API_PORT: API_PORT,
+  LOOPTRACE_PG_PASSWORD: PG_PASSWORD,
 };
 
 async function waitForApi(timeoutMs: number): Promise<void> {

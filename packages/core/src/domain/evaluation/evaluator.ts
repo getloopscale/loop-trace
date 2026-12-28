@@ -4,6 +4,7 @@
  * (M26 read-path lights up automatically). Two kinds behind a seam:
  *  - `rule` — a deterministic predicate reusing the M30 span-query DSL (no new DSL, D3).
  *  - `llm_judge` — a configurable OpenAI-compatible judge (see `llm-judge.ts`, D4).
+ *  - `metric` — a named metric of the built-in catalog (see `metric-catalog.ts`, #77).
  *
  * This module owns the PURE pieces (types, schemas, `evaluateRule`, `evaluateMonitor`,
  * `validatePredicate`); the run engine (`evaluator-engine.ts`) and the judge client
@@ -12,11 +13,18 @@
  */
 import { z } from "zod";
 
+import { judgeEndpointSchema } from "./judge-endpoint-schema.js";
+import { metricConfigSchema } from "./metric-catalog.js";
 import { parseSpanQuery, type SpanClause } from "../observability/span-query.js";
 import type { Span } from "../observability/span.js";
+import { MONITOR_SEVERITIES, parseWebhookSecret } from "./monitor-webhook.js";
 
-/** The evaluator seam (grill Q1). */
-export const EVALUATOR_KINDS = ["rule", "llm_judge"] as const;
+import { ABSTAIN_LABEL, type JudgeClient, type Verdict } from "./verdict.js";
+
+export { ABSTAIN_LABEL, type JudgeClient, type Verdict };
+
+/** The evaluator seam (grill Q1). `metric` names a metric of the built-in catalog (#77). */
+export const EVALUATOR_KINDS = ["rule", "llm_judge", "metric"] as const;
 export type EvaluatorKind = (typeof EVALUATOR_KINDS)[number];
 
 /** Monitor threshold operators (grill Q4). */
@@ -32,30 +40,32 @@ export type MonitorOperator = (typeof MONITOR_OPERATORS)[number];
 
 const NAME_RE = /^[a-z0-9_-]{1,64}$/;
 
-/** A verdict — exactly the shape `span_evaluations` stores (minus `name`). */
-export interface Verdict {
-  score?: number;
-  label?: string;
-  explanation?: string;
-}
-
 /** rule config = a span-query predicate (empty string = match-all, see EC-1). */
 export const ruleConfigSchema = z
   .object({ predicate: z.string() })
   .strict();
 
-/** llm_judge config = a judge prompt + the pinned model name. */
+/**
+ * llm_judge config = a judge prompt + the pinned model name, and optionally the evaluator's own
+ * OpenAI-compatible endpoint. With an endpoint, `model` is the model sent to it; without one the
+ * server judge (`LOOPTRACE_JUDGE_*`) is called, as before.
+ */
 export const judgeConfigSchema = z
-  .object({ prompt: z.string().min(1), model: z.string().min(1) })
+  .object({ prompt: z.string().min(1), model: z.string().min(1), endpoint: judgeEndpointSchema.optional() })
   .strict();
+
+/** A pass or fail label may not be `abstain`: that label is the judge saying it cannot tell. */
+const verdictLabel = z
+  .string()
+  .refine((l) => l !== ABSTAIN_LABEL, { message: `"${ABSTAIN_LABEL}" is reserved for a judge that abstains` });
 
 /** An evaluator definition (discriminated on `kind`). */
 export const evaluatorSchema = z
   .object({
     name: z.string().regex(NAME_RE, "name must match ^[a-z0-9_-]{1,64}$"),
     target: z.string().default(""),
-    passLabel: z.string().optional(),
-    failLabel: z.string().optional(),
+    passLabel: verdictLabel.optional(),
+    failLabel: verdictLabel.optional(),
     enabled: z.boolean().default(true),
     // M134 — automatic evaluation. `autoEnabled` defaults FALSE so creating or
     // upgrading an evaluator never silently starts judge spend.
@@ -67,12 +77,27 @@ export const evaluatorSchema = z
     z.discriminatedUnion("kind", [
       z.object({ kind: z.literal("rule"), config: ruleConfigSchema }),
       z.object({ kind: z.literal("llm_judge"), config: judgeConfigSchema }),
+      z.object({ kind: z.literal("metric"), config: metricConfigSchema }),
     ]),
   );
 
 export type Evaluator = z.infer<typeof evaluatorSchema>;
 
-/** A flag-only guard over an evaluator's verdict. */
+/** The most traces a rate monitor may look back over. */
+export const MAX_MONITOR_WINDOW = 1000;
+
+/**
+ * A flag-only guard over an evaluator's verdict.
+ *
+ * `operator` with `threshold` or `labelValue` decides whether one trace breaches. Without a
+ * window the monitor breaches on every such trace. With `windowSize` and `rateThreshold` it is
+ * a rate monitor: it breaches when the share of breaching traces among the last `windowSize`
+ * evaluated traces reaches `rateThreshold`, and only once the window is full.
+ *
+ * `webhookUrl` turns on delivery of each breach as a signed POST. `webhookSecret` is the
+ * Standard Webhooks `whsec_` secret that signs it; when omitted the server generates one, and
+ * the create response is the only place it is ever returned.
+ */
 export const monitorSchema = z
   .object({
     evaluatorId: z.string().min(1),
@@ -80,8 +105,28 @@ export const monitorSchema = z
     threshold: z.number().optional(),
     labelValue: z.string().optional(),
     enabled: z.boolean().default(true),
+    severity: z.enum(MONITOR_SEVERITIES).default("warning"),
+    windowSize: z.number().int().min(1).max(MAX_MONITOR_WINDOW).optional(),
+    rateThreshold: z.number().gt(0).max(1).optional(),
+    webhookUrl: z.string().min(1).max(2048).optional(),
+    webhookSecret: z
+      .string()
+      .refine((s) => parseWebhookSecret(s) !== null, "webhookSecret must be whsec_ and 24 to 64 base64 bytes")
+      .optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((m, ctx) => {
+    if ((m.windowSize === undefined) !== (m.rateThreshold === undefined)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: [m.windowSize === undefined ? "windowSize" : "rateThreshold"],
+        message: "windowSize and rateThreshold go together",
+      });
+    }
+    if (m.webhookSecret !== undefined && m.webhookUrl === undefined) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["webhookSecret"], message: "webhookSecret needs webhookUrl" });
+    }
+  });
 
 export type Monitor = z.infer<typeof monitorSchema>;
 

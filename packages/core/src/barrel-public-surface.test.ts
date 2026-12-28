@@ -18,6 +18,20 @@ import * as rootBarrel from "./index.js";
  * DEFAULT_PROVIDER_RETRY, stay on the root barrel — they are NOT in domain/provider.)
  */
 const EXPECTED_PUBLIC_SURFACE = [
+  "ABSTAIN_LABEL",
+  "MAX_CALIBRATION_VERDICTS",
+  "computeCalibration",
+  "pairVerdicts",
+  "promptHash",
+  "METRIC_NAMES",
+  "metricDefinition",
+  "metricCatalogView",
+  "metricCatalogResponseSchema",
+  "calibrationRequestSchema",
+  "calibrationRecordSchema",
+  "calibrationsListResponseSchema",
+  "EvaluatorJudges",
+  "parseJudgeEndpointPolicy",
   "AGENT_CHURN_THRESHOLD",
   "AGENT_STALE_DAYS",
   "COHERENCE_THRESHOLD",
@@ -85,6 +99,7 @@ const EXPECTED_PUBLIC_SURFACE = [
   "copilotFeedbackRecordSchema",
   "costBucketSchema",
   "costByPeriodResponseSchema",
+  "createdMonitorRecordSchema",
   "datasetDetailSchema",
   "datasetItemSchema",
   "datasetSchema",
@@ -124,6 +139,7 @@ const EXPECTED_PUBLIC_SURFACE = [
   "makeVerifyShim",
   "mapPool",
   "matchesFilter",
+  "monitorDeliveriesResponseSchema",
   "monitorRecordSchema",
   "monitorSchema",
   "monitorsListResponseSchema",
@@ -159,6 +175,9 @@ const EXPECTED_PUBLIC_SURFACE = [
   "reclaimStale",
   "replayResponseSchema",
   "resolveModelPrice",
+  // #75: the OTLP parser in packages/api reads a span's measured cost through these.
+  "readReportedCost",
+  "REPORTED_COST_ATTRIBUTE",
   "roleSatisfies",
   "rowsAs",
   "ruleConfigSchema",
@@ -218,6 +237,24 @@ const EXPECTED_PUBLIC_SURFACE = [
   "validatePredicate",
   "validateQuestion",
   "zodFieldErrors",
+  // #72: dataset item fields and the held-out draw.
+  "DEFAULT_DATASET_SPLIT",
+  "HELD_OUT_SPLIT",
+  "datasetItemFieldsSchema",
+  "datasetItemCreateBodySchema",
+  "drawHeldOut",
+  "normalizeHeldOutSeed",
+  // #73: external runs and the paired comparison.
+  "RUN_MODES",
+  "EXTERNAL_RESULTS_PER_REQUEST",
+  "itemOutcome",
+  "externalItemResultsBodySchema",
+  "externalResultToItem",
+  "experimentRunCreateBodySchema",
+  "runHeldOutRequestSchema",
+  "compareRunsPaired",
+  "experimentRunItemsAcceptedResponseSchema",
+  "experimentPairedComparisonResponseSchema",
 ] as const;
 
 describe("M123 root barrel public surface", () => {

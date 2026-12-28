@@ -35,6 +35,23 @@ const tsvector = customType<{ data: string }>({
 });
 
 /**
+ * A `jsonb` column whose value may be any JSON, a string included. node-pg already decodes `jsonb`, and
+ * Drizzle's own `jsonb` runs `JSON.parse` again on any string it reads back, so the string "4" would
+ * come back as the number 4 and "null" as no value (#91). This one keeps what node-pg decoded.
+ */
+const jsonbValue = customType<{ data: unknown; driverData: unknown }>({
+  dataType() {
+    return "jsonb";
+  },
+  toDriver(value) {
+    return JSON.stringify(value);
+  },
+  fromDriver(value) {
+    return value;
+  },
+});
+
+/**
  * M1 trace data model. `spans` is the source of truth; `traces` and `sessions`
  * are ingest-time aggregates recomputed from spans (idempotent + race-safe — ADR D3).
  *  - ids are canonical lowercase hex (normalizeId, resolves M0 F-otlp-6)
@@ -74,6 +91,9 @@ export const spans = pgTable(
     ttftMs: integer("ttft_ms"),
     cacheReadTokens: integer("cache_read_tokens"),
     cacheCreationTokens: integer("cache_creation_tokens"),
+    // #75: the cost the span's caller measured (`gen_ai.usage.cost`, USD), never negative.
+    // Nullable: a span that reported none is priced from the price table.
+    reportedCostUsd: doublePrecision("reported_cost_usd"),
     events: jsonb("events"),
     // #2: OTLP span links (capped at ingest). Nullable → existing rows read graceful.
     links: jsonb("links"),
@@ -144,6 +164,9 @@ export const traces = pgTable(
     outputTokens: integer("output_tokens"),
     totalTokens: integer("total_tokens"),
     costUsd: doublePrecision("cost_usd"),
+    // #75: `reported`, `estimated` or `mixed` (COST_SOURCES), written with `cost_usd`. Null for a
+    // trace last recomputed before this column existed.
+    costSource: text("cost_source"),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
@@ -249,8 +272,15 @@ export const spanEvaluations = pgTable(
     score: doublePrecision("score"),
     label: text("label"),
     explanation: text("explanation"),
+    // #77: `sha256:<hex>` of the prompt a judge was given, on a verdict LoopTrace's own judge wrote
+    // (an `llm_judge` or an LLM metric). Null for a rule, a deterministic metric or an ingested eval.
+    promptHash: text("prompt_hash"),
+    // When the verdict was last written. Rate monitors read "the last N evaluated traces"
+    // off it, and a monitor notifies only for verdicts written after its webhook was set.
+    evaluatedAt: timestamp("evaluated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
+    index("span_evaluations_workspace_name_evaluated_idx").on(t.workspaceId, t.name, t.evaluatedAt),
     // M22: workspace-leading — a (span_id, evaluator name) collision across tenants
     // must be two distinct rows, never an upsert that overwrites the other tenant.
     unique("span_evaluations_span_id_name_uq").on(
@@ -373,6 +403,9 @@ export const datasets = pgTable(
     id: uuid("id").defaultRandom().primaryKey(),
     workspaceId: workspaceIdCol(),
     name: text("name").notNull(),
+    // Bumped in the same statement as every item insert or delete, so a run that read version N read
+    // exactly the items of version N.
+    version: integer("version").default(1).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
@@ -404,6 +437,10 @@ export const datasetItems = pgTable(
     traceId: text("trace_id").notNull(),
     inputSnapshot: text("input_snapshot"),
     outputSnapshot: text("output_snapshot"),
+    // `fixed`, `held_out` (what a run draws its held-out items from) or a split the caller names.
+    split: text("split").default("fixed").notNull(),
+    expected: jsonbValue("expected"),
+    metadata: jsonb("metadata"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
@@ -471,7 +508,14 @@ export const experimentRuns = pgTable(
     workspaceId: workspaceIdCol(),
     datasetId: uuid("dataset_id").notNull(),
     name: text("name").notNull(),
+    // `provider` (LoopTrace calls the model, synchronous) or `external` (the caller posts results).
+    mode: text("mode").default("provider").notNull(),
     variant: jsonb("variant").notNull(),
+    // The dataset version the run used; null on runs recorded before datasets had versions.
+    datasetVersion: integer("dataset_version"),
+    heldOutSeed: text("held_out_seed"),
+    heldOutCount: integer("held_out_count"),
+    heldOutItemTraceIds: jsonb("held_out_item_trace_ids"),
     status: text("status").default("completed").notNull(),
     truncated: boolean("truncated").default(false).notNull(),
     itemCount: integer("item_count").default(0).notNull(),
@@ -480,6 +524,7 @@ export const experimentRuns = pgTable(
     totalCostUsd: doublePrecision("total_cost_usd").default(0).notNull(),
     createdBy: text("created_by").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
   },
   (t) => [
     index("experiment_runs_workspace_dataset_idx").on(t.workspaceId, t.datasetId),
@@ -509,6 +554,9 @@ export const experimentRunItems = pgTable(
     model: text("model").default("").notNull(),
     scores: jsonb("scores").notNull(),
     error: text("error"),
+    // An external run's own verdict and score; null on provider rows, which derive them from `scores`.
+    passed: boolean("passed"),
+    score: doublePrecision("score"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
@@ -584,8 +632,8 @@ export const looptraceApiKeys = pgTable(
 
 /**
  * M36: an online evaluator definition. `kind` selects the seam: `'rule'` (a
- * deterministic predicate reusing the M30 span-query DSL) or `'llm_judge'` (a
- * configurable OpenAI-compatible judge). `target` is a span-query selecting which
+ * deterministic predicate reusing the M30 span-query DSL), `'llm_judge'` (a
+ * configurable OpenAI-compatible judge) or `'metric'` (a built-in metric, #77). `target` is a span-query selecting which
  * spans to evaluate (empty = the trace's root span). `config` jsonb holds the
  * kind-specific shape (`{predicate}` | `{prompt, model}`). Verdicts the engine
  * computes are written into `span_evaluations` (one row per matched span). Name is
@@ -647,6 +695,21 @@ export const monitors = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
+    severity: text("severity").default("warning").notNull(),
+    // A rate monitor: the share of breaching traces among the last `window_size` evaluated
+    // traces, compared with `rate_threshold`. Both NULL for a monitor of single traces.
+    windowSize: integer("window_size"),
+    rateThreshold: doublePrecision("rate_threshold"),
+    // Delivery of breaches. The secret signs every delivery and is never returned after the
+    // create response; `webhook_armed_at` is when the URL was set, so verdicts written
+    // before it never notify.
+    webhookUrl: text("webhook_url"),
+    webhookSecret: text("webhook_secret"),
+    webhookArmedAt: timestamp("webhook_armed_at", { withTimezone: true }),
+    // Whether a rate monitor is in breach, and how many breaches it has entered. A delivery
+    // is enqueued only on the move from `ok` to `breached`, keyed by the new count.
+    alertState: text("alert_state").default("ok").notNull(),
+    alertSeq: integer("alert_seq").default(0).notNull(),
   },
   (t) => [
     // M36 (review M36-EVAL-1): NULLS NOT DISTINCT — a numeric monitor has label_value
@@ -658,6 +721,91 @@ export const monitors = pgTable(
       .nullsNotDistinct(),
     index("monitors_workspace_id_idx").on(t.workspaceId),
     index("monitors_evaluator_id_idx").on(t.evaluatorId),
+  ],
+);
+
+/**
+ * One webhook delivery of a monitor breach, and its history. The row is the queue: the
+ * monitor-alert daemon claims due rows, POSTs the stored payload signed with the monitor's
+ * secret, and records the outcome. `id` is the `webhook-id` header and stays the same across
+ * retries. `dedup_key` (`trace:<trace id>` or `window:<breach count>`) makes enqueueing one
+ * breach twice a no-op, so a breach is delivered once.
+ */
+export const monitorWebhookDeliveries = pgTable(
+  "monitor_webhook_deliveries",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: workspaceIdCol(),
+    monitorId: uuid("monitor_id").notNull(),
+    eventType: text("event_type").notNull(),
+    dedupKey: text("dedup_key").notNull(),
+    payload: jsonb("payload").notNull(),
+    status: text("status").default("pending").notNull(),
+    attempts: integer("attempts").default(0).notNull(),
+    nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }).defaultNow().notNull(),
+    claimedAt: timestamp("claimed_at", { withTimezone: true }),
+    lastResponseStatus: integer("last_response_status"),
+    lastError: text("last_error"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+  },
+  (t) => [
+    unique("monitor_webhook_deliveries_dedup_uq").on(t.workspaceId, t.monitorId, t.dedupKey),
+    index("monitor_webhook_deliveries_due_idx")
+      .on(t.nextAttemptAt)
+      .where(sql`${t.status} IN ('pending', 'delivering')`),
+    index("monitor_webhook_deliveries_monitor_idx").on(t.workspaceId, t.monitorId, t.createdAt),
+    check(
+      "monitor_webhook_deliveries_status_ck",
+      sql`${t.status} IN ('pending', 'delivering', 'delivered', 'failed')`,
+    ),
+  ],
+);
+
+/**
+ * A calibration run of an evaluator against a ground truth source over a period (#74): the figures
+ * it measured, the mapping it used, and the judge it measured (model and prompt hash), kept so two
+ * runs of a judge can be compared. Written once, never updated. Workspace-leading (M22); deleting
+ * the evaluator deletes its calibrations in the same transaction, like its monitors.
+ */
+export const evaluatorCalibrations = pgTable(
+  "evaluator_calibrations",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: workspaceIdCol(),
+    evaluatorId: uuid("evaluator_id").notNull(),
+    evaluatorName: text("evaluator_name").notNull(),
+    periodFrom: timestamp("period_from", { withTimezone: true }).notNull(),
+    periodTo: timestamp("period_to", { withTimezone: true }).notNull(),
+    groundTruth: jsonb("ground_truth").notNull(),
+    labelMapping: jsonb("label_mapping").notNull(),
+    judgeLabels: jsonb("judge_labels").notNull(),
+    // #86: how a trace with several ground truth labels was paired. Runs before it were `single`.
+    truthResolution: text("truth_resolution").default("single").notNull(),
+    judgeModel: text("judge_model"),
+    promptHash: text("prompt_hash"),
+    n: integer("n").notNull(),
+    abstained: integer("abstained").notNull(),
+    truePass: integer("true_pass").notNull(),
+    falsePass: integer("false_pass").notNull(),
+    falseFail: integer("false_fail").notNull(),
+    trueFail: integer("true_fail").notNull(),
+    agreement: doublePrecision("agreement"),
+    kappa: doublePrecision("kappa"),
+    kappaStandardError: doublePrecision("kappa_standard_error"),
+    truePositiveRate: doublePrecision("true_positive_rate"),
+    falsePassRate: doublePrecision("false_pass_rate"),
+    abstentionRate: doublePrecision("abstention_rate"),
+    excluded: jsonb("excluded").notNull(),
+    // #86: verdicts paired by each rule. Null for a run stored before the count was kept.
+    pairedBy: jsonb("paired_by"),
+    truncated: boolean("truncated").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (t) => [
+    index("evaluator_calibrations_workspace_evaluator_idx").on(t.workspaceId, t.evaluatorId, t.createdAt),
   ],
 );
 

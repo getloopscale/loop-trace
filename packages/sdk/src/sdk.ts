@@ -19,6 +19,8 @@ export interface InitOptions {
 
 export interface LoopTrace {
   tracer: Tracer;
+  /** Export every buffered span now and keep tracing (an experiment flushes before an evaluator reads the spans). */
+  flush(): Promise<void>;
   /** Flush buffered spans and shut down. Resolves even if the flush fails (EC-2). */
   shutdown(): Promise<void>;
 }
@@ -51,6 +53,7 @@ export function initLoopTrace(opts: InitOptions): LoopTrace {
 
   return {
     tracer: provider.getTracer("@looptrace/sdk"),
+    flush: () => provider.forceFlush(),
     async shutdown(): Promise<void> {
       try {
         await provider.forceFlush();

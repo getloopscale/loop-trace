@@ -20,6 +20,29 @@ export {
   createEvaluatorRepository,
   evaluatorRepoFromPool,
 } from "./evaluation/drizzle-evaluator-repository.js";
+// Delivery of monitor breaches to webhooks: the statements of the daemon in packages/api.
+export {
+  BREACH_EVENT,
+  alertsSeeEveryWorkspace,
+  claimDueDeliveries,
+  enqueueDelivery,
+  enterBreach,
+  leaveBreach,
+  listArmedMonitors,
+  newBreachingTraces,
+  pruneSettledDeliveries,
+  readRateWindow,
+  settleDelivery,
+  type ArmedMonitor,
+  type BreachingTrace,
+  type ClaimedDelivery,
+  type DeliveryOutcome,
+  type RateWindowReading,
+} from "./evaluation/monitor-alert-store.js";
+export {
+  DrizzleCalibrationRepository,
+  calibrationRepoFromPool,
+} from "./evaluation/drizzle-calibration-repository.js";
 export { spans, traces, sessions, replaySessions, evaluators, monitors } from "./schema.js";
 // The time partitions of `spans` (migration 0035), created by the server ahead of time.
 export {
@@ -28,7 +51,7 @@ export {
   type SpanPartitionGranularity,
 } from "./span-partitions.js";
 export { RetentionRowSecurityError, assertRetentionSeesEveryWorkspace } from "./retention-repository.js";
-export { ensureWorkerPolicies } from "./worker-policies.js";
+export { ensureWorkerPolicies, seesEveryWorkspace } from "./worker-policies.js";
 
 /**
  * Apply every pending migration to `pool`.

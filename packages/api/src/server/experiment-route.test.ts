@@ -27,7 +27,8 @@ const DATASET: DatasetDetail = {
   id: "11111111-1111-1111-1111-111111111111",
   name: "regression",
   createdAt: "2026-07-07T00:00:00Z",
-  items: [{ traceId: "t1", inputSnapshot: JSON.stringify([{ role: "user", content: "hi" }]), outputSnapshot: "orig", createdAt: "2026-07-07T00:00:00Z" }],
+  version: 1,
+  items: [{ traceId: "t1", inputSnapshot: JSON.stringify([{ role: "user", content: "hi" }]), outputSnapshot: "orig", split: "fixed", createdAt: "2026-07-07T00:00:00Z" }],
 };
 
 const RULE_EVAL = {
@@ -40,7 +41,9 @@ function fakeSpanRepo(over: { dataset?: DatasetDetail | null } = {}): SpanReposi
     getDataset: async () => (over.dataset === undefined ? DATASET : over.dataset),
     createExperimentRun: async (run) => {
       const persisted: ExperimentRun = {
-        id: `run-${created.length + 1}`, datasetId: run.datasetId, name: run.name, variant: run.variant, status: run.status,
+        id: `run-${created.length + 1}`, datasetId: run.datasetId, name: run.name, mode: run.mode ?? "provider", variant: run.variant,
+        ...(run.datasetVersion !== undefined ? { datasetVersion: run.datasetVersion } : {}),
+        ...(run.heldOut !== undefined ? { heldOut: run.heldOut } : {}), status: run.status,
         truncated: run.truncated, itemCount: run.items.length, passCount: run.items.filter((i) => i.scores.some((s) => (s.score ?? 0) >= 0.5)).length,
         totalCostUsd: 0, createdBy: run.createdBy, createdAt: "2026-07-07T00:00:00Z", items: run.items,
       };

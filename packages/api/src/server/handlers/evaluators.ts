@@ -7,6 +7,7 @@
 import type { Context } from "hono";
 
 import { z } from "zod";
+import { checkWebhookUrl, parseWebhookAllowlist, type WebhookTargetPolicy } from "@looptrace/core/evaluation";
 import {
   evaluatorSchema,
   monitorSchema,
@@ -20,18 +21,23 @@ import {
   type EvaluatorRepository,
   type EngineDeps,
   type RateLimiter,
+  type CalibrationRepository,
+  type JudgeEndpoint,
+  ABSTAIN_LABEL,
   apiError,
   zodFieldErrors,
   validateFilter,
   // M118 (D4) — response schemas parsed at the boundary (server-side single source of truth).
   evaluatorRecordSchema,
   evaluatorsListResponseSchema,
-  monitorRecordSchema,
+  createdMonitorRecordSchema,
+  monitorDeliveriesResponseSchema,
   monitorsListResponseSchema,
   evaluatorRunJobResponseSchema,
 } from "@looptrace/core";
 
 import { getPrincipal } from "../auth/middleware.js";
+import { resolveAll } from "../monitor-alerts/webhook-sender.js";
 import { evaluatorRunRateLimited, evaluatorRunsStarted, evaluatorsCreated, monitorsCreated } from "../metrics.js";
 
 /**
@@ -42,14 +48,17 @@ const evaluatorUpdateSchema = z
   .object({
     name: z.string().regex(/^[a-z0-9_-]{1,64}$/, "name must match ^[a-z0-9_-]{1,64}$").optional(),
     target: z.string().optional(),
-    passLabel: z.string().optional(),
-    failLabel: z.string().optional(),
+    // An abstention is its own verdict, never a pass or a fail label (#74). ABSTAIN_LABEL is read
+    // inside the refinement only, so loading this module touches nothing of @looptrace/core.
+    passLabel: z.string().refine((l) => l !== ABSTAIN_LABEL, { message: "abstain is reserved for a judge that abstains" }).optional(),
+    failLabel: z.string().refine((l) => l !== ABSTAIN_LABEL, { message: "abstain is reserved for a judge that abstains" }).optional(),
     enabled: z.boolean().optional(),
     // M134 — auto-evaluation knobs are editable without re-sending kind+config.
     autoEnabled: z.boolean().optional(),
     sampling: z.number().min(0).max(1).optional(),
     filter: z.array(z.unknown()).optional(),
-    kind: z.enum(["rule", "llm_judge"]).optional(),
+    // Spelled out, not EVALUATOR_KINDS, for the same reason as ABSTAIN_LABEL above.
+    kind: z.enum(["rule", "llm_judge", "metric"]).optional(),
     config: z.record(z.string(), z.unknown()).optional(),
   })
   .strict();
@@ -65,6 +74,29 @@ export interface EvaluatorApiDeps {
   limiter?: RateLimiter;
   /** Injected clock (ms) for the run limiter — defaults to Date.now (deterministic tests). */
   now?: () => number;
+  /**
+   * Where a monitor's webhook may point. Defaults to the system DNS and the hosts named by
+   * `LOOPTRACE_WEBHOOK_ALLOWED_HOSTS`.
+   */
+  webhookTargets?: WebhookTargetPolicy;
+  /** Stored calibration runs (#74). Absent: the calibration routes answer 503. */
+  calibrations?: CalibrationRepository;
+}
+
+/** The webhook policy of the process: the system DNS and `LOOPTRACE_WEBHOOK_ALLOWED_HOSTS`. */
+export function webhookTargetsFromEnv(env: NodeJS.ProcessEnv = process.env): WebhookTargetPolicy {
+  return { allowlist: parseWebhookAllowlist(env["LOOPTRACE_WEBHOOK_ALLOWED_HOSTS"]), resolve: resolveAll };
+}
+
+/**
+ * Why an llm_judge config's own endpoint may not be saved, or null. Without per-evaluator judges
+ * wired, no endpoint may be saved: it would be refused on every run anyway.
+ */
+function endpointRefusal(config: unknown, deps: EvaluatorApiDeps): string | null {
+  const endpoint = (config as { endpoint?: JudgeEndpoint } | undefined)?.endpoint;
+  if (endpoint === undefined) return null;
+  if (deps.engine.judges === undefined) return "per-evaluator judge endpoints are not enabled on this server";
+  return deps.engine.judges.refusal(endpoint);
 }
 
 async function readJson(c: Context): Promise<unknown | null> {
@@ -97,6 +129,10 @@ export async function createEvaluatorHandler(c: Context, deps: EvaluatorApiDeps)
     if (reason !== null) {
       return c.json(apiError("INVALID_PREDICATE", reason), 400);
     }
+  }
+  if (ev.kind === "llm_judge" || ev.kind === "metric") {
+    const refused = endpointRefusal(ev.config, deps);
+    if (refused !== null) return c.json(apiError("JUDGE_ENDPOINT_NOT_ALLOWED", refused), 400);
   }
   const rec = await deps.repo.createEvaluator(ev, getPrincipal(c).workspaceId);
   evaluatorsCreated.add(1); // observable: evaluator-definition curation volume (pillar c)
@@ -141,6 +177,12 @@ export async function updateEvaluatorHandler(c: Context, deps: EvaluatorApiDeps)
       const reason = validatePredicate((updates.config as { predicate: string }).predicate);
       if (reason !== null) return c.json(apiError("INVALID_PREDICATE", reason), 400);
     }
+    if (updates.kind === "llm_judge" || updates.kind === "metric") {
+      const refused = endpointRefusal(updates.config, deps);
+      if (refused !== null) return c.json(apiError("JUDGE_ENDPOINT_NOT_ALLOWED", refused), 400);
+    }
+    // Store the config as the schema reads it: a metric's version is filled in there (#77).
+    updates.config = full.data.config as Record<string, unknown>;
   }
   try {
     const rec = await deps.repo.updateEvaluator(c.req.param("id") ?? "", updates as Partial<Evaluator>, getPrincipal(c).workspaceId);
@@ -227,9 +269,27 @@ export async function createMonitorHandler(c: Context, deps: EvaluatorApiDeps): 
   if (target === null) {
     return c.json(apiError("EVALUATOR_NOT_FOUND", "guard.evaluatorId not found in workspace"), 404);
   }
+  // SSRF: a webhook may not point at a private, loopback, link-local or metadata address
+  // unless the operator's allowlist names the host. Checked again before every send.
+  if (parsed.data.webhookUrl !== undefined) {
+    const check = await checkWebhookUrl(parsed.data.webhookUrl, deps.webhookTargets ?? webhookTargetsFromEnv());
+    if (!check.ok) {
+      return c.json(
+        apiError("INVALID_WEBHOOK_URL", check.reason, [{ field: "webhookUrl", issue: check.reason }]),
+        400,
+      );
+    }
+  }
   const rec = await deps.repo.createMonitor(parsed.data, ws);
   monitorsCreated.add(1); // observable: guard-definition curation volume (pillar c)
-  return c.json(monitorRecordSchema.parse(rec), 200);
+  return c.json(createdMonitorRecordSchema.parse(rec), 200);
+}
+
+/** A monitor's webhook deliveries, newest first. A monitor of another workspace is a 404. */
+export async function monitorDeliveriesHandler(c: Context, deps: EvaluatorApiDeps): Promise<Response> {
+  const deliveries = await deps.repo.listMonitorDeliveries(c.req.param("id") ?? "", getPrincipal(c).workspaceId);
+  if (deliveries === null) return c.json(apiError("MONITOR_NOT_FOUND", "not found"), 404);
+  return c.json(monitorDeliveriesResponseSchema.parse({ deliveries }), 200);
 }
 
 export async function listMonitorsHandler(c: Context, deps: EvaluatorApiDeps): Promise<Response> {

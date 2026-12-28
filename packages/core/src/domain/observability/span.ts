@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { COST_SOURCES } from "./pricing.js";
+
 /**
  * A single OTLP-derived span. Field names mirror the OTLP/JSON span shape
  * (resourceSpans[].scopeSpans[].spans[]). Unix-nano timestamps are kept as
@@ -34,6 +36,13 @@ export const spanSchema = z.object({
   // of re-summing per-span costs that are absent for interaction/tool spans. Optional + only set on
   // the root by `getTraceTree`; a trace with no computed cost leaves it undefined (→ em-dash).
   costUsd: z.number().optional(),
+  // #75: on the same tree root, whether that cost was reported by the spans (`gen_ai.usage.cost`),
+  // estimated from the price table, or both. Set only by `getTraceTree`.
+  costSource: z.enum(COST_SOURCES).optional(),
+  // #75: the cost this span's caller measured (`gen_ai.usage.cost`, USD). Wins over the price
+  // table's estimate for this span (`spanCost` in pricing.ts). Only a finite non-negative value
+  // is ever stored; ingest drops any other and counts it.
+  reportedCostUsd: z.number().nonnegative().optional(),
   events: z
     .array(
       z.object({

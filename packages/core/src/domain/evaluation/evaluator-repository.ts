@@ -11,8 +11,25 @@ import type { Evaluator, Monitor, Verdict } from "./evaluator.js";
  * a union). */
 export type EvaluatorRecord = Evaluator & { id: string; createdAt: string };
 
-/** A persisted guard. */
-export type MonitorRecord = Monitor & { id: string; createdAt: string };
+/** A persisted guard. Never carries the webhook secret. */
+export type MonitorRecord = Omit<Monitor, "webhookSecret"> & { id: string; createdAt: string };
+
+/** What creating a monitor returns: the record, and the webhook secret, the only time it is returned. */
+export type CreatedMonitorRecord = MonitorRecord & { webhookSecret?: string };
+
+/** One webhook delivery of a monitor breach, as its history shows it. */
+export interface MonitorDeliveryRecord {
+  /** The `webhook-id` header: the same on every try. */
+  id: string;
+  eventType: string;
+  status: "pending" | "delivering" | "delivered" | "failed";
+  attempts: number;
+  lastResponseStatus?: number;
+  lastError?: string;
+  nextAttemptAt?: string;
+  createdAt: string;
+  completedAt?: string;
+}
 
 export interface EvaluatorRepository {
   /** Create-or-update on `(workspace_id, name)` — idempotent (D2/D6). */
@@ -24,9 +41,12 @@ export interface EvaluatorRepository {
   /** Deletes the evaluator AND cascades its guards in one transaction (EC-4). */
   deleteEvaluator(id: string, workspaceId?: string): Promise<void>;
 
-  createMonitor(guard: Monitor, workspaceId?: string): Promise<MonitorRecord>;
+  createMonitor(guard: Monitor, workspaceId?: string): Promise<CreatedMonitorRecord>;
   listMonitors(workspaceId?: string): Promise<MonitorRecord[]>;
+  /** Deletes the monitor and its delivery history. */
   deleteMonitor(id: string, workspaceId?: string): Promise<void>;
+  /** The monitor's deliveries, newest first, or null when no such monitor is in the workspace. */
+  listMonitorDeliveries(monitorId: string, workspaceId?: string): Promise<MonitorDeliveryRecord[] | null>;
 
   /**
    * Idempotent verdict write into `span_evaluations` (upsert on the workspace-leading

@@ -37,7 +37,9 @@ import type {
   EvaluatorRecord,
   EvaluatorUpdateBody,
   ExperimentRun,
+  ExperimentRunItemsAcceptedResponse,
   ExportLabelingBody,
+  ExternalItemResultsBody,
   MonitorBody,
   MonitorBreachesResponse,
   MonitorRecord,
@@ -52,6 +54,8 @@ import type {
   MetricsRangeOptions,
   NorthStarResponse,
   ObservabilityOptions,
+  PairedComparisonOptions,
+  PairedComparisonResponse,
   ObservabilityResponse,
   ReplaySessionAck,
   ReplaySessionBody,
@@ -96,6 +100,7 @@ export class LoopTraceReadClient extends LoopTraceReadTransport {
       limit: options.limit,
       offset: options.offset,
       session_id: options.sessionId,
+      span_query: options.spanQuery,
     });
   }
 
@@ -390,6 +395,41 @@ export class LoopTraceReadClient extends LoopTraceReadTransport {
   /** `POST /v1/experiment-runs` — launch a dataset × variant experiment run (billable, not retried). */
   createExperimentRun(body: CreateExperimentRunBody): Promise<ExperimentRun> {
     return this.send<ExperimentRun>("POST", "/v1/experiment-runs", { body, retryNetwork: false });
+  }
+
+  /**
+   * `POST /v1/experiment-runs/{runId}/items`: store a batch of an external run's results (1 to 500).
+   * Idempotent per (run, item) on the engine, so an ambiguous network failure is retried.
+   */
+  postExperimentRunItems(runId: string, body: ExternalItemResultsBody): Promise<ExperimentRunItemsAcceptedResponse> {
+    return this.send<ExperimentRunItemsAcceptedResponse>(
+      "POST",
+      `/v1/experiment-runs/${encodeURIComponent(runId)}/items`,
+      { body, retryNetwork: true },
+    );
+  }
+
+  /** `POST /v1/experiment-runs/{runId}/finish`: end an external run (finishing it again answers it as it is). */
+  finishExperimentRun(runId: string): Promise<ExperimentRun> {
+    return this.send<ExperimentRun>("POST", `/v1/experiment-runs/${encodeURIComponent(runId)}/finish`, {
+      retryNetwork: true,
+    });
+  }
+
+  /**
+   * `GET /v1/experiment-runs/paired-comparison`: pair two finished runs of the same dataset version
+   * item by item. A metric given a margin gets a non-inferiority verdict.
+   */
+  pairedComparison(options: PairedComparisonOptions): Promise<PairedComparisonResponse> {
+    const m = options.margins ?? {};
+    return this.request<PairedComparisonResponse>("/v1/experiment-runs/paired-comparison", {
+      baseline: options.baseline,
+      candidate: options.candidate,
+      passRateMargin: m.passRate,
+      scoreMargin: m.score,
+      costMargin: m.costUsd,
+      latencyMargin: m.latencyMs,
+    });
   }
 
   /** `POST /v1/traces/{traceId}/replay` — re-execute an edited message list (billable, not retried). */

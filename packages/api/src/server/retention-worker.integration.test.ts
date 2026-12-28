@@ -109,9 +109,9 @@ suite("retention sweep across workspaces (integration, #8 #18)", () => {
     admin = new pg.Pool({ connectionString: PG_URI as string, max: 2 });
     for (const role of [OWNER, WORKER]) {
       const exists = await admin.query("SELECT 1 FROM pg_roles WHERE rolname = $1", [role]);
-      if (exists.rowCount === 0) {
-        await admin.query(`CREATE ROLE ${role} LOGIN PASSWORD '${PASSWORD}' NOSUPERUSER NOBYPASSRLS`);
-      }
+      // Another suite may have created the role with its own password: set ours either way.
+      const verb = exists.rowCount === 0 ? "CREATE" : "ALTER";
+      await admin.query(`${verb} ROLE ${role} LOGIN PASSWORD '${PASSWORD}' NOSUPERUSER NOBYPASSRLS`);
     }
   });
 

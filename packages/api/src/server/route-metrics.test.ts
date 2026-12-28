@@ -28,10 +28,10 @@ function stubRepo(): never {
   const created = new Map<string, unknown>();
   const impl: Record<string, (...a: unknown[]) => unknown> = {
     // datasets
-    createDataset: async (name: string) => ({ id: "ds-1", name, createdAt: "2026-07-07T00:00:00Z", itemCount: 0 }),
-    renameDataset: async (_id: string, name: string) => ({ id: "ds-1", name, createdAt: "2026-07-07T00:00:00Z", itemCount: 0 }),
+    createDataset: async (name: string) => ({ id: "ds-1", name, createdAt: "2026-07-07T00:00:00Z", version: 1, itemCount: 0 }),
+    renameDataset: async (_id: string, name: string) => ({ id: "ds-1", name, createdAt: "2026-07-07T00:00:00Z", version: 1, itemCount: 0 }),
     deleteDataset: async () => true,
-    getDataset: async (id: string) => ({ id, name: "d", createdAt: "2026-07-07T00:00:00Z", items: [] }),
+    getDataset: async (id: string) => ({ id, name: "d", createdAt: "2026-07-07T00:00:00Z", version: 1, items: [] }),
     removeDatasetItem: async () => {},
     // tags
     addTag: async () => true,
@@ -52,7 +52,7 @@ const EVAL: EvaluatorRecord = {
   id: "e1", name: "has-good", kind: "rule", config: { predicate: "" }, target: "", enabled: true, createdAt: "2026-07-07T00:00:00Z",
 } as unknown as EvaluatorRecord;
 const GUARD: MonitorRecord = {
-  id: "g1", evaluatorId: "e1", operator: "lt", threshold: 0.5, enabled: true, createdAt: "2026-07-07T00:00:00Z",
+  id: "g1", evaluatorId: "e1", operator: "lt", threshold: 0.5, enabled: true, severity: "warning", createdAt: "2026-07-07T00:00:00Z",
 } as unknown as MonitorRecord;
 
 function evaluatorDeps(): EvaluatorApiDeps {

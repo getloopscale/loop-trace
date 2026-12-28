@@ -132,12 +132,16 @@ export {
   evaluatorRecordSchema,
   evaluatorsListResponseSchema,
   monitorRecordSchema,
+  createdMonitorRecordSchema,
+  monitorDeliveriesResponseSchema,
   monitorsListResponseSchema,
   runResultResponseSchema,
   evaluatorRunJobResponseSchema,
   experimentRunsListResponseSchema,
   runCompareDeltasSchema,
   experimentCompareResponseSchema,
+  experimentRunItemsAcceptedResponseSchema,
+  experimentPairedComparisonResponseSchema,
   askCopilotResponseSchema,
   copilotFeedbackRecordSchema,
   replayResponseSchema,
@@ -149,6 +153,34 @@ export {
   type JudgeClient,
   type JudgeConfig,
 } from "./domain/evaluation/llm-judge.js";
+// Judge abstention and calibration against ground truth, and per-evaluator judge endpoints (#74).
+export { ABSTAIN_LABEL } from "./domain/evaluation/evaluator.js";
+export {
+  MAX_CALIBRATION_VERDICTS,
+  computeCalibration,
+  pairVerdicts,
+  promptHash,
+  calibrationRequestSchema,
+  calibrationRecordSchema,
+  calibrationsListResponseSchema,
+  type CalibrationFigures,
+  type CalibrationPair,
+  type CalibrationRecord,
+  type CalibrationRepository,
+  type CalibrationRequest,
+  type GroundTruthSource,
+  type LabelledRow,
+  type LabelMapping,
+  type NewCalibration,
+  type PairedBy,
+  type TruthResolution,
+} from "./domain/evaluation/calibration.js";
+export {
+  EvaluatorJudges,
+  parseJudgeEndpointPolicy,
+  type JudgeEndpoint,
+  type JudgeEndpointPolicy,
+} from "./domain/evaluation/judge-endpoint.js";
 export {
   parseJudgeConfig,
   parseEvalSweepHours,
@@ -184,9 +216,20 @@ export {
   mapPool,
   RUN_CONCURRENCY,
   type EngineDeps,
+  type MetricReferenceSource,
   type RunOptions,
   type RunHooks,
 } from "./domain/evaluation/evaluator-engine.js";
+// #77 — the built-in metric catalog an evaluator names instead of a prompt.
+export {
+  METRIC_NAMES,
+  metricDefinition,
+  metricCatalogView,
+  metricCatalogResponseSchema,
+  type MetricDefinition,
+  type MetricName,
+  type MetricCatalogResponse,
+} from "./domain/evaluation/metric-catalog.js";
 // M134 — auto-evaluation of new traces. The daemon lives in `packages/api`, so
 // these domain predicates must be reachable from the barrel (core never imports api).
 export { shouldSample } from "./domain/evaluation/should-sample.js";
@@ -223,6 +266,8 @@ export type {
   EvaluatorRepository,
   EvaluatorRecord,
   MonitorRecord,
+  CreatedMonitorRecord,
+  MonitorDeliveryRecord,
 } from "./domain/evaluation/evaluator-repository.js";
 // M131 B2/B3 — session-level Session Coherence evaluator + cached runner (reuses the M36 JudgeClient).
 export {
@@ -267,7 +312,12 @@ export {
   datasetItemSchema,
   datasetsResponseSchema,
   datasetDetailSchema,
+  datasetItemFieldsSchema,
+  datasetItemCreateBodySchema,
   DATASET_NAME_MAX,
+  DEFAULT_DATASET_SPLIT,
+  HELD_OUT_SPLIT,
+  type DatasetItemFields,
   type Dataset,
   type DatasetItem,
   type DatasetsResponse,
@@ -301,6 +351,16 @@ export {
   experimentRunItemSchema,
   runVariantSchema,
   RUN_STATUSES,
+  RUN_MODES,
+  itemOutcome,
+  externalItemResultsBodySchema,
+  externalResultToItem,
+  experimentRunCreateBodySchema,
+  runHeldOutRequestSchema,
+  EXTERNAL_RESULTS_PER_REQUEST,
+  type ExternalRunWrite,
+  type RunMode,
+  type RunHeldOut,
   type ExperimentRun,
   type ExperimentRunItem,
   type RunVariant,
@@ -316,6 +376,13 @@ export {
   type RunOutput,
   type RunDatasetItem,
 } from "./domain/evaluation/experiment-engine.js";
+export {
+  compareRunsPaired,
+  type PairedMargins,
+  type PairedRunComparison,
+  type PairedMetricComparison,
+} from "./domain/evaluation/paired-comparison.js";
+export { drawHeldOut, normalizeHeldOutSeed } from "./domain/evaluation/held-out-draw.js";
 // M32: agents catalog (derived).
 export {
   classifyAgentHealth,
@@ -340,6 +407,9 @@ export {
 export {
   computeTraceCost,
   resolveModelPrice,
+  readReportedCost,
+  REPORTED_COST_ATTRIBUTE,
+  type CostSource,
   type ModelPrice,
   type PriceTable,
   type ModelUsage,

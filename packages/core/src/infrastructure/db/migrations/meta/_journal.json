@@ -260,6 +260,55 @@
       "when": 1796688239057,
       "tag": "0036_span_links",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798462754778,
+      "tag": "0041_span_reported_cost",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1798463978268,
+      "tag": "0038_dataset_versions_and_splits",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1798463979268,
+      "tag": "0039_external_experiment_runs",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1798470000000,
+      "tag": "0042_monitor_webhooks",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1798470000001,
+      "tag": "0043_evaluator_calibrations",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1798470000002,
+      "tag": "0044_calibration_truth_resolution",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1798470000003,
+      "tag": "0045_verdict_prompt_hash",
+      "breakpoints": true
     }
   ]
 }
