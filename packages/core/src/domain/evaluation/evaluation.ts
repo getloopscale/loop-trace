@@ -3,7 +3,8 @@
  * OpenInference-style attributes: `eval.<name>.score` (number), `eval.<name>.label`
  * (string), `eval.<name>.explanation` (string). `<name>` is the evaluator (e.g.
  * `hallucination`). An eval counts when it has at least a score OR a label —
- * explanation alone is not a scored evaluation (ADR D1).
+ * explanation alone is not a scored evaluation (ADR D1). A score may be a number or the string
+ * of one, which is how OTLP/JSON sends an integer.
  *
  * `extractEvaluations` is PURE + TOTAL: it never throws. A non-number score, an
  * empty/missing evaluator name, or a non-`eval.` key is ignored — so a malformed
@@ -88,6 +89,16 @@ export type ScoresResponse = z.infer<typeof scoresResponseSchema>;
 // `eval.<name>.<field>` — name is a non-empty run of non-dot chars; field is whitelisted.
 const EVAL_KEY_RE = /^eval\.([^.]+)\.(score|label|explanation)$/;
 
+/**
+ * A score as a finite number. OTLP/JSON writes an `intValue` as a string, and ingest keeps it a
+ * string to hold all 64 bits, so `{intValue: "0"}` arrives here as `"0"`: the string of a finite
+ * number counts as that number, as a reported cost does (`readReportedCost`).
+ */
+function scoreOf(value: unknown): number | undefined {
+  const n = typeof value === "number" ? value : typeof value === "string" && value.trim() !== "" ? Number(value) : Number.NaN;
+  return Number.isFinite(n) ? n : undefined;
+}
+
 interface Draft {
   score?: number;
   label?: string;
@@ -112,8 +123,9 @@ export function extractEvaluations(
     const name = m[1]!;
     const field = m[2]!;
     const draft = drafts.get(name) ?? { keys: [] };
-    if (field === "score" && typeof value === "number" && Number.isFinite(value)) {
-      draft.score = value;
+    const score = field === "score" ? scoreOf(value) : undefined;
+    if (score !== undefined) {
+      draft.score = score;
       draft.keys.push(key);
     } else if (field === "label" && typeof value === "string") {
       draft.label = value;
