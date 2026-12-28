@@ -12,6 +12,7 @@
 import { z } from "zod";
 
 import { EVALUATOR_KINDS, MONITOR_OPERATORS, ruleConfigSchema, judgeConfigSchema } from "./evaluator.js";
+import { metricRecordConfigSchema } from "./metric-catalog.js";
 import { experimentRunSchema } from "./experiment.js";
 import { pairedRunComparisonSchema } from "./paired-comparison.js";
 import { MONITOR_SEVERITIES } from "./monitor-webhook.js";
@@ -57,6 +58,22 @@ export const evaluatorRecordSchema = z.discriminatedUnion("kind", [
       filter: z.array(z.unknown()).optional(),
       kind: z.literal(EVALUATOR_KINDS[1]), // "llm_judge"
       config: judgeConfigSchema,
+    })
+    .strict(),
+  z
+    .object({
+      id: z.string(),
+      createdAt: ISO,
+      name: z.string().regex(NAME_RE),
+      target: z.string(),
+      enabled: z.boolean(),
+      passLabel: z.string().optional(),
+      failLabel: z.string().optional(),
+      autoEnabled: z.boolean().optional(),
+      sampling: z.number().min(0).max(1).optional(),
+      filter: z.array(z.unknown()).optional(),
+      kind: z.literal(EVALUATOR_KINDS[2]), // "metric" (#77)
+      config: metricRecordConfigSchema,
     })
     .strict(),
 ]);

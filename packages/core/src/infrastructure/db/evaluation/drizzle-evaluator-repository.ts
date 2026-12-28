@@ -13,6 +13,7 @@ import { parsePoolConfig } from "../../../domain/evaluation/evaluator-config.js"
 import { NameConflictError, isUniqueViolation } from "../../../domain/errors.js";
 import { isUuid } from "../uuid.js";
 import type { Evaluator, Monitor, Verdict } from "../../../domain/evaluation/evaluator.js";
+import type { MetricReferenceSource } from "../../../domain/evaluation/evaluator-engine.js";
 import type {
   CreatedMonitorRecord,
   EvaluatorRepository,
@@ -20,7 +21,7 @@ import type {
   MonitorDeliveryRecord,
   MonitorRecord, MonitorBreachWindow } from "../../../domain/evaluation/evaluator-repository.js";
 import { generateWebhookSecret } from "../../../domain/evaluation/monitor-webhook.js";
-import { evaluatorCalibrations, evaluators, monitors, monitorWebhookDeliveries, spanEvaluations } from "../schema.js";
+import { datasetItems, evaluatorCalibrations, evaluators, monitors, monitorWebhookDeliveries, spanEvaluations } from "../schema.js";
 
 /** How many deliveries a monitor's history returns. */
 const DELIVERY_HISTORY_LIMIT = 100;
@@ -46,7 +47,7 @@ function toEvaluatorRecord(row: EvaluatorRow): EvaluatorRecord {
   // `config` is the kind-specific jsonb; the discriminated union is reconstructed.
   return {
     ...base,
-    kind: row.kind as "rule" | "llm_judge",
+    kind: row.kind as EvaluatorRecord["kind"],
     config: row.config,
   } as EvaluatorRecord;
 }
@@ -85,7 +86,7 @@ function toDeliveryRecord(row: DeliveryRow): MonitorDeliveryRecord {
   };
 }
 
-export class DrizzleEvaluatorRepository implements EvaluatorRepository {
+export class DrizzleEvaluatorRepository implements EvaluatorRepository, MetricReferenceSource {
   constructor(private readonly db: NodePgDatabase) {}
 
   async createEvaluator(
@@ -358,6 +359,7 @@ export class DrizzleEvaluatorRepository implements EvaluatorRepository {
         score: verdict.score ?? null,
         label: verdict.label ?? null,
         explanation: verdict.explanation ?? null,
+        promptHash: verdict.promptHash ?? null,
       })
       .onConflictDoUpdate({
         target: [
@@ -369,6 +371,7 @@ export class DrizzleEvaluatorRepository implements EvaluatorRepository {
           score: verdict.score ?? null,
           label: verdict.label ?? null,
           explanation: verdict.explanation ?? null,
+          promptHash: verdict.promptHash ?? null,
           // A verdict written again is a new evaluation: rate monitors and webhooks read this.
           evaluatedAt: sql`now()`,
         },
@@ -442,6 +445,29 @@ export class DrizzleEvaluatorRepository implements EvaluatorRepository {
       // Absence is "nothing was evaluated", NOT "nothing breached".
       hasData: evaluatedCount > 0,
     };
+  }
+
+  /**
+   * The `expected` of the newest dataset item in the workspace whose source is the trace (#77), in
+   * `datasetId` only when it is given. An item without `expected`, or a `datasetId` that is not a
+   * uuid, reads as none.
+   */
+  async expectedFor(workspaceId: string, traceId: string, datasetId?: string): Promise<unknown> {
+    if (datasetId !== undefined && !isUuid(datasetId)) return undefined;
+    const rows = await this.db
+      .select({ expected: datasetItems.expected })
+      .from(datasetItems)
+      .where(
+        and(
+          eq(datasetItems.workspaceId, workspaceId),
+          eq(datasetItems.traceId, traceId),
+          sql`${datasetItems.expected} IS NOT NULL`,
+          ...(datasetId !== undefined ? [eq(datasetItems.datasetId, datasetId)] : []),
+        ),
+      )
+      .orderBy(desc(datasetItems.createdAt), desc(datasetItems.id))
+      .limit(1);
+    return rows[0]?.expected ?? undefined;
   }
 
   async listBreachingTraces(

@@ -8,7 +8,7 @@
  */
 import { z } from "zod";
 
-import { ABSTAIN_LABEL, type Verdict } from "./evaluator.js";
+import { ABSTAIN_LABEL, type JudgeClient, type Verdict } from "./evaluator.js";
 import {
   ChatError,
   openaiChatCompletion,
@@ -23,11 +23,7 @@ export class JudgeError extends Error {
   }
 }
 
-/** The seam the engine depends on (DIP — real impl or a test stub). */
-export interface JudgeClient {
-  /** Returns a Verdict or THROWS JudgeError. */
-  judge(prompt: string, spanIO: string): Promise<Verdict>;
-}
+export type { JudgeClient };
 
 const MAX_SPAN_IO_BYTES = 8 * 1024; // bound the prompt (cost/latency)
 

@@ -163,6 +163,8 @@ export async function bootstrap(
     spanRepo: repo,
     judge,
     judges,
+    // #77: a metric evaluator reads its reference from the dataset items of the workspace.
+    references: evaluatorRepo,
     backfillMax: parseBackfillMax(process.env),
   };
   const copilotLimiter = new RateLimiter(parseCopilotRpm(process.env));

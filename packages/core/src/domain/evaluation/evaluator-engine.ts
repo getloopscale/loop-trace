@@ -9,12 +9,17 @@
 import {
   evaluateRule,
   spanMatchesPredicate,
+  type Evaluator,
   type RunResult,
+  type Verdict,
 } from "./evaluator.js";
 import type { EvaluatorRecord, EvaluatorRepository } from "./evaluator-repository.js";
 import type { JudgeClient } from "./llm-judge.js";
 import { JudgeError } from "./llm-judge.js";
 import { resolveJudge, type EvaluatorJudges } from "./judge-endpoint.js";
+import { DEFAULT_METRIC_THRESHOLD, evaluateMetric, metricDefinition, readsReference, type MetricOutcome } from "./metric-catalog.js";
+import { metricInputs } from "./metric-inputs.js";
+import { promptHash } from "./prompt-hash.js";
 import { DEFAULT_WORKSPACE_ID } from "../principal.js";
 import type { Span } from "../observability/span.js";
 import type { SpanRepository, TraceTreeNode } from "../observability/span-repository.js";
@@ -29,8 +34,22 @@ export interface EngineDeps {
    * per span with the reason, and evaluators without an endpoint use `judge` as before.
    */
   judges?: EvaluatorJudges;
+  /**
+   * Where a `metric` evaluator reads its reference (#77). Absent: a metric that reads one fails
+   * closed per span with the reason, and the others score as usual.
+   */
+  references?: MetricReferenceSource;
   /** Per-backfill trace cap (D7). */
   backfillMax: number;
+}
+
+/** The reference a metric reads: the `expected` of a dataset item whose source is the trace. */
+export interface MetricReferenceSource {
+  /**
+   * The `expected` of the newest item in the workspace whose source is the trace, in `datasetId`
+   * only when it is given, or undefined when there is no such item or it has no `expected`.
+   */
+  expectedFor(workspaceId: string, traceId: string, datasetId?: string): Promise<unknown>;
 }
 
 export interface RunOptions {
@@ -41,12 +60,14 @@ export interface RunOptions {
 interface FlatSpan {
   span: Span;
   hasChildren: boolean;
+  /** The span with its subtree, which a metric reads its tool calls and contexts from. */
+  node: TraceTreeNode;
 }
 
 /** Flatten a trace tree into spans + a hasChildren flag (for kind derivation). */
 function flatten(node: TraceTreeNode, out: FlatSpan[]): void {
   const { children, ...rest } = node;
-  out.push({ span: rest as Span, hasChildren: children.length > 0 });
+  out.push({ span: rest as Span, hasChildren: children.length > 0, node });
   for (const c of children) flatten(c, out);
 }
 
@@ -157,9 +178,23 @@ export async function runEvaluator(
   result.total = targets.length;
 
   // Phase B — score with bounded concurrency (rule = serial/CPU; llm_judge = pooled I/O).
-  const concurrency = ev.kind === "llm_judge" ? hooks.concurrency ?? RUN_CONCURRENCY : 1;
-  await mapPool(targets, concurrency, async ({ span, hasChildren }) => {
-    if (ev.kind === "rule") {
+  const calls = ev.kind === "llm_judge" || (ev.kind === "metric" && metricDefinition(ev.config.metric)?.method === "llm");
+  const concurrency = calls ? hooks.concurrency ?? RUN_CONCURRENCY : 1;
+  await mapPool(targets, concurrency, async ({ span, hasChildren, node }) => {
+    if (ev.kind === "metric") {
+      // A failed reference read is that span's error, like a judge failure: the run goes on.
+      const outcome = await scoreMetric(ev, node, workspaceId, deps).catch(
+        (err: unknown): MetricOutcome => ({ kind: "error", reason: err instanceof Error ? err.message : String(err) }),
+      );
+      if (outcome.kind === "verdict") {
+        await deps.evaluatorRepo.writeVerdict(workspaceId, span, ev.name, outcome.verdict);
+        result.written += 1;
+      } else if (outcome.kind === "skipped") {
+        result.skipped += 1;
+      } else {
+        result.errors.push({ spanId: span.spanId, reason: outcome.reason });
+      }
+    } else if (ev.kind === "rule") {
       const verdict = evaluateRule(ev, span, hasChildren);
       await deps.evaluatorRepo.writeVerdict(workspaceId, span, ev.name, verdict);
       result.written += 1;
@@ -173,7 +208,8 @@ export async function runEvaluator(
         result.skipped += 1; // EC-8: nothing to judge
       } else {
         try {
-          const verdict = await judge.judge(ev.config.prompt, io);
+          const judged = await judge.judge(ev.config.prompt, io);
+          const verdict: Verdict = { ...judged, promptHash: promptHash(ev.config.prompt) };
           await deps.evaluatorRepo.writeVerdict(workspaceId, span, ev.name, verdict);
           result.written += 1;
         } catch (err) {
@@ -187,6 +223,48 @@ export async function runEvaluator(
   });
 
   return result;
+}
+
+/**
+ * Score one target span with a `metric` evaluator. The stored version must be the catalog's, the
+ * reference is read only for a metric that needs one, and an LLM metric goes to the evaluator's
+ * judge exactly as an `llm_judge` does. Rejects only when the reference read fails.
+ */
+async function scoreMetric(
+  ev: Extract<Evaluator, { kind: "metric" }>,
+  node: TraceTreeNode,
+  workspaceId: string,
+  deps: EngineDeps,
+): Promise<MetricOutcome> {
+  const config = ev.config;
+  const def = metricDefinition(config.metric);
+  if (def === undefined) return { kind: "error", reason: `metric ${config.metric} is not in the catalog` };
+  if (def.version !== config.version) {
+    return {
+      kind: "error",
+      reason: `metric ${def.name} version ${config.version} is not in the catalog, which has version ${def.version}`,
+    };
+  }
+  let expected: unknown;
+  if (readsReference(def)) {
+    if (deps.references === undefined) return { kind: "error", reason: "dataset references are not available on this server" };
+    expected = await deps.references.expectedFor(workspaceId, node.traceId, config.datasetId);
+    if (expected === undefined) {
+      return { kind: "skipped", reason: `${def.name} reads a reference, and the trace is the source of no dataset item with expected` };
+    }
+  }
+  const read = metricInputs(node, expected);
+  if ("error" in read) return { kind: "error", reason: read.error };
+  const judge =
+    def.method === "llm"
+      ? resolveJudge(deps.judge, deps.judges, { prompt: def.prompt ?? "", model: config.model ?? "", endpoint: config.endpoint })
+      : null;
+  return evaluateMetric(def, read.inputs, {
+    judge,
+    threshold: config.threshold ?? DEFAULT_METRIC_THRESHOLD,
+    passLabel: ev.passLabel ?? "pass",
+    failLabel: ev.failLabel ?? "fail",
+  });
 }
 
 /** Run every ENABLED evaluator over recent traces (the opt-in periodic sweep, D5). */

@@ -12,6 +12,7 @@ import {
   calibrationRequestSchema,
   calibrationsListResponseSchema,
   computeCalibration,
+  metricDefinition,
   pairVerdicts,
   promptHash,
   zodFieldErrors,
@@ -24,10 +25,18 @@ import type { EvaluatorApiDeps } from "./evaluators.js";
 /** The annotator a calibration against annotations reads when the request names none. */
 const DEFAULT_ANNOTATOR = "HUMAN";
 
+/** The prompt the evaluator's judge is given: its own, or its LLM metric's (#77). Null when it calls no judge. */
+function judgePromptOf(ev: EvaluatorRecord): string | null {
+  if (ev.kind === "llm_judge") return ev.config.prompt;
+  if (ev.kind === "metric") return metricDefinition(ev.config.metric)?.prompt ?? null;
+  return null;
+}
+
 function judgeModelOf(ev: EvaluatorRecord, deps: EvaluatorApiDeps): string | null {
-  if (ev.kind !== "llm_judge") return null;
-  if (deps.engine.judges !== undefined) return deps.engine.judges.modelFor(ev.config);
-  return ev.config.endpoint !== undefined ? ev.config.model : null;
+  if (ev.kind === "rule" || judgePromptOf(ev) === null) return null;
+  const target = { prompt: "", model: ev.config.model ?? "", endpoint: ev.config.endpoint };
+  if (deps.engine.judges !== undefined) return deps.engine.judges.modelFor(target);
+  return ev.config.endpoint !== undefined ? target.model : null;
 }
 
 export async function createCalibrationHandler(c: Context, deps: EvaluatorApiDeps): Promise<Response> {
@@ -72,6 +81,7 @@ export async function createCalibrationHandler(c: Context, deps: EvaluatorApiDep
     req.truthResolution,
   );
   const figures = computeCalibration(pairs);
+  const judgePrompt = judgePromptOf(ev);
   const record = await deps.calibrations.saveCalibration(ws, {
     evaluatorId: ev.id,
     evaluatorName: ev.name,
@@ -82,7 +92,7 @@ export async function createCalibrationHandler(c: Context, deps: EvaluatorApiDep
     judgeLabels,
     truthResolution: req.truthResolution,
     judgeModel: judgeModelOf(ev, deps),
-    promptHash: ev.kind === "llm_judge" ? promptHash(ev.config.prompt) : null,
+    promptHash: judgePrompt !== null ? promptHash(judgePrompt) : null,
     ...figures,
     excluded,
     pairedBy,

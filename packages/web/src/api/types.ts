@@ -288,7 +288,8 @@ export interface EvaluatorsResponse {
 export interface EvaluatorRecordDTO {
   id: string;
   name: string;
-  kind: "rule" | "llm_judge";
+  // `metric` names a built-in metric (#77); the page lists it, and creates only the other two.
+  kind: "rule" | "llm_judge" | "metric";
   target: string;
   config: unknown;
   enabled: boolean;

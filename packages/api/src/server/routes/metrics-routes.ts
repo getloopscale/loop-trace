@@ -16,6 +16,8 @@ import {
   evaluatorsResponseSchema,
   scoresResponseSchema,
   spanFacetsResponseSchema,
+  metricCatalogResponseSchema,
+  metricCatalogView,
   isValidAttrKey,
   apiError,
 } from "@looptrace/core";
@@ -64,6 +66,12 @@ export function registerMetricsRoutes(app: Hono, repo: AggregateRepository): voi
     );
     return c.json(observabilityResponseSchema.parse(obs), 200);
   });
+
+  // #77: the built-in metrics an evaluator may name. The catalog is the server's, the same for every
+  // workspace, so it reads nothing of the Principal's workspace; the scope guard still runs against it.
+  app.get("/v1/metrics/catalog", requireScopeOnPrincipal("observability:read"), (c) =>
+    c.json(metricCatalogResponseSchema.parse(metricCatalogView()), 200),
+  );
 
   app.get("/v1/metrics/evaluators", requireScopeOnPrincipal("observability:read"), async (c) => {
     // M26: per-evaluator aggregate (Online Evaluators cards). Range validated at the

@@ -4,6 +4,7 @@
  * (M26 read-path lights up automatically). Two kinds behind a seam:
  *  - `rule` — a deterministic predicate reusing the M30 span-query DSL (no new DSL, D3).
  *  - `llm_judge` — a configurable OpenAI-compatible judge (see `llm-judge.ts`, D4).
+ *  - `metric` — a named metric of the built-in catalog (see `metric-catalog.ts`, #77).
  *
  * This module owns the PURE pieces (types, schemas, `evaluateRule`, `evaluateMonitor`,
  * `validatePredicate`); the run engine (`evaluator-engine.ts`) and the judge client
@@ -13,18 +14,17 @@
 import { z } from "zod";
 
 import { judgeEndpointSchema } from "./judge-endpoint-schema.js";
+import { metricConfigSchema } from "./metric-catalog.js";
 import { parseSpanQuery, type SpanClause } from "../observability/span-query.js";
 import type { Span } from "../observability/span.js";
 import { MONITOR_SEVERITIES, parseWebhookSecret } from "./monitor-webhook.js";
 
-/**
- * The label a judge answers when it cannot tell (#74). Stored like any verdict, it counts in no
- * pass rate and in no calibration figure but the abstention rate.
- */
-export const ABSTAIN_LABEL = "abstain";
+import { ABSTAIN_LABEL, type JudgeClient, type Verdict } from "./verdict.js";
 
-/** The evaluator seam (grill Q1). */
-export const EVALUATOR_KINDS = ["rule", "llm_judge"] as const;
+export { ABSTAIN_LABEL, type JudgeClient, type Verdict };
+
+/** The evaluator seam (grill Q1). `metric` names a metric of the built-in catalog (#77). */
+export const EVALUATOR_KINDS = ["rule", "llm_judge", "metric"] as const;
 export type EvaluatorKind = (typeof EVALUATOR_KINDS)[number];
 
 /** Monitor threshold operators (grill Q4). */
@@ -39,13 +39,6 @@ export const MONITOR_OPERATORS = [
 export type MonitorOperator = (typeof MONITOR_OPERATORS)[number];
 
 const NAME_RE = /^[a-z0-9_-]{1,64}$/;
-
-/** A verdict — exactly the shape `span_evaluations` stores (minus `name`). */
-export interface Verdict {
-  score?: number;
-  label?: string;
-  explanation?: string;
-}
 
 /** rule config = a span-query predicate (empty string = match-all, see EC-1). */
 export const ruleConfigSchema = z
@@ -84,6 +77,7 @@ export const evaluatorSchema = z
     z.discriminatedUnion("kind", [
       z.object({ kind: z.literal("rule"), config: ruleConfigSchema }),
       z.object({ kind: z.literal("llm_judge"), config: judgeConfigSchema }),
+      z.object({ kind: z.literal("metric"), config: metricConfigSchema }),
     ]),
   );
 

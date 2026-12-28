@@ -16,7 +16,6 @@
  *
  * Everything here is pure. The repository reads the rows, this module decides.
  */
-import { createHash } from "node:crypto";
 
 import { z } from "zod";
 
@@ -279,9 +278,7 @@ export function pairVerdicts(
 }
 
 /** The hash a calibration records of the judge's prompt, so two runs say whether they judged alike. */
-export function promptHash(prompt: string): string {
-  return `sha256:${createHash("sha256").update(prompt, "utf8").digest("hex")}`;
-}
+export { promptHash } from "./prompt-hash.js";
 
 const labelList = z.array(z.string().min(1).max(256)).min(1).max(32);
 
