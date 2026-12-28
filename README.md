@@ -17,10 +17,11 @@ You need Docker and Node ≥ 20 (with `pnpm`).
 ```bash
 git clone https://github.com/getloopscale/loop-trace.git
 cd looptrace
+echo "LOOPTRACE_PG_PASSWORD=$(openssl rand -hex 24)" > .env
 docker compose up -d
 ```
 
-`docker compose up` brings up Postgres + the API, applies the database
+Compose refuses to start without `LOOPTRACE_PG_PASSWORD`. `docker compose up` brings up Postgres + the API, applies the database
 migrations on boot, and serves the Trace Explorer UI from the API at the same
 origin. Open **http://localhost:4318** — the UI is there, ready and empty.
 
@@ -141,8 +142,11 @@ for one release; `/v1/monitors*` is canonical.
 | `LOOPTRACE_PLATFORM_ADMIN_BOOTSTRAP` | (unset: no bootstrap token) | Bootstrap admin token for `/v1/admin/keys`. A bearer that matches it exactly passes the `observability:admin` check, so it can mint the first admin key. It opens only the admin routes, not the data plane. Blank values are ignored. Treat it as a secret and keep it long and random |
 | `LOOPTRACE_PORT` | `4318` | Port the API + UI listen on |
 | `LOOPTRACE_WEB_DIST` | `packages/web/dist` | CWD-relative path to the built UI bundle |
+| `LOOPTRACE_PG_PASSWORD` | (required by compose) | Postgres password in compose. It goes into the API's connection URI, so keep it URL-safe |
 | `LOOPTRACE_PG_PORT` | `5432` | Host port mapped to Postgres in compose |
+| `LOOPTRACE_PG_BIND` | `127.0.0.1` | Host address compose publishes Postgres on. `0.0.0.0` publishes it on every interface |
 | `LOOPTRACE_API_PORT` | `4318` | Host port mapped to the API in compose |
+| `LOOPTRACE_API_BIND` | `127.0.0.1` | Host address compose publishes the API on. `0.0.0.0` publishes it on every interface |
 
 ## V1 ship criterion
 

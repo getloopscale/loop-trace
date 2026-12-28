@@ -13,7 +13,12 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `docker-compose.yaml` passes `LOOPTRACE_JUDGE_MODEL` and `LOOPTRACE_JUDGE_TEMPERATURE` to the API, so `llm_judge` evaluators work in a compose deploy. Before, the API never saw a judge model and every `llm_judge` evaluator was off. (#70)
 - With a judge model that takes only its default temperature, such as OpenAI's `gpt-6-luna`, the copilot no longer answers `COPILOT_UNAVAILABLE` and judged experiments no longer fail: the provider had refused every call with 400 `unsupported_value`. (#68)
+
+### Security
+
+- `docker-compose.yaml` publishes Postgres and the API on `127.0.0.1` only. Set `LOOPTRACE_PG_BIND` or `LOOPTRACE_API_BIND` to `0.0.0.0` to publish one on every interface. The database password no longer defaults to `looptrace`: compose refuses to start until `LOOPTRACE_PG_PASSWORD` is set. A host that kept the old default needs `LOOPTRACE_PG_PASSWORD=looptrace` in its `.env` (or the password its database was created with). `docker-compose.edge.yaml` publishes its ports on `127.0.0.1` too. (#70)
 
 ## [0.71.0] - 2026-12-23
 
