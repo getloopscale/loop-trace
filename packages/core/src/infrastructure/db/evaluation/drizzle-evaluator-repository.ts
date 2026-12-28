@@ -4,7 +4,7 @@
  * the workspace-leading `(workspace_id, span_id, name)` unique so re-runs are
  * idempotent (D2/D6); deleting an evaluator cascades its monitors in one tx (EC-4).
  */
-import { and, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import pg from "pg";
 
@@ -14,10 +14,16 @@ import { NameConflictError, isUniqueViolation } from "../../../domain/errors.js"
 import { isUuid } from "../uuid.js";
 import type { Evaluator, Monitor, Verdict } from "../../../domain/evaluation/evaluator.js";
 import type {
+  CreatedMonitorRecord,
   EvaluatorRepository,
   EvaluatorRecord,
+  MonitorDeliveryRecord,
   MonitorRecord, MonitorBreachWindow } from "../../../domain/evaluation/evaluator-repository.js";
-import { evaluators, monitors, spanEvaluations } from "../schema.js";
+import { generateWebhookSecret } from "../../../domain/evaluation/monitor-webhook.js";
+import { evaluators, monitors, monitorWebhookDeliveries, spanEvaluations } from "../schema.js";
+
+/** How many deliveries a monitor's history returns. */
+const DELIVERY_HISTORY_LIMIT = 100;
 
 type EvaluatorRow = typeof evaluators.$inferSelect;
 type MonitorRow = typeof monitors.$inferSelect;
@@ -52,8 +58,30 @@ function toGuardRecord(row: MonitorRow): MonitorRecord {
     operator: row.operator as MonitorRecord["operator"],
     enabled: row.enabled === 1,
     createdAt: row.createdAt.toISOString(),
+    severity: row.severity as MonitorRecord["severity"],
     ...(row.threshold != null ? { threshold: row.threshold } : {}),
     ...(row.labelValue != null ? { labelValue: row.labelValue } : {}),
+    ...(row.windowSize != null ? { windowSize: row.windowSize } : {}),
+    ...(row.rateThreshold != null ? { rateThreshold: row.rateThreshold } : {}),
+    // The secret is deliberately not read back: it leaves the server only in the create response.
+    ...(row.webhookUrl != null ? { webhookUrl: row.webhookUrl } : {}),
+  };
+}
+
+type DeliveryRow = typeof monitorWebhookDeliveries.$inferSelect;
+
+function toDeliveryRecord(row: DeliveryRow): MonitorDeliveryRecord {
+  const pending = row.status === "pending" || row.status === "delivering";
+  return {
+    id: row.id,
+    eventType: row.eventType,
+    status: row.status as MonitorDeliveryRecord["status"],
+    attempts: row.attempts,
+    createdAt: row.createdAt.toISOString(),
+    ...(row.lastResponseStatus != null ? { lastResponseStatus: row.lastResponseStatus } : {}),
+    ...(row.lastError != null ? { lastError: row.lastError } : {}),
+    ...(pending ? { nextAttemptAt: row.nextAttemptAt.toISOString() } : {}),
+    ...(row.completedAt != null ? { completedAt: row.completedAt.toISOString() } : {}),
   };
 }
 
@@ -173,6 +201,12 @@ export class DrizzleEvaluatorRepository implements EvaluatorRepository {
     // EC-4: cascade — drop the evaluator's monitors in the SAME transaction so no
     // orphan monitor survives (monitors have no DB FK, like every table here).
     await this.db.transaction(async (tx) => {
+      await tx.execute(sql`
+        DELETE FROM monitor_webhook_deliveries d
+        USING monitors m
+        WHERE d.monitor_id = m.id AND d.workspace_id = m.workspace_id
+          AND m.evaluator_id = ${id} AND m.workspace_id = ${workspaceId}
+      `);
       await tx
         .delete(monitors)
         .where(
@@ -189,7 +223,20 @@ export class DrizzleEvaluatorRepository implements EvaluatorRepository {
   async createMonitor(
     guard: Monitor,
     workspaceId: string = DEFAULT_WORKSPACE_ID,
-  ): Promise<MonitorRecord> {
+  ): Promise<CreatedMonitorRecord> {
+    // Create-or-update on the dedup key, like evaluators: posting the same monitor again
+    // replaces its window, severity and webhook. A new webhook without a secret gets a
+    // generated one; posting the same URL again without a secret keeps the secret it has.
+    const webhookUrl = guard.webhookUrl ?? null;
+    const webhookSecret = webhookUrl === null ? null : (guard.webhookSecret ?? generateWebhookSecret());
+    const config = {
+      enabled: guard.enabled ? 1 : 0,
+      severity: guard.severity,
+      windowSize: guard.windowSize ?? null,
+      rateThreshold: guard.rateThreshold ?? null,
+      webhookUrl,
+      webhookSecret,
+    };
     const rows = await this.db
       .insert(monitors)
       .values({
@@ -198,7 +245,8 @@ export class DrizzleEvaluatorRepository implements EvaluatorRepository {
         operator: guard.operator,
         threshold: guard.threshold ?? null,
         labelValue: guard.labelValue ?? null,
-        enabled: guard.enabled ? 1 : 0,
+        ...config,
+        webhookArmedAt: webhookUrl === null ? null : sql`now()`,
       })
       .onConflictDoUpdate({
         target: [
@@ -208,10 +256,31 @@ export class DrizzleEvaluatorRepository implements EvaluatorRepository {
           monitors.threshold,
           monitors.labelValue,
         ],
-        set: { enabled: guard.enabled ? 1 : 0 },
+        set: {
+          ...config,
+          webhookSecret: guard.webhookSecret !== undefined || webhookUrl === null
+            ? webhookSecret
+            : sql`CASE
+                WHEN ${monitors.webhookUrl} IS NOT DISTINCT FROM excluded.webhook_url
+                 AND ${monitors.webhookSecret} IS NOT NULL
+                THEN ${monitors.webhookSecret} ELSE excluded.webhook_secret END`,
+          // Verdicts written before the URL was set never notify, so a changed URL is armed
+          // again from now. A changed window starts its breach state over.
+          webhookArmedAt: sql`CASE
+            WHEN excluded.webhook_url IS NULL THEN NULL
+            WHEN ${monitors.webhookUrl} IS NOT DISTINCT FROM excluded.webhook_url THEN ${monitors.webhookArmedAt}
+            ELSE now() END`,
+          alertState: sql`CASE
+            WHEN ${monitors.windowSize} IS NOT DISTINCT FROM excluded.window_size
+             AND ${monitors.rateThreshold} IS NOT DISTINCT FROM excluded.rate_threshold
+            THEN ${monitors.alertState} ELSE 'ok' END`,
+        },
       })
       .returning();
-    return toGuardRecord(rows[0]!);
+    const row = rows[0]!;
+    // Returned only when this call set it: a secret kept from before is never shown again.
+    const setNow = webhookSecret !== null && row.webhookSecret === webhookSecret;
+    return { ...toGuardRecord(row), ...(setNow ? { webhookSecret } : {}) };
   }
 
   async listMonitors(
@@ -229,9 +298,42 @@ export class DrizzleEvaluatorRepository implements EvaluatorRepository {
     workspaceId: string = DEFAULT_WORKSPACE_ID,
   ): Promise<void> {
     if (!isUuid(id)) return; // non-uuid path param → no-op (204 idempotent), not a 500 (22P02) — Rule 8
-    await this.db
-      .delete(monitors)
-      .where(and(eq(monitors.id, id), eq(monitors.workspaceId, workspaceId)));
+    await this.db.transaction(async (tx) => {
+      // The pending deliveries go with the monitor, so nothing is sent for a monitor that is gone.
+      await tx
+        .delete(monitorWebhookDeliveries)
+        .where(
+          and(eq(monitorWebhookDeliveries.monitorId, id), eq(monitorWebhookDeliveries.workspaceId, workspaceId)),
+        );
+      await tx
+        .delete(monitors)
+        .where(and(eq(monitors.id, id), eq(monitors.workspaceId, workspaceId)));
+    });
+  }
+
+  async listMonitorDeliveries(
+    monitorId: string,
+    workspaceId: string = DEFAULT_WORKSPACE_ID,
+  ): Promise<MonitorDeliveryRecord[] | null> {
+    if (!isUuid(monitorId)) return null;
+    const found = await this.db
+      .select({ id: monitors.id })
+      .from(monitors)
+      .where(and(eq(monitors.id, monitorId), eq(monitors.workspaceId, workspaceId)))
+      .limit(1);
+    if (found.length === 0) return null;
+    const rows = await this.db
+      .select()
+      .from(monitorWebhookDeliveries)
+      .where(
+        and(
+          eq(monitorWebhookDeliveries.monitorId, monitorId),
+          eq(monitorWebhookDeliveries.workspaceId, workspaceId),
+        ),
+      )
+      .orderBy(desc(monitorWebhookDeliveries.createdAt))
+      .limit(DELIVERY_HISTORY_LIMIT);
+    return rows.map(toDeliveryRecord);
   }
 
   async writeVerdict(
@@ -261,6 +363,8 @@ export class DrizzleEvaluatorRepository implements EvaluatorRepository {
           score: verdict.score ?? null,
           label: verdict.label ?? null,
           explanation: verdict.explanation ?? null,
+          // A verdict written again is a new evaluation: rate monitors and webhooks read this.
+          evaluatedAt: sql`now()`,
         },
       });
   }

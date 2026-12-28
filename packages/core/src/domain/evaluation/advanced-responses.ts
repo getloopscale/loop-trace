@@ -14,6 +14,7 @@ import { z } from "zod";
 import { EVALUATOR_KINDS, MONITOR_OPERATORS, ruleConfigSchema, judgeConfigSchema } from "./evaluator.js";
 import { experimentRunSchema } from "./experiment.js";
 import { pairedRunComparisonSchema } from "./paired-comparison.js";
+import { MONITOR_SEVERITIES } from "./monitor-webhook.js";
 
 const NAME_RE = /^[a-z0-9_-]{1,64}$/;
 const ISO = z.string();
@@ -71,6 +72,35 @@ export const monitorRecordSchema = z
     threshold: z.number().optional(),
     labelValue: z.string().optional(),
     enabled: z.boolean(),
+    severity: z.enum(MONITOR_SEVERITIES),
+    windowSize: z.number().int().optional(),
+    rateThreshold: z.number().optional(),
+    webhookUrl: z.string().optional(),
+  })
+  .strict();
+/**
+ * What creating a monitor returns: the record and, when this call set it, the webhook secret.
+ * This is the only response that ever carries the secret.
+ */
+export const createdMonitorRecordSchema = monitorRecordSchema.extend({ webhookSecret: z.string().optional() }).strict();
+/** A monitor's webhook deliveries, newest first. `id` is the `webhook-id` header of every try. */
+export const monitorDeliveriesResponseSchema = z
+  .object({
+    deliveries: z.array(
+      z
+        .object({
+          id: z.string(),
+          eventType: z.string(),
+          status: z.enum(["pending", "delivering", "delivered", "failed"]),
+          attempts: z.number().int(),
+          lastResponseStatus: z.number().int().optional(),
+          lastError: z.string().optional(),
+          nextAttemptAt: ISO.optional(),
+          createdAt: ISO,
+          completedAt: ISO.optional(),
+        })
+        .strict(),
+    ),
   })
   .strict();
 /**

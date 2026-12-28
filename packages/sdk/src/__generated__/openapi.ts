@@ -3306,6 +3306,41 @@ export interface components {
             threshold?: number;
             labelValue?: string;
             enabled: boolean;
+            /** @enum {string} */
+            severity: "info" | "warning" | "critical";
+            windowSize?: number;
+            rateThreshold?: number;
+            webhookUrl?: string;
+        };
+        CreatedMonitorRecord: {
+            id: string;
+            createdAt: string;
+            evaluatorId: string;
+            /** @enum {string} */
+            operator: "lt" | "lte" | "gt" | "gte" | "eq" | "label_eq";
+            threshold?: number;
+            labelValue?: string;
+            enabled: boolean;
+            /** @enum {string} */
+            severity: "info" | "warning" | "critical";
+            windowSize?: number;
+            rateThreshold?: number;
+            webhookUrl?: string;
+            webhookSecret?: string;
+        };
+        MonitorDeliveriesResponse: {
+            deliveries: {
+                id: string;
+                eventType: string;
+                /** @enum {string} */
+                status: "pending" | "delivering" | "delivered" | "failed";
+                attempts: number;
+                lastResponseStatus?: number;
+                lastError?: string;
+                nextAttemptAt?: string;
+                createdAt: string;
+                completedAt?: string;
+            }[];
         };
         GuardsListResponse: {
             monitors: {
@@ -3317,6 +3352,11 @@ export interface components {
                 threshold?: number;
                 labelValue?: string;
                 enabled: boolean;
+                /** @enum {string} */
+                severity: "info" | "warning" | "critical";
+                windowSize?: number;
+                rateThreshold?: number;
+                webhookUrl?: string;
             }[];
             guards: {
                 id: string;
@@ -3327,6 +3367,11 @@ export interface components {
                 threshold?: number;
                 labelValue?: string;
                 enabled: boolean;
+                /** @enum {string} */
+                severity: "info" | "warning" | "critical";
+                windowSize?: number;
+                rateThreshold?: number;
+                webhookUrl?: string;
             }[];
         };
         RunResultResponse: {

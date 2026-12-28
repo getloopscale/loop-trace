@@ -132,6 +132,8 @@ export {
   evaluatorRecordSchema,
   evaluatorsListResponseSchema,
   monitorRecordSchema,
+  createdMonitorRecordSchema,
+  monitorDeliveriesResponseSchema,
   monitorsListResponseSchema,
   runResultResponseSchema,
   evaluatorRunJobResponseSchema,
@@ -225,6 +227,8 @@ export type {
   EvaluatorRepository,
   EvaluatorRecord,
   MonitorRecord,
+  CreatedMonitorRecord,
+  MonitorDeliveryRecord,
 } from "./domain/evaluation/evaluator-repository.js";
 // M131 B2/B3 — session-level Session Coherence evaluator + cached runner (reuses the M36 JudgeClient).
 export {

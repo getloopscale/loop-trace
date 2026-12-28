@@ -21,6 +21,7 @@ import {
   deleteMonitorHandler,
   monitorBreachesHandler,
   monitorBreachWindowHandler,
+  monitorDeliveriesHandler,
 } from "../handlers/evaluators.js";
 // M118 (D1) — pre-parse bodyLimit 413 caps on every buffering write route (reuse each route's cap).
 import { bodyLimit413, EVALUATOR_MAX_BYTES } from "../body-caps.js";
@@ -55,6 +56,7 @@ export function registerEvaluatorRoutes(app: Hono, evaluators?: EvaluatorApiDeps
       ["delete", "/:id", requireScopeOnPrincipal("observability:delete"), (c) => deleteMonitorHandler(c, ev)],
       ["get", "/:id/breaches", requireScopeOnPrincipal("observability:read"), (c) => monitorBreachesHandler(c, ev)],
       ["get", "/:id/breach-window", requireScopeOnPrincipal("observability:read"), (c) => monitorBreachWindowHandler(c, ev)],
+      ["get", "/:id/deliveries", requireScopeOnPrincipal("observability:read"), (c) => monitorDeliveriesHandler(c, ev)],
     ];
     // Both prefixes iterate the SAME table, so a route added to one is added to both by
     // construction. A half-aliased surface is worse than none: a consumer's GET keeps working

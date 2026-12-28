@@ -196,9 +196,22 @@ export interface MonitorBody {
   threshold?: number;
   labelValue?: string;
   enabled?: boolean;
+  severity?: "info" | "warning" | "critical";
+  /** With `rateThreshold`: breach when that share of the last `windowSize` evaluated traces breaches. */
+  windowSize?: number;
+  rateThreshold?: number;
+  /** Deliver each breach as a Standard Webhooks signed POST to this URL. */
+  webhookUrl?: string;
+  /** A `whsec_` secret to sign with; generated when omitted and returned only on create. */
+  webhookSecret?: string;
 }
-/** A stored guard (`enabled` is always emitted by the engine). */
-export type MonitorRecord = MonitorBody & { id: string; createdAt: string; enabled: boolean };
+/** A stored guard (`enabled` is always emitted by the engine). `webhookSecret` is present only on create. */
+export type MonitorRecord = MonitorBody & {
+  id: string;
+  createdAt: string;
+  enabled: boolean;
+  severity: "info" | "warning" | "critical";
+};
 /** Options for {@link LoopTraceReadClient.runEvaluator} — scope the run to specific traces / a limit. */
 export interface RunEvaluatorBody {
   traceIds?: string[];

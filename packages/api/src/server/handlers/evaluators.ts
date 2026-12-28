@@ -7,6 +7,7 @@
 import type { Context } from "hono";
 
 import { z } from "zod";
+import { checkWebhookUrl, parseWebhookAllowlist, type WebhookTargetPolicy } from "@looptrace/core/evaluation";
 import {
   evaluatorSchema,
   monitorSchema,
@@ -26,12 +27,14 @@ import {
   // M118 (D4) — response schemas parsed at the boundary (server-side single source of truth).
   evaluatorRecordSchema,
   evaluatorsListResponseSchema,
-  monitorRecordSchema,
+  createdMonitorRecordSchema,
+  monitorDeliveriesResponseSchema,
   monitorsListResponseSchema,
   evaluatorRunJobResponseSchema,
 } from "@looptrace/core";
 
 import { getPrincipal } from "../auth/middleware.js";
+import { resolveAll } from "../monitor-alerts/webhook-sender.js";
 import { evaluatorRunRateLimited, evaluatorRunsStarted, evaluatorsCreated, monitorsCreated } from "../metrics.js";
 
 /**
@@ -65,6 +68,16 @@ export interface EvaluatorApiDeps {
   limiter?: RateLimiter;
   /** Injected clock (ms) for the run limiter — defaults to Date.now (deterministic tests). */
   now?: () => number;
+  /**
+   * Where a monitor's webhook may point. Defaults to the system DNS and the hosts named by
+   * `LOOPTRACE_WEBHOOK_ALLOWED_HOSTS`.
+   */
+  webhookTargets?: WebhookTargetPolicy;
+}
+
+/** The webhook policy of the process: the system DNS and `LOOPTRACE_WEBHOOK_ALLOWED_HOSTS`. */
+export function webhookTargetsFromEnv(env: NodeJS.ProcessEnv = process.env): WebhookTargetPolicy {
+  return { allowlist: parseWebhookAllowlist(env["LOOPTRACE_WEBHOOK_ALLOWED_HOSTS"]), resolve: resolveAll };
 }
 
 async function readJson(c: Context): Promise<unknown | null> {
@@ -227,9 +240,27 @@ export async function createMonitorHandler(c: Context, deps: EvaluatorApiDeps): 
   if (target === null) {
     return c.json(apiError("EVALUATOR_NOT_FOUND", "guard.evaluatorId not found in workspace"), 404);
   }
+  // SSRF: a webhook may not point at a private, loopback, link-local or metadata address
+  // unless the operator's allowlist names the host. Checked again before every send.
+  if (parsed.data.webhookUrl !== undefined) {
+    const check = await checkWebhookUrl(parsed.data.webhookUrl, deps.webhookTargets ?? webhookTargetsFromEnv());
+    if (!check.ok) {
+      return c.json(
+        apiError("INVALID_WEBHOOK_URL", check.reason, [{ field: "webhookUrl", issue: check.reason }]),
+        400,
+      );
+    }
+  }
   const rec = await deps.repo.createMonitor(parsed.data, ws);
   monitorsCreated.add(1); // observable: guard-definition curation volume (pillar c)
-  return c.json(monitorRecordSchema.parse(rec), 200);
+  return c.json(createdMonitorRecordSchema.parse(rec), 200);
+}
+
+/** A monitor's webhook deliveries, newest first. A monitor of another workspace is a 404. */
+export async function monitorDeliveriesHandler(c: Context, deps: EvaluatorApiDeps): Promise<Response> {
+  const deliveries = await deps.repo.listMonitorDeliveries(c.req.param("id") ?? "", getPrincipal(c).workspaceId);
+  if (deliveries === null) return c.json(apiError("MONITOR_NOT_FOUND", "not found"), 404);
+  return c.json(monitorDeliveriesResponseSchema.parse({ deliveries }), 200);
 }
 
 export async function listMonitorsHandler(c: Context, deps: EvaluatorApiDeps): Promise<Response> {

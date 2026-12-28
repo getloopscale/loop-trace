@@ -139,6 +139,7 @@ const evaluatorDeps = {
       operator: "lt",
       threshold: 0.5,
       enabled: true,
+      severity: "warning",
       createdAt: ISO_NOW,
     }),
     listMonitors: async () => [],

@@ -31,8 +31,10 @@ import {
   ensureSpanPartitions,
   assertRetentionSeesEveryWorkspace,
   ensureWorkerPolicies,
+  alertsSeeEveryWorkspace,
   type SpanPartitionGranularity,
 } from "@looptrace/core/infra";
+import { parseWebhookAllowlist } from "@looptrace/core/evaluation";
 import type pg from "pg";
 
 import { createApp } from "./app.js";
@@ -42,6 +44,7 @@ import { ApiKeyAuthVerifier } from "./auth/api-key-verifier.js";
 import { runPrune } from "./retention-run.js";
 import { startRetentionScheduler } from "./retention-scheduler.js";
 import { makeEnqueueAutoEval, startAutoEval } from "./auto-eval-wiring.js";
+import { buildMonitorAlertDeps, startMonitorAlerts } from "./monitor-alerts/monitor-alerts.js";
 
 const HOUR_MS = 3_600_000;
 /** How often the server checks that the partitions of `spans` for the time ahead exist. */
@@ -247,6 +250,34 @@ export async function bootstrap(
     ).stop;
   }
 
+  // Delivery of monitor breaches to webhooks: on unless LOOPTRACE_MONITOR_ALERTS=0, and a no-op
+  // until a monitor names a webhook. It spans every workspace, so it runs on the same connection
+  // as retention (LOOPTRACE_WORKER_PG_URI, else the raw one). A connection row security confines
+  // would see no monitor at all, so the daemon is then not started and says why, instead of
+  // passing in silence.
+  let stopMonitorAlerts = (): void => {};
+  let alertPool: pg.Pool | undefined;
+  if (process.env["LOOPTRACE_MONITOR_ALERTS"] !== "0") {
+    alertPool = retentionPool ?? openRetentionPool(rawPool);
+    if (await alertsSeeEveryWorkspace(alertPool)) {
+      stopMonitorAlerts = startMonitorAlerts(
+        buildMonitorAlertDeps(alertPool, {
+          allowlist: parseWebhookAllowlist(process.env["LOOPTRACE_WEBHOOK_ALLOWED_HOSTS"]),
+        }),
+      ).stop;
+    } else {
+      console.error(
+        JSON.stringify({
+          level: "error",
+          msg:
+            "monitor webhooks are off: row security confines this connection to one workspace. " +
+            "Set LOOPTRACE_WORKER_PG_URI to a role that sees every workspace (looptrace_worker), " +
+            "or LOOPTRACE_MONITOR_ALERTS=0 to silence this.",
+        }),
+      );
+    }
+  }
+
   // `spans` is partitioned by ingestion time (migration 0035) and nothing in the database
   // creates the partitions ahead, so this process does: now, and every hour after. Weeks
   // when retention is configured, since retention drops whole partitions; months when it
@@ -311,6 +342,9 @@ export async function bootstrap(
     clearInterval(partitionTimer);
     if (evalSweepTimer !== undefined) clearInterval(evalSweepTimer);
     stopAutoEval();
+    stopMonitorAlerts();
+    // A worker pool opened only for alerts is closed here; one shared with retention is closed by retention.
+    if (alertPool !== undefined && alertPool !== rawPool && alertPool !== retentionPool) void alertPool.end();
   };
   return { app, pool, stop };
 }
