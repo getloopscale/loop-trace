@@ -35,6 +35,23 @@ const tsvector = customType<{ data: string }>({
 });
 
 /**
+ * A `jsonb` column whose value may be any JSON, a string included. node-pg already decodes `jsonb`, and
+ * Drizzle's own `jsonb` runs `JSON.parse` again on any string it reads back, so the string "4" would
+ * come back as the number 4 and "null" as no value (#91). This one keeps what node-pg decoded.
+ */
+const jsonbValue = customType<{ data: unknown; driverData: unknown }>({
+  dataType() {
+    return "jsonb";
+  },
+  toDriver(value) {
+    return JSON.stringify(value);
+  },
+  fromDriver(value) {
+    return value;
+  },
+});
+
+/**
  * M1 trace data model. `spans` is the source of truth; `traces` and `sessions`
  * are ingest-time aggregates recomputed from spans (idempotent + race-safe — ADR D3).
  *  - ids are canonical lowercase hex (normalizeId, resolves M0 F-otlp-6)
@@ -419,7 +436,7 @@ export const datasetItems = pgTable(
     outputSnapshot: text("output_snapshot"),
     // `fixed`, `held_out` (what a run draws its held-out items from) or a split the caller names.
     split: text("split").default("fixed").notNull(),
-    expected: jsonb("expected"),
+    expected: jsonbValue("expected"),
     metadata: jsonb("metadata"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
