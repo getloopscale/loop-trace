@@ -1344,6 +1344,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/metrics/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** GET /v1/metrics/catalog */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MetricCatalogResponse"];
+                    };
+                };
+                /** @description Validation failure — see details[] */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Missing or invalid credential */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Scope not permitted */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/metrics/evaluators": {
         parameters: {
             query?: never;
@@ -3137,6 +3209,26 @@ export interface components {
                 passRate?: number;
             }[];
         };
+        MetricCatalogResponse: {
+            metrics: {
+                /** @enum {string} */
+                name: "tool_call_accuracy" | "tool_call_f1" | "agent_goal_accuracy" | "faithfulness" | "context_precision" | "context_recall" | "response_relevancy" | "exact_match" | "rouge_l" | "bleu" | "chrf";
+                version: number;
+                /** @enum {string} */
+                category: "agent" | "rag" | "comparison";
+                /** @enum {string} */
+                method: "deterministic" | "llm";
+                description: string;
+                inputs: {
+                    /** @enum {string} */
+                    name: "question" | "answer" | "contexts" | "tool_calls" | "reference" | "reference_tool_calls";
+                    required: boolean;
+                    /** @description Where the input is read from. */
+                    source: string;
+                }[];
+                promptHash?: string;
+            }[];
+        };
         ScoresResponse: {
             /** @enum {string} */
             range: "1h" | "24h" | "7d" | "30d";
@@ -3268,6 +3360,32 @@ export interface components {
                     temperature?: number;
                 };
             };
+        } | {
+            id: string;
+            createdAt: string;
+            name: string;
+            target: string;
+            enabled: boolean;
+            passLabel?: string;
+            failLabel?: string;
+            autoEnabled?: boolean;
+            sampling?: number;
+            filter?: unknown[];
+            /** @enum {string} */
+            kind: "metric";
+            config: {
+                metric: string;
+                version: number;
+                threshold?: number;
+                datasetId?: string;
+                model?: string;
+                endpoint?: {
+                    /** Format: uri */
+                    baseUrl: string;
+                    apiKeyEnv?: string;
+                    temperature?: number;
+                };
+            };
         };
         EvaluatorsListResponse: {
             evaluators: ({
@@ -3302,6 +3420,32 @@ export interface components {
                 config: {
                     prompt: string;
                     model: string;
+                    endpoint?: {
+                        /** Format: uri */
+                        baseUrl: string;
+                        apiKeyEnv?: string;
+                        temperature?: number;
+                    };
+                };
+            } | {
+                id: string;
+                createdAt: string;
+                name: string;
+                target: string;
+                enabled: boolean;
+                passLabel?: string;
+                failLabel?: string;
+                autoEnabled?: boolean;
+                sampling?: number;
+                filter?: unknown[];
+                /** @enum {string} */
+                kind: "metric";
+                config: {
+                    metric: string;
+                    version: number;
+                    threshold?: number;
+                    datasetId?: string;
+                    model?: string;
                     endpoint?: {
                         /** Format: uri */
                         baseUrl: string;

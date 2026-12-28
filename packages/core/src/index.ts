@@ -216,9 +216,20 @@ export {
   mapPool,
   RUN_CONCURRENCY,
   type EngineDeps,
+  type MetricReferenceSource,
   type RunOptions,
   type RunHooks,
 } from "./domain/evaluation/evaluator-engine.js";
+// #77 — the built-in metric catalog an evaluator names instead of a prompt.
+export {
+  METRIC_NAMES,
+  metricDefinition,
+  metricCatalogView,
+  metricCatalogResponseSchema,
+  type MetricDefinition,
+  type MetricName,
+  type MetricCatalogResponse,
+} from "./domain/evaluation/metric-catalog.js";
 // M134 — auto-evaluation of new traces. The daemon lives in `packages/api`, so
 // these domain predicates must be reachable from the barrel (core never imports api).
 export { shouldSample } from "./domain/evaluation/should-sample.js";

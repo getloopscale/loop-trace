@@ -255,6 +255,9 @@ export const spanEvaluations = pgTable(
     score: doublePrecision("score"),
     label: text("label"),
     explanation: text("explanation"),
+    // #77: `sha256:<hex>` of the prompt a judge was given, on a verdict LoopTrace's own judge wrote
+    // (an `llm_judge` or an LLM metric). Null for a rule, a deterministic metric or an ingested eval.
+    promptHash: text("prompt_hash"),
     // When the verdict was last written. Rate monitors read "the last N evaluated traces"
     // off it, and a monitor notifies only for verdicts written after its webhook was set.
     evaluatedAt: timestamp("evaluated_at", { withTimezone: true }).defaultNow().notNull(),
@@ -612,8 +615,8 @@ export const looptraceApiKeys = pgTable(
 
 /**
  * M36: an online evaluator definition. `kind` selects the seam: `'rule'` (a
- * deterministic predicate reusing the M30 span-query DSL) or `'llm_judge'` (a
- * configurable OpenAI-compatible judge). `target` is a span-query selecting which
+ * deterministic predicate reusing the M30 span-query DSL), `'llm_judge'` (a
+ * configurable OpenAI-compatible judge) or `'metric'` (a built-in metric, #77). `target` is a span-query selecting which
  * spans to evaluate (empty = the trace's root span). `config` jsonb holds the
  * kind-specific shape (`{predicate}` | `{prompt, model}`). Verdicts the engine
  * computes are written into `span_evaluations` (one row per matched span). Name is

@@ -57,7 +57,8 @@ const evaluatorUpdateSchema = z
     autoEnabled: z.boolean().optional(),
     sampling: z.number().min(0).max(1).optional(),
     filter: z.array(z.unknown()).optional(),
-    kind: z.enum(["rule", "llm_judge"]).optional(),
+    // Spelled out, not EVALUATOR_KINDS, for the same reason as ABSTAIN_LABEL above.
+    kind: z.enum(["rule", "llm_judge", "metric"]).optional(),
     config: z.record(z.string(), z.unknown()).optional(),
   })
   .strict();
@@ -129,7 +130,7 @@ export async function createEvaluatorHandler(c: Context, deps: EvaluatorApiDeps)
       return c.json(apiError("INVALID_PREDICATE", reason), 400);
     }
   }
-  if (ev.kind === "llm_judge") {
+  if (ev.kind === "llm_judge" || ev.kind === "metric") {
     const refused = endpointRefusal(ev.config, deps);
     if (refused !== null) return c.json(apiError("JUDGE_ENDPOINT_NOT_ALLOWED", refused), 400);
   }
@@ -176,10 +177,12 @@ export async function updateEvaluatorHandler(c: Context, deps: EvaluatorApiDeps)
       const reason = validatePredicate((updates.config as { predicate: string }).predicate);
       if (reason !== null) return c.json(apiError("INVALID_PREDICATE", reason), 400);
     }
-    if (updates.kind === "llm_judge") {
+    if (updates.kind === "llm_judge" || updates.kind === "metric") {
       const refused = endpointRefusal(updates.config, deps);
       if (refused !== null) return c.json(apiError("JUDGE_ENDPOINT_NOT_ALLOWED", refused), 400);
     }
+    // Store the config as the schema reads it: a metric's version is filled in there (#77).
+    updates.config = full.data.config as Record<string, unknown>;
   }
   try {
     const rec = await deps.repo.updateEvaluator(c.req.param("id") ?? "", updates as Partial<Evaluator>, getPrincipal(c).workspaceId);
