@@ -18,11 +18,27 @@ export function parseJudgeConfig(
   const baseUrl = env["LOOPTRACE_JUDGE_BASE_URL"]?.trim();
   const model = env["LOOPTRACE_JUDGE_MODEL"]?.trim();
   if (!baseUrl || !model) return null;
+  const temperature = parseJudgeTemperature(env["LOOPTRACE_JUDGE_TEMPERATURE"]);
   return {
     baseUrl,
     model,
     apiKey: env["LOOPTRACE_JUDGE_API_KEY"]?.trim() || undefined,
+    ...(temperature !== undefined ? { temperature } : {}),
   };
+}
+
+/**
+ * LOOPTRACE_JUDGE_TEMPERATURE: unset leaves `temperature` out of every judge, copilot and replay call,
+ * so the model's default applies. A value outside 0..2 throws at startup: a typo here would otherwise
+ * show up only as a provider 400 on every call.
+ */
+function parseJudgeTemperature(raw: string | undefined): number | undefined {
+  if (raw === undefined) return undefined;
+  const value = raw.trim() === "" ? Number.NaN : Number(raw);
+  if (!Number.isFinite(value) || value < 0 || value > 2) {
+    throw new Error(`LOOPTRACE_JUDGE_TEMPERATURE must be a number from 0 to 2, got ${JSON.stringify(raw)}`);
+  }
+  return value;
 }
 
 /** Opt-in periodic evaluator sweep interval (hours). 0 / unset / invalid = OFF (D5). */

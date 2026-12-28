@@ -66,11 +66,14 @@ export interface ChatConfig {
   baseUrl: string;
   apiKey: string | undefined;
   model: string;
+  /** Sent as the request's `temperature` when set. Unset leaves the field out, so the provider uses the
+   *  model's default: some models (OpenAI's gpt-6-luna) refuse any other value with 400. */
+  temperature?: number;
 }
 
 /**
  * The shared OpenAI-compatible `/chat/completions` request path (D1 — one HTTP path for the copilot's
- * text answer AND the M55 replay's usage-capturing call). Pins temperature 0. Returns the parsed JSON
+ * text answer AND the M55 replay's usage-capturing call). Sends the configured temperature, if any. Returns the parsed JSON
  * body or THROWS {@link ChatError} on any failure (fail-closed: network / non-2xx / non-JSON).
  */
 /** Bound every provider call so a stalled upstream cannot hang the request (billable-path safety). */
@@ -92,7 +95,7 @@ async function requestChatCompletion(
   const maxAttempts = Math.max(1, retry.maxAttempts);
   const body = JSON.stringify({
     model: config.model,
-    temperature: 0,
+    ...(config.temperature !== undefined ? { temperature: config.temperature } : {}),
     messages,
     // M62: optional structured output — forwarded as an OpenAI-compatible `response_format`
     // json_schema (the provider enforces it). Absent schema → no field (identical to today).
@@ -181,7 +184,7 @@ function extractContent(body: unknown): string {
 
 /**
  * Call an OpenAI-compatible `/chat/completions` and return the assistant's text.
- * Pins temperature 0. Throws {@link ChatError} on any failure (fail-closed).
+ * Sends the configured temperature, if any. Throws {@link ChatError} on any failure (fail-closed).
  */
 export async function openaiChatCompletion(
   config: ChatConfig,
