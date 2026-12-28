@@ -14,6 +14,7 @@ import { z } from "zod";
 
 import { parseSpanQuery, type SpanClause } from "../observability/span-query.js";
 import type { Span } from "../observability/span.js";
+import { MONITOR_SEVERITIES, parseWebhookSecret } from "./monitor-webhook.js";
 
 /** The evaluator seam (grill Q1). */
 export const EVALUATOR_KINDS = ["rule", "llm_judge"] as const;
@@ -72,7 +73,21 @@ export const evaluatorSchema = z
 
 export type Evaluator = z.infer<typeof evaluatorSchema>;
 
-/** A flag-only guard over an evaluator's verdict. */
+/** The most traces a rate monitor may look back over. */
+export const MAX_MONITOR_WINDOW = 1000;
+
+/**
+ * A flag-only guard over an evaluator's verdict.
+ *
+ * `operator` with `threshold` or `labelValue` decides whether one trace breaches. Without a
+ * window the monitor breaches on every such trace. With `windowSize` and `rateThreshold` it is
+ * a rate monitor: it breaches when the share of breaching traces among the last `windowSize`
+ * evaluated traces reaches `rateThreshold`, and only once the window is full.
+ *
+ * `webhookUrl` turns on delivery of each breach as a signed POST. `webhookSecret` is the
+ * Standard Webhooks `whsec_` secret that signs it; when omitted the server generates one, and
+ * the create response is the only place it is ever returned.
+ */
 export const monitorSchema = z
   .object({
     evaluatorId: z.string().min(1),
@@ -80,8 +95,28 @@ export const monitorSchema = z
     threshold: z.number().optional(),
     labelValue: z.string().optional(),
     enabled: z.boolean().default(true),
+    severity: z.enum(MONITOR_SEVERITIES).default("warning"),
+    windowSize: z.number().int().min(1).max(MAX_MONITOR_WINDOW).optional(),
+    rateThreshold: z.number().gt(0).max(1).optional(),
+    webhookUrl: z.string().min(1).max(2048).optional(),
+    webhookSecret: z
+      .string()
+      .refine((s) => parseWebhookSecret(s) !== null, "webhookSecret must be whsec_ and 24 to 64 base64 bytes")
+      .optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((m, ctx) => {
+    if ((m.windowSize === undefined) !== (m.rateThreshold === undefined)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: [m.windowSize === undefined ? "windowSize" : "rateThreshold"],
+        message: "windowSize and rateThreshold go together",
+      });
+    }
+    if (m.webhookSecret !== undefined && m.webhookUrl === undefined) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["webhookSecret"], message: "webhookSecret needs webhookUrl" });
+    }
+  });
 
 export type Monitor = z.infer<typeof monitorSchema>;
 

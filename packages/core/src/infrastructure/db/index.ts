@@ -20,6 +20,25 @@ export {
   createEvaluatorRepository,
   evaluatorRepoFromPool,
 } from "./evaluation/drizzle-evaluator-repository.js";
+// Delivery of monitor breaches to webhooks: the statements of the daemon in packages/api.
+export {
+  BREACH_EVENT,
+  alertsSeeEveryWorkspace,
+  claimDueDeliveries,
+  enqueueDelivery,
+  enterBreach,
+  leaveBreach,
+  listArmedMonitors,
+  newBreachingTraces,
+  pruneSettledDeliveries,
+  readRateWindow,
+  settleDelivery,
+  type ArmedMonitor,
+  type BreachingTrace,
+  type ClaimedDelivery,
+  type DeliveryOutcome,
+  type RateWindowReading,
+} from "./evaluation/monitor-alert-store.js";
 export { spans, traces, sessions, replaySessions, evaluators, monitors } from "./schema.js";
 // The time partitions of `spans` (migration 0035), created by the server ahead of time.
 export {

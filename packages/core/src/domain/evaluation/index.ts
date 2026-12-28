@@ -16,6 +16,7 @@ export * from "./dataset.js";
 export * from "./copilot.js";
 export * from "./copilot-feedback.js";
 export * from "./advanced-responses.js";
+export * from "./monitor-webhook.js";
 // The eval harness, named one by one: `scripts/run-eval.mjs` imports it from here, so the
 // gate starts without loading the database layer the root barrel pulls in (#3).
 export { parseEvalDataset, SHIPPED_DATASET_PATH, type EvalDataset, type EvalExample, type EvalSplit } from "./eval-dataset.js";

@@ -4345,6 +4345,23 @@
           },
           "enabled": {
             "type": "boolean"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "info",
+              "warning",
+              "critical"
+            ]
+          },
+          "windowSize": {
+            "type": "integer"
+          },
+          "rateThreshold": {
+            "type": "number"
+          },
+          "webhookUrl": {
+            "type": "string"
           }
         },
         "required": [
@@ -4352,7 +4369,129 @@
           "createdAt",
           "evaluatorId",
           "operator",
-          "enabled"
+          "enabled",
+          "severity"
+        ],
+        "additionalProperties": false
+      },
+      "CreatedMonitorRecord": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "evaluatorId": {
+            "type": "string"
+          },
+          "operator": {
+            "type": "string",
+            "enum": [
+              "lt",
+              "lte",
+              "gt",
+              "gte",
+              "eq",
+              "label_eq"
+            ]
+          },
+          "threshold": {
+            "type": "number"
+          },
+          "labelValue": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "info",
+              "warning",
+              "critical"
+            ]
+          },
+          "windowSize": {
+            "type": "integer"
+          },
+          "rateThreshold": {
+            "type": "number"
+          },
+          "webhookUrl": {
+            "type": "string"
+          },
+          "webhookSecret": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "createdAt",
+          "evaluatorId",
+          "operator",
+          "enabled",
+          "severity"
+        ],
+        "additionalProperties": false
+      },
+      "MonitorDeliveriesResponse": {
+        "type": "object",
+        "properties": {
+          "deliveries": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "eventType": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "pending",
+                    "delivering",
+                    "delivered",
+                    "failed"
+                  ]
+                },
+                "attempts": {
+                  "type": "integer"
+                },
+                "lastResponseStatus": {
+                  "type": "integer"
+                },
+                "lastError": {
+                  "type": "string"
+                },
+                "nextAttemptAt": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "completedAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "eventType",
+                "status",
+                "attempts",
+                "createdAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "deliveries"
         ],
         "additionalProperties": false
       },
@@ -4392,6 +4531,23 @@
                 },
                 "enabled": {
                   "type": "boolean"
+                },
+                "severity": {
+                  "type": "string",
+                  "enum": [
+                    "info",
+                    "warning",
+                    "critical"
+                  ]
+                },
+                "windowSize": {
+                  "type": "integer"
+                },
+                "rateThreshold": {
+                  "type": "number"
+                },
+                "webhookUrl": {
+                  "type": "string"
                 }
               },
               "required": [
@@ -4399,7 +4555,8 @@
                 "createdAt",
                 "evaluatorId",
                 "operator",
-                "enabled"
+                "enabled",
+                "severity"
               ],
               "additionalProperties": false
             }
@@ -4437,6 +4594,23 @@
                 },
                 "enabled": {
                   "type": "boolean"
+                },
+                "severity": {
+                  "type": "string",
+                  "enum": [
+                    "info",
+                    "warning",
+                    "critical"
+                  ]
+                },
+                "windowSize": {
+                  "type": "integer"
+                },
+                "rateThreshold": {
+                  "type": "number"
+                },
+                "webhookUrl": {
+                  "type": "string"
                 }
               },
               "required": [
@@ -4444,7 +4618,8 @@
                 "createdAt",
                 "evaluatorId",
                 "operator",
-                "enabled"
+                "enabled",
+                "severity"
               ],
               "additionalProperties": false
             }

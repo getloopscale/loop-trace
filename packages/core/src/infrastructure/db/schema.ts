@@ -255,8 +255,12 @@ export const spanEvaluations = pgTable(
     score: doublePrecision("score"),
     label: text("label"),
     explanation: text("explanation"),
+    // When the verdict was last written. Rate monitors read "the last N evaluated traces"
+    // off it, and a monitor notifies only for verdicts written after its webhook was set.
+    evaluatedAt: timestamp("evaluated_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
+    index("span_evaluations_workspace_name_evaluated_idx").on(t.workspaceId, t.name, t.evaluatedAt),
     // M22: workspace-leading — a (span_id, evaluator name) collision across tenants
     // must be two distinct rows, never an upsert that overwrites the other tenant.
     unique("span_evaluations_span_id_name_uq").on(
@@ -671,6 +675,21 @@ export const monitors = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
+    severity: text("severity").default("warning").notNull(),
+    // A rate monitor: the share of breaching traces among the last `window_size` evaluated
+    // traces, compared with `rate_threshold`. Both NULL for a monitor of single traces.
+    windowSize: integer("window_size"),
+    rateThreshold: doublePrecision("rate_threshold"),
+    // Delivery of breaches. The secret signs every delivery and is never returned after the
+    // create response; `webhook_armed_at` is when the URL was set, so verdicts written
+    // before it never notify.
+    webhookUrl: text("webhook_url"),
+    webhookSecret: text("webhook_secret"),
+    webhookArmedAt: timestamp("webhook_armed_at", { withTimezone: true }),
+    // Whether a rate monitor is in breach, and how many breaches it has entered. A delivery
+    // is enqueued only on the move from `ok` to `breached`, keyed by the new count.
+    alertState: text("alert_state").default("ok").notNull(),
+    alertSeq: integer("alert_seq").default(0).notNull(),
   },
   (t) => [
     // M36 (review M36-EVAL-1): NULLS NOT DISTINCT — a numeric monitor has label_value
@@ -682,6 +701,44 @@ export const monitors = pgTable(
       .nullsNotDistinct(),
     index("monitors_workspace_id_idx").on(t.workspaceId),
     index("monitors_evaluator_id_idx").on(t.evaluatorId),
+  ],
+);
+
+/**
+ * One webhook delivery of a monitor breach, and its history. The row is the queue: the
+ * monitor-alert daemon claims due rows, POSTs the stored payload signed with the monitor's
+ * secret, and records the outcome. `id` is the `webhook-id` header and stays the same across
+ * retries. `dedup_key` (`trace:<trace id>` or `window:<breach count>`) makes enqueueing one
+ * breach twice a no-op, so a breach is delivered once.
+ */
+export const monitorWebhookDeliveries = pgTable(
+  "monitor_webhook_deliveries",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: workspaceIdCol(),
+    monitorId: uuid("monitor_id").notNull(),
+    eventType: text("event_type").notNull(),
+    dedupKey: text("dedup_key").notNull(),
+    payload: jsonb("payload").notNull(),
+    status: text("status").default("pending").notNull(),
+    attempts: integer("attempts").default(0).notNull(),
+    nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }).defaultNow().notNull(),
+    claimedAt: timestamp("claimed_at", { withTimezone: true }),
+    lastResponseStatus: integer("last_response_status"),
+    lastError: text("last_error"),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+  },
+  (t) => [
+    unique("monitor_webhook_deliveries_dedup_uq").on(t.workspaceId, t.monitorId, t.dedupKey),
+    index("monitor_webhook_deliveries_due_idx")
+      .on(t.nextAttemptAt)
+      .where(sql`${t.status} IN ('pending', 'delivering')`),
+    index("monitor_webhook_deliveries_monitor_idx").on(t.workspaceId, t.monitorId, t.createdAt),
+    check(
+      "monitor_webhook_deliveries_status_ck",
+      sql`${t.status} IN ('pending', 'delivering', 'delivered', 'failed')`,
+    ),
   ],
 );
 
