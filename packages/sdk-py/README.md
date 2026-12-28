@@ -67,6 +67,47 @@ record_run(messages, base_url="https://app.getloopscale.com", api_key="looptrace
 # → POST https://app.getloopscale.com/v1/looptrace/runs
 ```
 
+## Experiments from code
+
+`run_experiment` runs your task over every item of a dataset (on up to `concurrency` threads), posts
+each item's output, score, cost and latency as an external run, finishes it and returns the paired
+comparison with a baseline:
+
+```python
+from looptrace import Metric, TaskResult, run_experiment
+
+def task(item):
+    answer = my_agent(item.input)
+    return TaskResult(output=answer.text, cost_usd=answer.cost, model=answer.model)
+
+exact = Metric("exact", lambda item, output: 1.0 if output == str(item.expected) else 0.0)
+
+result = run_experiment(
+    base_url="https://app.getloopscale.com",
+    api_key="looptrace_live_...",
+    dataset="support-tickets",
+    dataset_version=12,
+    variant="prompt-v2",
+    task=task,
+    metrics=[exact],
+    concurrency=4,
+    baseline_variant="prompt-v1",        # or baseline_run_id="..."
+    margins={"pass_rate": 0.05},
+)
+print(result.run["status"], result.comparison["metrics"]["passRate"]["verdict"])
+```
+
+An item passes when every metric passes (a bare score passes at 0.5, or at the metric's
+`threshold`) and its score is their mean. A task or metric that raises fails that item only: it is
+stored with `passed: false` and the error message. `dataset_version` refuses the run with
+`LoopTraceError` code `DATASET_VERSION_CONFLICT` when the dataset moved past it, before any task runs.
+
+The package has no dependencies, so tracing is yours to bring: pass an OpenTelemetry `tracer` and
+each item runs under an `experiment.item` span carrying `looptrace.experiment.run_id`, with the
+task's own spans inside it, and `result.items[i].trace_id` names its trace. `evaluators=["name"]`
+scores those spans with the workspace's evaluators, and needs `flush` (for example
+`provider.force_flush`) so the spans are stored first.
+
 ## Errors
 
 Every failure is a typed error under `LoopTraceBaseError`:
@@ -92,6 +133,8 @@ python -m pytest
 
 ### Hermetic engine e2e (gated)
 
+`tests/test_experiment_engine.py` runs experiments against a real engine; the Postgres integration
+suite starts one and runs it (`test/sdk-py-experiment.integration.test.ts`).
 `tests/test_e2e_engine.py` POSTs all 18 shared vectors to a real engine and asserts `200`. It is
 **skipped** unless both env vars are set:
 

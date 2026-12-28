@@ -79,9 +79,38 @@ export type {
   ListExperimentRunsResponse,
   RunCompareDeltas,
   CompareExperimentRunsResponse,
+  ExternalItemResultsBody,
+  ExternalItemResult,
+  ExperimentRunItemsAcceptedResponse,
+  PairedComparisonResponse,
+  PairedComparisonMargins,
+  PairedComparisonOptions,
   AskCopilotBody,
   AskCopilotResponse,
 } from "./read/types.js";
+
+// #79: run an experiment from code over a dataset and get the paired comparison with a baseline.
+export {
+  runExperiment,
+  ExperimentError,
+  EXPERIMENT_RUN_ATTRIBUTE,
+  EXPERIMENT_ITEM_ATTRIBUTE,
+  EXPERIMENT_VARIANT_ATTRIBUTE,
+  DEFAULT_PASS_THRESHOLD,
+  type RunExperimentOptions,
+  type ExperimentClient,
+  type ExperimentResult,
+  type ExperimentItem,
+  type ExperimentItemOutcome,
+  type ExperimentTask,
+  type TaskContext,
+  type TaskResult,
+  type ExperimentMetric,
+  type MetricValue,
+  type ItemScore,
+  type ExperimentBaseline,
+  type ExperimentTracing,
+} from "./experiment/run-experiment.js";
 
 // M115 — ingest the Claude Code / loopzero-sdk `SDKMessage` output: translate a run to OTLP + record it.
 export {

@@ -65,6 +65,8 @@ export interface ListTracesOptions {
   offset?: number;
   /** Wire param `session_id`. */
   sessionId?: string;
+  /** Wire param `span_query`: the span-query DSL, e.g. `attr:looptrace.experiment.run_id=<id>`. */
+  spanQuery?: string;
 }
 
 /** Options for {@link LoopTraceReadClient.listSessions}. */
@@ -132,6 +134,11 @@ export interface AddDatasetItemBody {
   traceId?: string;
   input?: string;
   output?: string;
+  /** Defaults to `fixed`; a run draws held-out items from `held_out`. */
+  split?: string;
+  /** What a scorer compares the output with (any JSON). */
+  expected?: unknown;
+  metadata?: Record<string, unknown>;
 }
 /** Annotate a trace - at least one of `label` / `note` is required by the engine. */
 export interface AnnotateBody {
@@ -273,6 +280,8 @@ export interface CopilotFeedbackRecord {
  */
 /** A run variant — override the model and/or the prompt. */
 export interface RunVariant {
+  /** The variant an external run ran; required by the engine for `mode: "external"`. */
+  name?: string;
   model?: string;
   promptOverride?: string;
 }
@@ -281,6 +290,12 @@ export interface CreateExperimentRunBody {
   datasetId: string;
   name: string;
   variant: RunVariant;
+  /** `provider` (default): the engine calls the model. `external`: the caller posts each item's result. */
+  mode?: "provider" | "external";
+  /** Refuse the run (409 `DATASET_VERSION_CONFLICT`) unless the dataset is still at this version. */
+  datasetVersion?: number;
+  /** Run only `count` items of the `held_out` split, drawn by `seed`. */
+  heldOut?: { count: number; seed: string | number };
 }
 /** One evaluator score on a run item (mirrors the engine's `runScoreSchema`). */
 export interface RunScore {
@@ -302,14 +317,23 @@ export interface ExperimentRunItem {
   model: string;
   scores: RunScore[];
   error?: string;
+  /** The caller's own verdict (external run). When absent, pass is derived from `scores`. */
+  passed?: boolean;
+  /** The caller's own score (external run). When absent, the mean of `scores` stands for it. */
+  score?: number;
 }
 /** An experiment run + its aggregate scorecard. */
 export interface ExperimentRun {
   id: string;
   datasetId: string;
   name: string;
+  mode?: "provider" | "external";
   variant: RunVariant;
-  status: "completed" | "partial" | "failed";
+  /** The dataset version the run used; absent on runs recorded before datasets had versions. */
+  datasetVersion?: number;
+  heldOut?: { seed: string; count: number; itemTraceIds: string[] };
+  /** `running` is an external run that still takes results. */
+  status: "running" | "completed" | "partial" | "failed";
   truncated: boolean;
   itemCount: number;
   passCount: number;
@@ -317,7 +341,31 @@ export interface ExperimentRun {
   totalCostUsd: number;
   createdBy: string;
   createdAt: string;
+  finishedAt?: string;
   items?: ExperimentRunItem[];
+}
+
+// ─── #79 external experiment runs: the results a caller posts and the paired comparison. GENERATED. ───
+/** `POST /v1/experiment-runs/{runId}/items` body: one batch of an external run's results (1 to 500). */
+export type ExternalItemResultsBody = Schemas["ExternalItemResultsBody"];
+/** One item's result, as the caller of an external run posts it. */
+export type ExternalItemResult = ExternalItemResultsBody["items"][number];
+/** `POST /v1/experiment-runs/{runId}/items` answer: how many results were stored, and the run after them. */
+export type ExperimentRunItemsAcceptedResponse = Schemas["ExperimentRunItemsAcceptedResponse"];
+/** `GET /v1/experiment-runs/paired-comparison`: two runs paired item by item, with SE, MDE and verdicts. */
+export type PairedComparisonResponse = Schemas["ExperimentPairedComparisonResponse"];
+/** The non-inferiority margin of each metric (pass rate as a proportion, cost in USD, latency in ms). */
+export interface PairedComparisonMargins {
+  passRate?: number;
+  score?: number;
+  costUsd?: number;
+  latencyMs?: number;
+}
+/** Options for {@link LoopTraceReadClient.pairedComparison}. */
+export interface PairedComparisonOptions {
+  baseline: string;
+  candidate: string;
+  margins?: PairedComparisonMargins;
 }
 /** A single chat message for a span replay. */
 export interface ReplayMessage {
