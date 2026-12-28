@@ -43,6 +43,7 @@ import {
   type SpanRepository,
   type EvaluatorRepository,
   type JudgeClient,
+  type EvaluatorJudges,
 } from "@looptrace/core";
 import {
   ProviderBreakerOpenError,
@@ -65,6 +66,8 @@ export interface ExperimentApiDeps {
    * config as chat/copilot (D1); null → the run scores rules only (no extra billable call).
    */
   judge: JudgeClient | null;
+  /** The judges of evaluators that name their own endpoint (absent: those evaluators do not score). */
+  judges?: EvaluatorJudges;
   /** Per-workspace billable-abuse guard (429) — one run = one acquire; the 25-item cap bounds per-run calls. */
   limiter: RateLimiter;
   /** Injected clock (ms) — defaults to Date.now. */
@@ -252,7 +255,7 @@ export async function createExperimentRunHandler(c: Context, deps: ExperimentApi
         variant: parsed.variant,
         evaluators,
       },
-      { replay: chat, now: clock, judge: deps.judge },
+      { replay: chat, now: clock, judge: deps.judge, ...(deps.judges ? { judges: deps.judges } : {}) },
     );
     experimentRowsScored.add(result.items.length);
     const run = await deps.spanRepo.createExperimentRun(

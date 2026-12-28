@@ -14,6 +14,7 @@ import {
 import type { EvaluatorRecord, EvaluatorRepository } from "./evaluator-repository.js";
 import type { JudgeClient } from "./llm-judge.js";
 import { JudgeError } from "./llm-judge.js";
+import { resolveJudge, type EvaluatorJudges } from "./judge-endpoint.js";
 import { DEFAULT_WORKSPACE_ID } from "../principal.js";
 import type { Span } from "../observability/span.js";
 import type { SpanRepository, TraceTreeNode } from "../observability/span-repository.js";
@@ -23,6 +24,11 @@ export interface EngineDeps {
   spanRepo: SpanRepository;
   /** null = judge not configured → `llm_judge` evaluators fail closed (EC of Q3). */
   judge: JudgeClient | null;
+  /**
+   * The judges of evaluators that name their own endpoint. Absent: such an evaluator fails closed
+   * per span with the reason, and evaluators without an endpoint use `judge` as before.
+   */
+  judges?: EvaluatorJudges;
   /** Per-backfill trace cap (D7). */
   backfillMax: number;
 }
@@ -157,15 +163,17 @@ export async function runEvaluator(
       const verdict = evaluateRule(ev, span, hasChildren);
       await deps.evaluatorRepo.writeVerdict(workspaceId, span, ev.name, verdict);
       result.written += 1;
-    } else if (deps.judge == null) {
-      result.errors.push({ spanId: span.spanId, reason: "judge not configured" });
     } else {
+      const judge = resolveJudge(deps.judge, deps.judges, ev.config);
       const io = spanIO(span);
-      if (io === "") {
+      if (typeof judge === "string") {
+        // Fail closed: no judge for this evaluator (none configured, or its endpoint is refused).
+        result.errors.push({ spanId: span.spanId, reason: judge });
+      } else if (io === "") {
         result.skipped += 1; // EC-8: nothing to judge
       } else {
         try {
-          const verdict = await deps.judge.judge(ev.config.prompt, io);
+          const verdict = await judge.judge(ev.config.prompt, io);
           await deps.evaluatorRepo.writeVerdict(workspaceId, span, ev.name, verdict);
           result.written += 1;
         } catch (err) {

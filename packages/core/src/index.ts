@@ -153,6 +153,32 @@ export {
   type JudgeClient,
   type JudgeConfig,
 } from "./domain/evaluation/llm-judge.js";
+// Judge abstention and calibration against ground truth, and per-evaluator judge endpoints (#74).
+export { ABSTAIN_LABEL } from "./domain/evaluation/evaluator.js";
+export {
+  MAX_CALIBRATION_VERDICTS,
+  computeCalibration,
+  pairVerdicts,
+  promptHash,
+  calibrationRequestSchema,
+  calibrationRecordSchema,
+  calibrationsListResponseSchema,
+  type CalibrationFigures,
+  type CalibrationPair,
+  type CalibrationRecord,
+  type CalibrationRepository,
+  type CalibrationRequest,
+  type GroundTruthSource,
+  type LabelledRow,
+  type LabelMapping,
+  type NewCalibration,
+} from "./domain/evaluation/calibration.js";
+export {
+  EvaluatorJudges,
+  parseJudgeEndpointPolicy,
+  type JudgeEndpoint,
+  type JudgeEndpointPolicy,
+} from "./domain/evaluation/judge-endpoint.js";
 export {
   parseJudgeConfig,
   parseEvalSweepHours,

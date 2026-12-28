@@ -12,9 +12,16 @@
  */
 import { z } from "zod";
 
+import { judgeEndpointSchema } from "./judge-endpoint-schema.js";
 import { parseSpanQuery, type SpanClause } from "../observability/span-query.js";
 import type { Span } from "../observability/span.js";
 import { MONITOR_SEVERITIES, parseWebhookSecret } from "./monitor-webhook.js";
+
+/**
+ * The label a judge answers when it cannot tell (#74). Stored like any verdict, it counts in no
+ * pass rate and in no calibration figure but the abstention rate.
+ */
+export const ABSTAIN_LABEL = "abstain";
 
 /** The evaluator seam (grill Q1). */
 export const EVALUATOR_KINDS = ["rule", "llm_judge"] as const;
@@ -45,18 +52,27 @@ export const ruleConfigSchema = z
   .object({ predicate: z.string() })
   .strict();
 
-/** llm_judge config = a judge prompt + the pinned model name. */
+/**
+ * llm_judge config = a judge prompt + the pinned model name, and optionally the evaluator's own
+ * OpenAI-compatible endpoint. With an endpoint, `model` is the model sent to it; without one the
+ * server judge (`LOOPTRACE_JUDGE_*`) is called, as before.
+ */
 export const judgeConfigSchema = z
-  .object({ prompt: z.string().min(1), model: z.string().min(1) })
+  .object({ prompt: z.string().min(1), model: z.string().min(1), endpoint: judgeEndpointSchema.optional() })
   .strict();
+
+/** A pass or fail label may not be `abstain`: that label is the judge saying it cannot tell. */
+const verdictLabel = z
+  .string()
+  .refine((l) => l !== ABSTAIN_LABEL, { message: `"${ABSTAIN_LABEL}" is reserved for a judge that abstains` });
 
 /** An evaluator definition (discriminated on `kind`). */
 export const evaluatorSchema = z
   .object({
     name: z.string().regex(NAME_RE, "name must match ^[a-z0-9_-]{1,64}$"),
     target: z.string().default(""),
-    passLabel: z.string().optional(),
-    failLabel: z.string().optional(),
+    passLabel: verdictLabel.optional(),
+    failLabel: verdictLabel.optional(),
     enabled: z.boolean().default(true),
     // M134 — automatic evaluation. `autoEnabled` defaults FALSE so creating or
     // upgrading an evaluator never silently starts judge spend.

@@ -18,6 +18,16 @@ import * as rootBarrel from "./index.js";
  * DEFAULT_PROVIDER_RETRY, stay on the root barrel — they are NOT in domain/provider.)
  */
 const EXPECTED_PUBLIC_SURFACE = [
+  "ABSTAIN_LABEL",
+  "MAX_CALIBRATION_VERDICTS",
+  "computeCalibration",
+  "pairVerdicts",
+  "promptHash",
+  "calibrationRequestSchema",
+  "calibrationRecordSchema",
+  "calibrationsListResponseSchema",
+  "EvaluatorJudges",
+  "parseJudgeEndpointPolicy",
   "AGENT_CHURN_THRESHOLD",
   "AGENT_STALE_DAYS",
   "COHERENCE_THRESHOLD",

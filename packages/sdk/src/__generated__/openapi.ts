@@ -3133,6 +3133,8 @@ export interface components {
                 labels: {
                     [key: string]: number;
                 };
+                abstained?: number;
+                passRate?: number;
             }[];
         };
         ScoresResponse: {
@@ -3259,6 +3261,12 @@ export interface components {
             config: {
                 prompt: string;
                 model: string;
+                endpoint?: {
+                    /** Format: uri */
+                    baseUrl: string;
+                    apiKeyEnv?: string;
+                    temperature?: number;
+                };
             };
         };
         EvaluatorsListResponse: {
@@ -3294,6 +3302,12 @@ export interface components {
                 config: {
                     prompt: string;
                     model: string;
+                    endpoint?: {
+                        /** Format: uri */
+                        baseUrl: string;
+                        apiKeyEnv?: string;
+                        temperature?: number;
+                    };
                 };
             })[];
         };
@@ -3383,6 +3397,106 @@ export interface components {
             errors: {
                 spanId: string;
                 reason: string;
+            }[];
+        };
+        CalibrationRecord: {
+            id: string;
+            evaluatorId: string;
+            evaluatorName: string;
+            createdAt: string;
+            from: string;
+            to: string;
+            groundTruth: {
+                /** @enum {string} */
+                source: "annotation";
+                name: string;
+                annotatorKind: string;
+            } | {
+                /** @enum {string} */
+                source: "span_evaluation";
+                name: string;
+            };
+            mapping: {
+                pass: string[];
+                fail: string[];
+            };
+            judgeLabels: {
+                pass: string[];
+                fail: string[];
+            };
+            judgeModel: string | null;
+            promptHash: string | null;
+            n: number;
+            abstained: number;
+            confusion: {
+                truePass: number;
+                falsePass: number;
+                falseFail: number;
+                trueFail: number;
+            };
+            agreement: number | null;
+            kappa: number | null;
+            kappaStandardError: number | null;
+            truePositiveRate: number | null;
+            falsePassRate: number | null;
+            abstentionRate: number | null;
+            excluded: {
+                noGroundTruth: number;
+                ambiguous: number;
+                unmappedJudge: number;
+                unmappedGroundTruth: number;
+            };
+            truncated: boolean;
+        };
+        CalibrationsListResponse: {
+            calibrations: {
+                id: string;
+                evaluatorId: string;
+                evaluatorName: string;
+                createdAt: string;
+                from: string;
+                to: string;
+                groundTruth: {
+                    /** @enum {string} */
+                    source: "annotation";
+                    name: string;
+                    annotatorKind: string;
+                } | {
+                    /** @enum {string} */
+                    source: "span_evaluation";
+                    name: string;
+                };
+                mapping: {
+                    pass: string[];
+                    fail: string[];
+                };
+                judgeLabels: {
+                    pass: string[];
+                    fail: string[];
+                };
+                judgeModel: string | null;
+                promptHash: string | null;
+                n: number;
+                abstained: number;
+                confusion: {
+                    truePass: number;
+                    falsePass: number;
+                    falseFail: number;
+                    trueFail: number;
+                };
+                agreement: number | null;
+                kappa: number | null;
+                kappaStandardError: number | null;
+                truePositiveRate: number | null;
+                falsePassRate: number | null;
+                abstentionRate: number | null;
+                excluded: {
+                    noGroundTruth: number;
+                    ambiguous: number;
+                    unmappedJudge: number;
+                    unmappedGroundTruth: number;
+                };
+                truncated: boolean;
             }[];
         };
         ExperimentRun: {

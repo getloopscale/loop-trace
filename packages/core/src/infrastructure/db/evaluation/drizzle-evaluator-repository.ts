@@ -20,7 +20,7 @@ import type {
   MonitorDeliveryRecord,
   MonitorRecord, MonitorBreachWindow } from "../../../domain/evaluation/evaluator-repository.js";
 import { generateWebhookSecret } from "../../../domain/evaluation/monitor-webhook.js";
-import { evaluators, monitors, monitorWebhookDeliveries, spanEvaluations } from "../schema.js";
+import { evaluatorCalibrations, evaluators, monitors, monitorWebhookDeliveries, spanEvaluations } from "../schema.js";
 
 /** How many deliveries a monitor's history returns. */
 const DELIVERY_HISTORY_LIMIT = 100;
@@ -211,6 +211,12 @@ export class DrizzleEvaluatorRepository implements EvaluatorRepository {
         .delete(monitors)
         .where(
           and(eq(monitors.evaluatorId, id), eq(monitors.workspaceId, workspaceId)),
+        );
+      // A calibration measured this evaluator and no other: it goes with it (#74).
+      await tx
+        .delete(evaluatorCalibrations)
+        .where(
+          and(eq(evaluatorCalibrations.evaluatorId, id), eq(evaluatorCalibrations.workspaceId, workspaceId)),
         );
       await tx
         .delete(evaluators)

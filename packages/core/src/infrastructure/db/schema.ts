@@ -743,6 +743,49 @@ export const monitorWebhookDeliveries = pgTable(
 );
 
 /**
+ * A calibration run of an evaluator against a ground truth source over a period (#74): the figures
+ * it measured, the mapping it used, and the judge it measured (model and prompt hash), kept so two
+ * runs of a judge can be compared. Written once, never updated. Workspace-leading (M22); deleting
+ * the evaluator deletes its calibrations in the same transaction, like its monitors.
+ */
+export const evaluatorCalibrations = pgTable(
+  "evaluator_calibrations",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    workspaceId: workspaceIdCol(),
+    evaluatorId: uuid("evaluator_id").notNull(),
+    evaluatorName: text("evaluator_name").notNull(),
+    periodFrom: timestamp("period_from", { withTimezone: true }).notNull(),
+    periodTo: timestamp("period_to", { withTimezone: true }).notNull(),
+    groundTruth: jsonb("ground_truth").notNull(),
+    labelMapping: jsonb("label_mapping").notNull(),
+    judgeLabels: jsonb("judge_labels").notNull(),
+    judgeModel: text("judge_model"),
+    promptHash: text("prompt_hash"),
+    n: integer("n").notNull(),
+    abstained: integer("abstained").notNull(),
+    truePass: integer("true_pass").notNull(),
+    falsePass: integer("false_pass").notNull(),
+    falseFail: integer("false_fail").notNull(),
+    trueFail: integer("true_fail").notNull(),
+    agreement: doublePrecision("agreement"),
+    kappa: doublePrecision("kappa"),
+    kappaStandardError: doublePrecision("kappa_standard_error"),
+    truePositiveRate: doublePrecision("true_positive_rate"),
+    falsePassRate: doublePrecision("false_pass_rate"),
+    abstentionRate: doublePrecision("abstention_rate"),
+    excluded: jsonb("excluded").notNull(),
+    truncated: boolean("truncated").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (t) => [
+    index("evaluator_calibrations_workspace_evaluator_idx").on(t.workspaceId, t.evaluatorId, t.createdAt),
+  ],
+);
+
+/**
  * M134: the auto-evaluation work queue. Per ADR D1 this table IS the queue —
  * a worker claims a row with a conditional `UPDATE … RETURNING`, heartbeats
  * while running, and an orphan scan reclaims stale claims. Chosen over

@@ -39,6 +39,10 @@ export {
   type DeliveryOutcome,
   type RateWindowReading,
 } from "./evaluation/monitor-alert-store.js";
+export {
+  DrizzleCalibrationRepository,
+  calibrationRepoFromPool,
+} from "./evaluation/drizzle-calibration-repository.js";
 export { spans, traces, sessions, replaySessions, evaluators, monitors } from "./schema.js";
 // The time partitions of `spans` (migration 0035), created by the server ahead of time.
 export {

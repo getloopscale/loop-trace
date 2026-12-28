@@ -21,6 +21,9 @@ import {
   type EvaluatorRepository,
   type EngineDeps,
   type RateLimiter,
+  type CalibrationRepository,
+  type JudgeEndpoint,
+  ABSTAIN_LABEL,
   apiError,
   zodFieldErrors,
   validateFilter,
@@ -45,8 +48,10 @@ const evaluatorUpdateSchema = z
   .object({
     name: z.string().regex(/^[a-z0-9_-]{1,64}$/, "name must match ^[a-z0-9_-]{1,64}$").optional(),
     target: z.string().optional(),
-    passLabel: z.string().optional(),
-    failLabel: z.string().optional(),
+    // An abstention is its own verdict, never a pass or a fail label (#74). ABSTAIN_LABEL is read
+    // inside the refinement only, so loading this module touches nothing of @looptrace/core.
+    passLabel: z.string().refine((l) => l !== ABSTAIN_LABEL, { message: "abstain is reserved for a judge that abstains" }).optional(),
+    failLabel: z.string().refine((l) => l !== ABSTAIN_LABEL, { message: "abstain is reserved for a judge that abstains" }).optional(),
     enabled: z.boolean().optional(),
     // M134 — auto-evaluation knobs are editable without re-sending kind+config.
     autoEnabled: z.boolean().optional(),
@@ -73,11 +78,24 @@ export interface EvaluatorApiDeps {
    * `LOOPTRACE_WEBHOOK_ALLOWED_HOSTS`.
    */
   webhookTargets?: WebhookTargetPolicy;
+  /** Stored calibration runs (#74). Absent: the calibration routes answer 503. */
+  calibrations?: CalibrationRepository;
 }
 
 /** The webhook policy of the process: the system DNS and `LOOPTRACE_WEBHOOK_ALLOWED_HOSTS`. */
 export function webhookTargetsFromEnv(env: NodeJS.ProcessEnv = process.env): WebhookTargetPolicy {
   return { allowlist: parseWebhookAllowlist(env["LOOPTRACE_WEBHOOK_ALLOWED_HOSTS"]), resolve: resolveAll };
+}
+
+/**
+ * Why an llm_judge config's own endpoint may not be saved, or null. Without per-evaluator judges
+ * wired, no endpoint may be saved: it would be refused on every run anyway.
+ */
+function endpointRefusal(config: unknown, deps: EvaluatorApiDeps): string | null {
+  const endpoint = (config as { endpoint?: JudgeEndpoint } | undefined)?.endpoint;
+  if (endpoint === undefined) return null;
+  if (deps.engine.judges === undefined) return "per-evaluator judge endpoints are not enabled on this server";
+  return deps.engine.judges.refusal(endpoint);
 }
 
 async function readJson(c: Context): Promise<unknown | null> {
@@ -110,6 +128,10 @@ export async function createEvaluatorHandler(c: Context, deps: EvaluatorApiDeps)
     if (reason !== null) {
       return c.json(apiError("INVALID_PREDICATE", reason), 400);
     }
+  }
+  if (ev.kind === "llm_judge") {
+    const refused = endpointRefusal(ev.config, deps);
+    if (refused !== null) return c.json(apiError("JUDGE_ENDPOINT_NOT_ALLOWED", refused), 400);
   }
   const rec = await deps.repo.createEvaluator(ev, getPrincipal(c).workspaceId);
   evaluatorsCreated.add(1); // observable: evaluator-definition curation volume (pillar c)
@@ -153,6 +175,10 @@ export async function updateEvaluatorHandler(c: Context, deps: EvaluatorApiDeps)
     if (updates.kind === "rule") {
       const reason = validatePredicate((updates.config as { predicate: string }).predicate);
       if (reason !== null) return c.json(apiError("INVALID_PREDICATE", reason), 400);
+    }
+    if (updates.kind === "llm_judge") {
+      const refused = endpointRefusal(updates.config, deps);
+      if (refused !== null) return c.json(apiError("JUDGE_ENDPOINT_NOT_ALLOWED", refused), 400);
     }
   }
   try {

@@ -18,6 +18,8 @@ import {
   runSweep,
   RateLimiter,
   EvaluatorRunJobRegistry,
+  EvaluatorJudges,
+  parseJudgeEndpointPolicy,
   DEFAULT_WORKSPACE_ID,
   type EngineDeps,
 } from "@looptrace/core";
@@ -25,6 +27,7 @@ import { createProviderClients } from "@looptrace/core/provider";
 import {
   migrateLatest,
   evaluatorRepoFromPool,
+  calibrationRepoFromPool,
   createPool,
   spanRepoFromPool,
   tenantScopedPool,
@@ -147,10 +150,18 @@ export async function bootstrap(
   // M55: span replay, and the judge all reuse the SAME provider config (D1). Each surface keeps its own
   // per-workspace rate limiter (the billable-abuse guard, D3).
   const { judge, chat, replay: replayClient } = createProviderClients(judgeConfig);
+  // #74 — an llm_judge evaluator may name its own endpoint, only one listed in
+  // LOOPTRACE_JUDGE_ENDPOINT_ALLOWLIST (unset: none), with its key read from the
+  // LOOPTRACE_JUDGE_KEY_<NAME> env var it names. A bad allowlist entry fails startup here.
+  const judges = new EvaluatorJudges({
+    policy: parseJudgeEndpointPolicy(process.env),
+    ...(judgeConfig?.model != null ? { defaultModel: judgeConfig.model } : {}),
+  });
   const engine: EngineDeps = {
     evaluatorRepo,
     spanRepo: repo,
     judge,
+    judges,
     backfillMax: parseBackfillMax(process.env),
   };
   const copilotLimiter = new RateLimiter(parseCopilotRpm(process.env));
@@ -199,10 +210,10 @@ export async function bootstrap(
     repo,
     webDistDir,
     authOptions,
-    { repo: evaluatorRepo, engine, runJobs: evaluatorRunJobs, limiter: evaluatorRunLimiter },
+    { repo: evaluatorRepo, engine, runJobs: evaluatorRunJobs, limiter: evaluatorRunLimiter, calibrations: calibrationRepoFromPool(pool) },
     { spanRepo: repo, chat, limiter: copilotLimiter },
     { spanRepo: repo, chat: replayClient, limiter: replayLimiter },
-    { spanRepo: repo, evaluatorRepo, chat: replayClient, judge, limiter: experimentLimiter },
+    { spanRepo: repo, evaluatorRepo, chat: replayClient, judge, judges, limiter: experimentLimiter },
     ingestDeps,
     // M94: readiness probe — a bounded `SELECT 1` (the pool's connectionTimeoutMillis bounds it);
     // it throwing → /ready 503 so the edge drains a DB-unreachable node.
