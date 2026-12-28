@@ -40,7 +40,7 @@ services:
       LOOPTRACE_REQUIRE_CREDENTIAL: "true"
       LOOPTRACE_PLATFORM_ADMIN_BOOTSTRAP: ${EDGE_BOOTSTRAP:-edge-boot-secret-do-not-use-in-prod}
     ports:
-      - "4319:4318"   # direct access for the "customer key never reaches service" assertion
+      - "127.0.0.1:4319:4318"   # direct access for the "customer key never reaches service" assertion
 
   forward-auth:
     image: node:20-alpine
@@ -64,4 +64,4 @@ services:
       - ./test/edge/traefik/traefik.yml:/etc/traefik/traefik.yml:ro
       - ./test/edge/traefik/dynamic.yml:/etc/traefik/dynamic.yml:ro
     ports:
-      - "${EDGE_TRAEFIK_PORT:-8095}:80"
+      - "127.0.0.1:${EDGE_TRAEFIK_PORT:-8095}:80"

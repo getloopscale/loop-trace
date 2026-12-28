@@ -9,6 +9,11 @@
 # exists with real data — monitors, evaluators, months of traces — and its named volume
 # (looptrace_pgdata) survives every recreation of the API. The deploy pulls and restarts one
 # service; the database is not its business.
+#
+# What the base file requires reaches the host through its .env: LOOPTRACE_PG_PASSWORD, with the
+# password the existing database was created with (compose refuses to start without it), and
+# LOOPTRACE_API_BIND or LOOPTRACE_PG_BIND only when something off the host must reach that port,
+# since both publish on 127.0.0.1 otherwise.
 services:
   api:
     image: ghcr.io/getloopscale/looptrace:develop
