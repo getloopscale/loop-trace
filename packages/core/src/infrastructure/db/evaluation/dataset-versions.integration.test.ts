@@ -60,6 +60,17 @@ suite("dataset versions, splits and run versions (integration, #72)", () => {
     expect(item.metadata).toEqual({ issue: 72, repo: "loopfactory" });
   });
 
+  // #91: a string expected value reads back as the same string, even when its text is valid JSON.
+  it.each(["4", "not json", "true", "null", '{"label":"fixed"}', ""])(
+    "a string expected value %j reads back as that string",
+    async (expected) => {
+      const ds = await repo.createDataset("string-expected", WS);
+      await repo.addSyntheticDatasetItem(ds.id, "in", "out", WS, { expected });
+      const { item } = await onlyItem(ds.id);
+      expect(item.expected).toBe(expected);
+    },
+  );
+
   it("an item created without fields is in the fixed split with no expected or metadata", async () => {
     const ds = await repo.createDataset("defaults", WS);
     await repo.addSyntheticDatasetItem(ds.id, "in", "out", WS);
