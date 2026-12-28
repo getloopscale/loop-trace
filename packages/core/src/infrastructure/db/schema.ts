@@ -379,6 +379,9 @@ export const datasets = pgTable(
     id: uuid("id").defaultRandom().primaryKey(),
     workspaceId: workspaceIdCol(),
     name: text("name").notNull(),
+    // Bumped in the same statement as every item insert or delete, so a run that read version N read
+    // exactly the items of version N.
+    version: integer("version").default(1).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
@@ -410,6 +413,10 @@ export const datasetItems = pgTable(
     traceId: text("trace_id").notNull(),
     inputSnapshot: text("input_snapshot"),
     outputSnapshot: text("output_snapshot"),
+    // `fixed`, `held_out` (what a run draws its held-out items from) or a split the caller names.
+    split: text("split").default("fixed").notNull(),
+    expected: jsonb("expected"),
+    metadata: jsonb("metadata"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
@@ -477,7 +484,14 @@ export const experimentRuns = pgTable(
     workspaceId: workspaceIdCol(),
     datasetId: uuid("dataset_id").notNull(),
     name: text("name").notNull(),
+    // `provider` (LoopTrace calls the model, synchronous) or `external` (the caller posts results).
+    mode: text("mode").default("provider").notNull(),
     variant: jsonb("variant").notNull(),
+    // The dataset version the run used; null on runs recorded before datasets had versions.
+    datasetVersion: integer("dataset_version"),
+    heldOutSeed: text("held_out_seed"),
+    heldOutCount: integer("held_out_count"),
+    heldOutItemTraceIds: jsonb("held_out_item_trace_ids"),
     status: text("status").default("completed").notNull(),
     truncated: boolean("truncated").default(false).notNull(),
     itemCount: integer("item_count").default(0).notNull(),
@@ -486,6 +500,7 @@ export const experimentRuns = pgTable(
     totalCostUsd: doublePrecision("total_cost_usd").default(0).notNull(),
     createdBy: text("created_by").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
   },
   (t) => [
     index("experiment_runs_workspace_dataset_idx").on(t.workspaceId, t.datasetId),
@@ -515,6 +530,9 @@ export const experimentRunItems = pgTable(
     model: text("model").default("").notNull(),
     scores: jsonb("scores").notNull(),
     error: text("error"),
+    // An external run's own verdict and score; null on provider rows, which derive them from `scores`.
+    passed: boolean("passed"),
+    score: doublePrecision("score"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [

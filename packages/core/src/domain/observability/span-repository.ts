@@ -11,14 +11,21 @@ import type { UsageByUserOptions, UsageByUserResponse } from "./usage-by-user.js
 import type { EvaluatorSummary, ScoreBucket } from "../evaluation/evaluation.js";
 import type { SpanAttributeKey, SpanAttributeValue } from "./span-facets.js";
 import type { Annotation, NormalizedAnnotation } from "./annotation.js";
-import type { Dataset, DatasetDetail } from "../evaluation/dataset.js";
+import type { Dataset, DatasetDetail, DatasetItemFields } from "../evaluation/dataset.js";
 import type {
   LabelingQueueItem,
   LabelingQueuePage,
   LabelingQueueStatus,
   NormalizedResolution,
 } from "../evaluation/labeling-queue.js";
-import type { ExperimentRun, ExperimentRunItem, RunVariant } from "../evaluation/experiment.js";
+import type {
+  ExperimentRun,
+  ExperimentRunItem,
+  ExternalRunWrite,
+  RunHeldOut,
+  RunMode,
+  RunVariant,
+} from "../evaluation/experiment.js";
 import type { RunStatus } from "../evaluation/experiment.js";
 import type { Agent } from "./agent-catalog.js";
 import type { AskFeedbackInput, CopilotFeedbackRecord } from "../evaluation/copilot-feedback.js";
@@ -139,20 +146,26 @@ export interface DatasetRepository {
   createDataset(name: string, workspaceId?: string): Promise<Dataset>;
   /** All datasets with their item counts, newest-first (M26d); empty when none. */
   listDatasets(workspaceId?: string): Promise<Dataset[]>;
-  /** A dataset + its items (newest-first), or null if absent (M26d). */
+  /** A dataset + its items (newest-first) and the version they are, read in one snapshot; null if absent. */
   getDataset(datasetId: string, workspaceId?: string): Promise<DatasetDetail | null>;
   /**
    * Add a trace to a dataset (M26d), snapshotting its root input/output at add-time.
    * Idempotent on (dataset, trace) — keeps the first snapshot. Returns false if the
-   * dataset OR the trace is absent (→ 404).
+   * dataset OR the trace is absent (→ 404). An insert bumps the dataset version; a re-add does not.
    */
-  addDatasetItem(datasetId: string, traceId: string, workspaceId?: string): Promise<boolean>;
+  addDatasetItem(datasetId: string, traceId: string, workspaceId?: string, fields?: DatasetItemFields): Promise<boolean>;
   /**
    * Add a SYNTHETIC dataset item (M55): input/output supplied directly (from a playground replay),
-   * with no source trace (trace_id NULL). Returns false if the dataset is absent (→ 404).
+   * with no source trace (trace_id NULL). Returns false if the dataset is absent (→ 404). Bumps the version.
    */
-  addSyntheticDatasetItem(datasetId: string, input: string, output: string, workspaceId?: string): Promise<boolean>;
-  /** Remove a dataset item by (dataset, trace) (M26d, idempotent — no-op if absent). */
+  addSyntheticDatasetItem(
+    datasetId: string,
+    input: string,
+    output: string,
+    workspaceId?: string,
+    fields?: DatasetItemFields,
+  ): Promise<boolean>;
+  /** Remove a dataset item by (dataset, trace) (M26d, idempotent: a no-op if absent). A removal bumps the version. */
   removeDatasetItem(datasetId: string, traceId: string, workspaceId?: string): Promise<void>;
   /** M82: rename a dataset. Returns the updated dataset, null if absent; throws NameConflictError on a duplicate name. */
   renameDataset(datasetId: string, newName: string, workspaceId?: string): Promise<Dataset | null>;
@@ -217,7 +230,11 @@ export interface ExperimentRepository {
     run: {
       datasetId: string;
       name: string;
+      /** Defaults to `provider`. */
+      mode?: RunMode;
       variant: RunVariant;
+      datasetVersion?: number;
+      heldOut?: RunHeldOut;
       status: RunStatus;
       truncated: boolean;
       createdBy: string;
@@ -229,6 +246,13 @@ export interface ExperimentRepository {
   listExperimentRuns(datasetId: string | undefined, workspaceId?: string): Promise<ExperimentRun[]>;
   /** One run + its items, or null if absent / another workspace (M64). */
   getExperimentRun(runId: string, workspaceId?: string): Promise<ExperimentRun | null>;
+  /**
+   * Store results of a `running` external run, idempotent per (run, item). Refuses items that are not
+   * in the run's dataset (or its held-out draw) and stores none of the batch then.
+   */
+  recordExternalRunItems(runId: string, items: ExperimentRunItem[], workspaceId?: string): Promise<ExternalRunWrite>;
+  /** Finish a `running` external run; `finished` when it already was. */
+  finishExternalRun(runId: string, workspaceId?: string): Promise<ExternalRunWrite>;
 }
 
 /** System-wide age-based retention sweep (operator policy, NOT tenant-scoped). */

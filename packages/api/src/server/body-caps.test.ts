@@ -11,6 +11,7 @@ import {
   DEFAULT_ADVANCED_MAX_BYTES,
   REPLAY_MAX_BYTES,
   EXPERIMENT_MAX_BYTES,
+  EXPERIMENT_RESULTS_MAX_BYTES,
   EVALUATOR_MAX_BYTES,
   DATASET_ITEM_MAX_BYTES,
   DATASET_NAME_MAX_BYTES,
@@ -61,6 +62,7 @@ const ROWS: Row[] = [
   { method: "POST", path: "/v1/traces/t1/replay", maxSize: REPLAY_MAX_BYTES },
   // experiment
   { method: "POST", path: "/v1/experiment-runs", maxSize: EXPERIMENT_MAX_BYTES },
+  { method: "POST", path: "/v1/experiment-runs/r1/items", maxSize: EXPERIMENT_RESULTS_MAX_BYTES },
   // evaluators + guards
   { method: "POST", path: "/v1/evaluators", maxSize: EVALUATOR_MAX_BYTES },
   { method: "PUT", path: "/v1/evaluators/e1", maxSize: EVALUATOR_MAX_BYTES },

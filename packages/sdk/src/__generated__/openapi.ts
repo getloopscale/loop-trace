@@ -774,7 +774,11 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DatasetItemCreateBody"];
+                };
+            };
             responses: {
                 /** @description OK */
                 200: {
@@ -3047,6 +3051,7 @@ export interface components {
             id: string;
             name: string;
             createdAt: string;
+            version: number;
             itemCount: number;
         };
         DatasetsResponse: {
@@ -3054,6 +3059,7 @@ export interface components {
                 id: string;
                 name: string;
                 createdAt: string;
+                version: number;
                 itemCount: number;
             }[];
         };
@@ -3061,10 +3067,16 @@ export interface components {
             id: string;
             name: string;
             createdAt: string;
+            version: number;
             items: {
                 traceId: string;
                 inputSnapshot?: string;
                 outputSnapshot?: string;
+                split: string;
+                expected?: unknown;
+                metadata?: {
+                    [key: string]: unknown;
+                };
                 createdAt: string;
             }[];
         };
@@ -3332,12 +3344,21 @@ export interface components {
             id: string;
             datasetId: string;
             name: string;
+            /** @enum {string} */
+            mode: "provider" | "external";
             variant: {
+                name?: string;
                 model?: string;
                 promptOverride?: string;
             };
+            datasetVersion?: number;
+            heldOut?: {
+                seed: string;
+                count: number;
+                itemTraceIds: string[];
+            };
             /** @enum {string} */
-            status: "completed" | "partial" | "failed";
+            status: "running" | "completed" | "partial" | "failed";
             truncated: boolean;
             itemCount: number;
             passCount: number;
@@ -3345,6 +3366,7 @@ export interface components {
             totalCostUsd: number;
             createdBy: string;
             createdAt: string;
+            finishedAt?: string;
             items?: {
                 datasetItemTraceId: string;
                 inputSnapshot?: string;
@@ -3362,6 +3384,8 @@ export interface components {
                     explanation?: string;
                 }[];
                 error?: string;
+                passed?: boolean;
+                score?: number;
             }[];
         };
         ExperimentRunsListResponse: {
@@ -3369,12 +3393,21 @@ export interface components {
                 id: string;
                 datasetId: string;
                 name: string;
+                /** @enum {string} */
+                mode: "provider" | "external";
                 variant: {
+                    name?: string;
                     model?: string;
                     promptOverride?: string;
                 };
+                datasetVersion?: number;
+                heldOut?: {
+                    seed: string;
+                    count: number;
+                    itemTraceIds: string[];
+                };
                 /** @enum {string} */
-                status: "completed" | "partial" | "failed";
+                status: "running" | "completed" | "partial" | "failed";
                 truncated: boolean;
                 itemCount: number;
                 passCount: number;
@@ -3382,6 +3415,7 @@ export interface components {
                 totalCostUsd: number;
                 createdBy: string;
                 createdAt: string;
+                finishedAt?: string;
                 items?: {
                     datasetItemTraceId: string;
                     inputSnapshot?: string;
@@ -3399,6 +3433,8 @@ export interface components {
                         explanation?: string;
                     }[];
                     error?: string;
+                    passed?: boolean;
+                    score?: number;
                 }[];
             }[];
         };
@@ -3407,12 +3443,21 @@ export interface components {
                 id: string;
                 datasetId: string;
                 name: string;
+                /** @enum {string} */
+                mode: "provider" | "external";
                 variant: {
+                    name?: string;
                     model?: string;
                     promptOverride?: string;
                 };
+                datasetVersion?: number;
+                heldOut?: {
+                    seed: string;
+                    count: number;
+                    itemTraceIds: string[];
+                };
                 /** @enum {string} */
-                status: "completed" | "partial" | "failed";
+                status: "running" | "completed" | "partial" | "failed";
                 truncated: boolean;
                 itemCount: number;
                 passCount: number;
@@ -3420,6 +3465,7 @@ export interface components {
                 totalCostUsd: number;
                 createdBy: string;
                 createdAt: string;
+                finishedAt?: string;
                 items?: {
                     datasetItemTraceId: string;
                     inputSnapshot?: string;
@@ -3437,6 +3483,8 @@ export interface components {
                         explanation?: string;
                     }[];
                     error?: string;
+                    passed?: boolean;
+                    score?: number;
                 }[];
             }[];
             deltas: {
@@ -3446,6 +3494,197 @@ export interface components {
                 totalCostDelta: number;
                 avgLatencyDelta: number | null;
             } | null;
+        };
+        ExperimentRunItemsAcceptedResponse: {
+            accepted: number;
+            run: {
+                id: string;
+                datasetId: string;
+                name: string;
+                /** @enum {string} */
+                mode: "provider" | "external";
+                variant: {
+                    name?: string;
+                    model?: string;
+                    promptOverride?: string;
+                };
+                datasetVersion?: number;
+                heldOut?: {
+                    seed: string;
+                    count: number;
+                    itemTraceIds: string[];
+                };
+                /** @enum {string} */
+                status: "running" | "completed" | "partial" | "failed";
+                truncated: boolean;
+                itemCount: number;
+                passCount: number;
+                avgScore?: number;
+                totalCostUsd: number;
+                createdBy: string;
+                createdAt: string;
+                finishedAt?: string;
+                items?: {
+                    datasetItemTraceId: string;
+                    inputSnapshot?: string;
+                    output?: string;
+                    promptTokens: number;
+                    completionTokens: number;
+                    totalTokens: number;
+                    costUsd?: number;
+                    latencyMs: number;
+                    model: string;
+                    scores: {
+                        name: string;
+                        score?: number;
+                        label?: string;
+                        explanation?: string;
+                    }[];
+                    error?: string;
+                    passed?: boolean;
+                    score?: number;
+                }[];
+            };
+        };
+        ExperimentPairedComparisonResponse: {
+            n: number;
+            discordantPairs: {
+                total: number;
+                baselinePassedOnly: number;
+                candidatePassedOnly: number;
+            };
+            missingInBaseline: string[];
+            missingInCandidate: string[];
+            confidenceLevel: number;
+            power: number;
+            alpha: number;
+            metrics: {
+                passRate: {
+                    /** @enum {string} */
+                    direction: "higher_is_better" | "lower_is_better";
+                    /** @enum {string} */
+                    method: "wald" | "agresti_min_wald";
+                    n: number;
+                    baselineMean: number | null;
+                    candidateMean: number | null;
+                    difference: number | null;
+                    standardError: number | null;
+                    ci95: {
+                        lower: number;
+                        upper: number;
+                    } | null;
+                    minimumDetectableEffect: number | null;
+                    margin: number | null;
+                    /** @enum {string|null} */
+                    verdict: "non_inferior" | "inferior" | "inconclusive" | null;
+                };
+                score: {
+                    /** @enum {string} */
+                    direction: "higher_is_better" | "lower_is_better";
+                    /** @enum {string} */
+                    method: "wald" | "agresti_min_wald";
+                    n: number;
+                    baselineMean: number | null;
+                    candidateMean: number | null;
+                    difference: number | null;
+                    standardError: number | null;
+                    ci95: {
+                        lower: number;
+                        upper: number;
+                    } | null;
+                    minimumDetectableEffect: number | null;
+                    margin: number | null;
+                    /** @enum {string|null} */
+                    verdict: "non_inferior" | "inferior" | "inconclusive" | null;
+                };
+                costUsd: {
+                    /** @enum {string} */
+                    direction: "higher_is_better" | "lower_is_better";
+                    /** @enum {string} */
+                    method: "wald" | "agresti_min_wald";
+                    n: number;
+                    baselineMean: number | null;
+                    candidateMean: number | null;
+                    difference: number | null;
+                    standardError: number | null;
+                    ci95: {
+                        lower: number;
+                        upper: number;
+                    } | null;
+                    minimumDetectableEffect: number | null;
+                    margin: number | null;
+                    /** @enum {string|null} */
+                    verdict: "non_inferior" | "inferior" | "inconclusive" | null;
+                };
+                latencyMs: {
+                    /** @enum {string} */
+                    direction: "higher_is_better" | "lower_is_better";
+                    /** @enum {string} */
+                    method: "wald" | "agresti_min_wald";
+                    n: number;
+                    baselineMean: number | null;
+                    candidateMean: number | null;
+                    difference: number | null;
+                    standardError: number | null;
+                    ci95: {
+                        lower: number;
+                        upper: number;
+                    } | null;
+                    minimumDetectableEffect: number | null;
+                    margin: number | null;
+                    /** @enum {string|null} */
+                    verdict: "non_inferior" | "inferior" | "inconclusive" | null;
+                };
+            };
+            baselineRunId: string;
+            candidateRunId: string;
+            datasetId: string;
+            datasetVersion: number;
+        };
+        ExperimentRunCreateBody: {
+            datasetId: string;
+            name?: string;
+            /**
+             * @description Defaults to `provider`.
+             * @enum {string}
+             */
+            mode?: "provider" | "external";
+            variant?: {
+                name?: string;
+                model?: string;
+                promptOverride?: string;
+            };
+            datasetVersion?: number;
+            heldOut?: {
+                count: number;
+                seed: string | number;
+            };
+        };
+        ExternalItemResultsBody: {
+            items: {
+                datasetItemTraceId: string;
+                passed: boolean;
+                score?: number;
+                costUsd?: number;
+                latencyMs: number;
+                output?: string;
+                model?: string;
+                promptTokens?: number;
+                completionTokens?: number;
+                totalTokens?: number;
+                error?: string;
+            }[];
+        };
+        DatasetItemCreateBody: {
+            traceId?: string;
+            input?: string;
+            output?: string;
+            /** @description Defaults to `fixed`; a run draws held-out items from `held_out`. */
+            split?: string;
+            expected?: unknown;
+            metadata?: {
+                [key: string]: unknown;
+            };
         };
         AskCopilotResponse: {
             answer: string;

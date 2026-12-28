@@ -8,6 +8,8 @@ export * from "./evaluator-repository.js";
 export * from "./evaluation.js";
 export * from "./experiment.js";
 export * from "./experiment-engine.js";
+export * from "./paired-comparison.js";
+export * from "./held-out-draw.js";
 export * from "./labeling-queue.js";
 export * from "./llm-judge.js";
 export * from "./dataset.js";

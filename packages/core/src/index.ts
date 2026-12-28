@@ -138,6 +138,8 @@ export {
   experimentRunsListResponseSchema,
   runCompareDeltasSchema,
   experimentCompareResponseSchema,
+  experimentRunItemsAcceptedResponseSchema,
+  experimentPairedComparisonResponseSchema,
   askCopilotResponseSchema,
   copilotFeedbackRecordSchema,
   replayResponseSchema,
@@ -267,7 +269,12 @@ export {
   datasetItemSchema,
   datasetsResponseSchema,
   datasetDetailSchema,
+  datasetItemFieldsSchema,
+  datasetItemCreateBodySchema,
   DATASET_NAME_MAX,
+  DEFAULT_DATASET_SPLIT,
+  HELD_OUT_SPLIT,
+  type DatasetItemFields,
   type Dataset,
   type DatasetItem,
   type DatasetsResponse,
@@ -301,6 +308,16 @@ export {
   experimentRunItemSchema,
   runVariantSchema,
   RUN_STATUSES,
+  RUN_MODES,
+  itemOutcome,
+  externalItemResultsBodySchema,
+  externalResultToItem,
+  experimentRunCreateBodySchema,
+  runHeldOutRequestSchema,
+  EXTERNAL_RESULTS_PER_REQUEST,
+  type ExternalRunWrite,
+  type RunMode,
+  type RunHeldOut,
   type ExperimentRun,
   type ExperimentRunItem,
   type RunVariant,
@@ -316,6 +333,13 @@ export {
   type RunOutput,
   type RunDatasetItem,
 } from "./domain/evaluation/experiment-engine.js";
+export {
+  compareRunsPaired,
+  type PairedMargins,
+  type PairedRunComparison,
+  type PairedMetricComparison,
+} from "./domain/evaluation/paired-comparison.js";
+export { drawHeldOut, normalizeHeldOutSeed } from "./domain/evaluation/held-out-draw.js";
 // M32: agents catalog (derived).
 export {
   classifyAgentHealth,

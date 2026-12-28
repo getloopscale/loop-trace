@@ -41,6 +41,11 @@ import {
   experimentRunSchema,
   experimentRunsListResponseSchema,
   experimentCompareResponseSchema,
+  experimentRunItemsAcceptedResponseSchema,
+  experimentPairedComparisonResponseSchema,
+  experimentRunCreateBodySchema,
+  externalItemResultsBodySchema,
+  datasetItemCreateBodySchema,
   askCopilotResponseSchema,
   copilotFeedbackRecordSchema,
   replayResponseSchema,
@@ -97,6 +102,12 @@ function namedSchemas(): Record<string, z.ZodTypeAny> {
     ExperimentRun: experimentRunSchema,
     ExperimentRunsListResponse: experimentRunsListResponseSchema,
     ExperimentCompareResponse: experimentCompareResponseSchema,
+    ExperimentRunItemsAcceptedResponse: experimentRunItemsAcceptedResponseSchema,
+    ExperimentPairedComparisonResponse: experimentPairedComparisonResponseSchema,
+    // Request bodies (#72, #73): generated from the same Zod schemas, referenced by REQUEST_FOR_ROUTE.
+    ExperimentRunCreateBody: experimentRunCreateBodySchema,
+    ExternalItemResultsBody: externalItemResultsBodySchema,
+    DatasetItemCreateBody: datasetItemCreateBodySchema,
     AskCopilotResponse: askCopilotResponseSchema,
     CopilotFeedbackRecord: copilotFeedbackRecordSchema,
     ReplayResponse: replayResponseSchema,
@@ -148,9 +159,46 @@ const RESPONSE_FOR_ROUTE: Record<string, string> = {
   "GET /v1/experiment-runs": "ExperimentRunsListResponse",
   "GET /v1/experiment-runs/:runId": "ExperimentRun",
   "GET /v1/experiment-runs/compare": "ExperimentCompareResponse",
+  "GET /v1/experiment-runs/paired-comparison": "ExperimentPairedComparisonResponse",
+  "POST /v1/experiment-runs/:runId/items": "ExperimentRunItemsAcceptedResponse",
+  "POST /v1/experiment-runs/:runId/finish": "ExperimentRun",
   "POST /v1/traces/:traceId/ask": "AskCopilotResponse",
   "POST /v1/traces/:traceId/ask/feedback": "CopilotFeedbackRecord",
   "POST /v1/traces/:traceId/replay": "ReplayResponse",
+};
+
+/** Which named component a route takes as its JSON body (documented where the schema is the boundary's). */
+const REQUEST_FOR_ROUTE: Record<string, string> = {
+  "POST /v1/datasets/:datasetId/items": "DatasetItemCreateBody",
+  "POST /v1/experiment-runs": "ExperimentRunCreateBody",
+  "POST /v1/experiment-runs/:runId/items": "ExternalItemResultsBody",
+};
+
+/** Query parameters a route reads, beyond its path parameters. */
+const QUERY_FOR_ROUTE: Record<string, Array<{ name: string; required: boolean; type: "string" | "number"; description: string }>> = {
+  "GET /v1/experiment-runs/paired-comparison": [
+    { name: "baseline", required: true, type: "string", description: "The baseline run id." },
+    { name: "candidate", required: true, type: "string", description: "The candidate run id." },
+    {
+      name: "passRateMargin",
+      required: false,
+      type: "number",
+      description: "Non-inferiority margin for the pass rate, as a proportion (0.1 is 10 points).",
+    },
+    { name: "scoreMargin", required: false, type: "number", description: "Non-inferiority margin for the mean score." },
+    {
+      name: "costMargin",
+      required: false,
+      type: "number",
+      description: "Non-inferiority margin for the mean cost per item, in USD (higher cost is worse).",
+    },
+    {
+      name: "latencyMargin",
+      required: false,
+      type: "number",
+      description: "Non-inferiority margin for the mean latency per item, in ms (higher latency is worse).",
+    },
+  ],
 };
 
 const HONO_PARAM = /:([A-Za-z0-9_]+)/g;
@@ -254,13 +302,30 @@ function generateOpenApiDocument(routes: MountedRoute[], version: string): Recor
         "404": errorResponse("Not found"),
       },
     };
-    if (params.length > 0) {
-      op["parameters"] = params.map((name) => ({
-        name,
-        in: "path",
+    const queryParams = QUERY_FOR_ROUTE[key] ?? [];
+    if (params.length > 0 || queryParams.length > 0) {
+      op["parameters"] = [
+        ...params.map((name) => ({
+          name,
+          in: "path",
+          required: true,
+          schema: { type: "string" },
+        })),
+        ...queryParams.map((q) => ({
+          name: q.name,
+          in: "query",
+          required: q.required,
+          description: q.description,
+          schema: { type: q.type },
+        })),
+      ];
+    }
+    const requestSchemaName = REQUEST_FOR_ROUTE[key];
+    if (requestSchemaName) {
+      op["requestBody"] = {
         required: true,
-        schema: { type: "string" },
-      }));
+        content: { "application/json": { schema: { $ref: `#/components/schemas/${requestSchemaName}` } } },
+      };
     }
     (paths[path] ??= {})[r.method.toLowerCase()] = op;
   }

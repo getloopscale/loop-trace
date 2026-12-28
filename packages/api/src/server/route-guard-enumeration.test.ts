@@ -30,6 +30,7 @@ const EXPECTED_DATA_ROUTES = new Set([
   "GET /v1/experiment-runs",
   "GET /v1/experiment-runs/:runId",
   "GET /v1/experiment-runs/compare",
+  "GET /v1/experiment-runs/paired-comparison",
   "GET /v1/guards",
   // M136 — /v1/monitors is canonical; /v1/guards is the deprecated alias, mounted from the SAME
   // table so a route added to one is added to both. Both sets are listed here on purpose: the day
@@ -64,6 +65,8 @@ const EXPECTED_DATA_ROUTES = new Set([
   "PUT /v1/evaluators/:id",
   "POST /v1/evaluators/:id/run",
   "POST /v1/experiment-runs",
+  "POST /v1/experiment-runs/:runId/finish",
+  "POST /v1/experiment-runs/:runId/items",
   "POST /v1/guards",
   "POST /v1/labeling-queue/:itemId/resolve",
   "POST /v1/labeling-queue/export-as-dataset",
@@ -185,7 +188,7 @@ describe("M37 route guard enumeration", () => {
         .map((route) => `${route.method} ${route.path}`),
     );
     expect(liveRoutes).toEqual(EXPECTED_DATA_ROUTES);
-    expect(liveRoutes.size).toBe(63); // M116: + POST /v1/runs; M133: + GET /v1/evaluator-run-jobs/:id; M135: + GET /v1/guards/:id/breach-window; M136: + 5 canonical /v1/monitors* (the /v1/guards* set stays as the deprecated alias, removed next release → back to 56); M140: + GET /v1/analytics/usage-by-user; M15 (loopprompt): + GET /v1/analytics/prompt-usage
+    expect(liveRoutes.size).toBe(66); // #73: + the external-run items, finish and paired-comparison routes; M116: + POST /v1/runs; M133: + GET /v1/evaluator-run-jobs/:id; M135: + GET /v1/guards/:id/breach-window; M136: + 5 canonical /v1/monitors* (the /v1/guards* set stays as the deprecated alias, removed next release → back to 56); M140: + GET /v1/analytics/usage-by-user; M15 (loopprompt): + GET /v1/analytics/prompt-usage
   });
 
   it("asserts every mounted data route carries a per-verb scope middleware", () => {

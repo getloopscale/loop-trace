@@ -87,12 +87,14 @@ const repo = {
     id: "d1",
     name: "seed",
     createdAt: ISO_NOW,
+    version: 1,
     itemCount: 0,
   }),
   getDataset: async () => ({
     id: "d1",
     name: "seed",
     createdAt: ISO_NOW,
+    version: 1,
     items: [],
   }),
   addDatasetItem: async () => true,
@@ -106,7 +108,7 @@ const repo = {
     id: "i1", traceId: "t1", spanId: "s1", status: "resolved", label: "good", createdBy: "u", createdAt: ISO_NOW,
   }),
   resolveLabelingItem: async () => true,
-  exportResolvedAsDataset: async () => ({ id: "d1", name: "golden", createdAt: ISO_NOW, itemCount: 0 }),
+  exportResolvedAsDataset: async () => ({ id: "d1", name: "golden", createdAt: ISO_NOW, version: 1, itemCount: 0 }),
 } as unknown as SpanRepository;
 
 const evaluatorDeps = {
@@ -160,13 +162,15 @@ const copilotDeps = {
 // M64 experiment deps — a 1-item dataset + a fast fake chat so a `write`-token run reaches 200.
 const experimentDeps = {
   spanRepo: {
-    getDataset: async () => ({ id: "d1", name: "seed", createdAt: ISO_NOW, items: [{ traceId: "t1", inputSnapshot: "[]", outputSnapshot: "o", createdAt: ISO_NOW }] }),
-    createExperimentRun: async (run: { datasetId: string; name: string; variant: unknown; status: string; truncated: boolean; createdBy: string; items: unknown[] }) => ({
-      id: "run-1", datasetId: run.datasetId, name: run.name, variant: run.variant, status: run.status, truncated: run.truncated,
+    getDataset: async () => ({ id: "d1", name: "seed", createdAt: ISO_NOW, version: 1, items: [{ traceId: "t1", inputSnapshot: "[]", outputSnapshot: "o", split: "fixed", createdAt: ISO_NOW }] }),
+    createExperimentRun: async (run: { datasetId: string; name: string; mode: string; variant: unknown; status: string; truncated: boolean; createdBy: string; items: unknown[] }) => ({
+      id: "run-1", datasetId: run.datasetId, name: run.name, mode: run.mode, variant: run.variant, status: run.status, truncated: run.truncated,
       itemCount: run.items.length, passCount: 0, totalCostUsd: 0, createdBy: run.createdBy, createdAt: ISO_NOW, items: run.items,
     }),
     listExperimentRuns: async () => [],
     getExperimentRun: async () => null,
+    recordExternalRunItems: async () => ({ outcome: "not_found" }),
+    finishExternalRun: async () => ({ outcome: "not_found" }),
   },
   evaluatorRepo: { listEvaluators: async () => [] },
   chat: { run: async () => ({ content: "ok", promptTokens: 1, completionTokens: 1, totalTokens: 2, model: "m" }) },
@@ -351,6 +355,30 @@ const CASES: readonly MatrixCase[] = [
     requiredScope: "observability:read",
     successStatus: 200,
     build: () => new Request("http://x/v1/experiment-runs/compare?ids=a,b"),
+  },
+  {
+    name: "experiment-run-paired-comparison",
+    requiredScope: "observability:read",
+    successStatus: 404,
+    build: () => new Request("http://x/v1/experiment-runs/paired-comparison?baseline=a&candidate=b"),
+  },
+  {
+    name: "experiment-run-post-items",
+    requiredScope: "observability:write",
+    successStatus: 404,
+    build: () =>
+      new Request("http://x/v1/experiment-runs/00000000-0000-0000-0000-000000000000/items", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ items: [{ datasetItemTraceId: "t1", passed: true, latencyMs: 1 }] }),
+      }),
+  },
+  {
+    name: "experiment-run-finish",
+    requiredScope: "observability:write",
+    successStatus: 404,
+    build: () =>
+      new Request("http://x/v1/experiment-runs/00000000-0000-0000-0000-000000000000/finish", { method: "POST" }),
   },
   {
     name: "experiment-run-get",
