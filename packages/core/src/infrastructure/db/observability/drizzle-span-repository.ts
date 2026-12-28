@@ -53,7 +53,7 @@ import type { PruneStats } from "../../../domain/observability/retention.js";
 import type { EvaluatorSummary, ScoreBucket } from "../../../domain/evaluation/evaluation.js";
 import type { SpanAttributeKey, SpanAttributeValue } from "../../../domain/observability/span-facets.js";
 import type { Annotation, NormalizedAnnotation } from "../../../domain/observability/annotation.js";
-import type { Dataset, DatasetDetail, DatasetItemFields } from "../../../domain/evaluation/dataset.js";
+import type { Dataset, DatasetDetail, DatasetItemFields, SyntheticItemIdPrefix } from "../../../domain/evaluation/dataset.js";
 import {  type Agent } from "../../../domain/observability/agent-catalog.js";
 
 /** Build a pg connection pool for the given Postgres URI. M94: the pool carries resilience config
@@ -229,8 +229,9 @@ export class DrizzleSpanRepository implements SpanRepository {
     output: string,
     workspaceId: string = DEFAULT_WORKSPACE_ID,
     fields?: DatasetItemFields,
+    idPrefix?: SyntheticItemIdPrefix,
   ): Promise<boolean> {
-    return datasetRepo.addSyntheticDatasetItem(this.db, datasetId, input, output, workspaceId, fields);
+    return datasetRepo.addSyntheticDatasetItem(this.db, datasetId, input, output, workspaceId, fields, idPrefix);
   }
 
   removeDatasetItem(datasetId: string, traceId: string, workspaceId: string = DEFAULT_WORKSPACE_ID): Promise<void> {

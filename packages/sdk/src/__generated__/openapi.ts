@@ -908,6 +908,159 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/datasets/{datasetId}/synthetic-jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** POST /v1/datasets/:datasetId/synthetic-jobs */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    datasetId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SyntheticCasesRequestBody"];
+                };
+            };
+            responses: {
+                /** @description Accepted: the job is queued. Poll GET /v1/datasets/{datasetId}/synthetic-jobs/{jobId}. */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SyntheticCaseJob"];
+                    };
+                };
+                /** @description Validation failure — see details[] */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Missing or invalid credential */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Scope not permitted */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/datasets/{datasetId}/synthetic-jobs/{jobId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** GET /v1/datasets/:datasetId/synthetic-jobs/:jobId */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    datasetId: string;
+                    jobId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SyntheticCaseJob"];
+                    };
+                };
+                /** @description Validation failure — see details[] */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Missing or invalid credential */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Scope not permitted */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/health": {
         parameters: {
             query?: never;
@@ -4033,6 +4186,49 @@ export interface components {
              * @enum {string}
              */
             truthResolution: "single" | "latest" | "worst";
+        };
+        SyntheticCasesRequestBody: {
+            /** @description The split the items go to. `fixed` is refused with SPLIT_NOT_ALLOWED. */
+            split: string;
+            /** @description How many items to write, spread over the seed traces. */
+            count: number;
+            source: {
+                /** @enum {string} */
+                status?: "ok" | "error";
+                model?: string;
+                tag?: string;
+                q?: string;
+                spanQuery?: string;
+                sessionId?: string;
+                /**
+                 * Format: date-time
+                 * @description Start of the period, ISO 8601.
+                 */
+                from: string;
+                /**
+                 * Format: date-time
+                 * @description End of the period, ISO 8601.
+                 */
+                to: string;
+            };
+        };
+        SyntheticCaseJob: {
+            id: string;
+            datasetId: string;
+            split: string;
+            /** @enum {string} */
+            status: "queued" | "running" | "completed" | "failed";
+            requested: number;
+            seeds: number;
+            written: number;
+            errors: number;
+            errorDetails: {
+                seedTraceId: string;
+                reason: string;
+            }[];
+            errorMessage?: string;
+            createdAt: string;
+            updatedAt: string;
         };
         AskCopilotResponse: {
             answer: string;

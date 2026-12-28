@@ -51,3 +51,30 @@ describe("buildOpenApiDocument — deterministic path ordering (M126, #59)", () 
     expect(a).toBe(b);
   });
 });
+
+describe("buildOpenApiDocument — synthetic-case jobs (#78)", () => {
+  const routes: MountedRoute[] = [
+    { method: "POST", path: "/v1/datasets/:datasetId/synthetic-jobs" },
+    { method: "GET", path: "/v1/datasets/:datasetId/synthetic-jobs/:jobId" },
+  ];
+
+  test("the start route answers 202 with the job and documents its body", () => {
+    const paths = pathsOf(buildOpenApiDocument(routes, "synthetic-jobs"));
+    const post = paths["/v1/datasets/{datasetId}/synthetic-jobs"]!["post"] as {
+      responses: Record<string, { content: { "application/json": { schema: { $ref: string } } } }>;
+      requestBody: { content: { "application/json": { schema: { $ref: string } } } };
+    };
+    expect(Object.keys(post.responses)).toContain("202");
+    expect(Object.keys(post.responses)).not.toContain("200");
+    expect(post.responses["202"]!.content["application/json"].schema.$ref).toBe("#/components/schemas/SyntheticCaseJob");
+    expect(post.requestBody.content["application/json"].schema.$ref).toBe("#/components/schemas/SyntheticCasesRequestBody");
+  });
+
+  test("the read route answers 200 with the job", () => {
+    const paths = pathsOf(buildOpenApiDocument(routes, "synthetic-jobs-read"));
+    const get = paths["/v1/datasets/{datasetId}/synthetic-jobs/{jobId}"]!["get"] as {
+      responses: Record<string, { content: { "application/json": { schema: { $ref: string } } } }>;
+    };
+    expect(get.responses["200"]!.content["application/json"].schema.$ref).toBe("#/components/schemas/SyntheticCaseJob");
+  });
+});

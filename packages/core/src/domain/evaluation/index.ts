@@ -23,3 +23,6 @@ export * from "./monitor-webhook.js";
 // gate starts without loading the database layer the root barrel pulls in (#3).
 export { parseEvalDataset, SHIPPED_DATASET_PATH, type EvalDataset, type EvalExample, type EvalSplit } from "./eval-dataset.js";
 export { runEvalDataset, RegressionError, type EvalRunResult, type ExampleResult } from "./eval-runner.js";
+// #78 — synthetic cases from traces, and the redaction their stored text goes through.
+export * from "./secret-redaction.js";
+export * from "./synthetic-cases.js";

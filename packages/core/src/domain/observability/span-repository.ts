@@ -11,7 +11,7 @@ import type { UsageByUserOptions, UsageByUserResponse } from "./usage-by-user.js
 import type { EvaluatorSummary, ScoreBucket } from "../evaluation/evaluation.js";
 import type { SpanAttributeKey, SpanAttributeValue } from "./span-facets.js";
 import type { Annotation, NormalizedAnnotation } from "./annotation.js";
-import type { Dataset, DatasetDetail, DatasetItemFields } from "../evaluation/dataset.js";
+import type { Dataset, DatasetDetail, DatasetItemFields, SyntheticItemIdPrefix } from "../evaluation/dataset.js";
 import type {
   LabelingQueueItem,
   LabelingQueuePage,
@@ -157,6 +157,8 @@ export interface DatasetRepository {
   /**
    * Add a SYNTHETIC dataset item (M55): input/output supplied directly (from a playground replay),
    * with no source trace (trace_id NULL). Returns false if the dataset is absent (→ 404). Bumps the version.
+   * The item's id is `<idPrefix>-<uuid>`: `replay` for a playground replay, `synthetic` for an item a
+   * synthetic-case job generated from a seed trace (#78).
    */
   addSyntheticDatasetItem(
     datasetId: string,
@@ -164,6 +166,7 @@ export interface DatasetRepository {
     output: string,
     workspaceId?: string,
     fields?: DatasetItemFields,
+    idPrefix?: SyntheticItemIdPrefix,
   ): Promise<boolean>;
   /** Remove a dataset item by (dataset, trace) (M26d, idempotent: a no-op if absent). A removal bumps the version. */
   removeDatasetItem(datasetId: string, traceId: string, workspaceId?: string): Promise<void>;

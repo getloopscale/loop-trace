@@ -38,7 +38,7 @@ import {
   seesEveryWorkspace,
   type SpanPartitionGranularity,
 } from "@looptrace/core/infra";
-import { parseWebhookAllowlist } from "@looptrace/core/evaluation";
+import { parseWebhookAllowlist, SyntheticCaseJobRegistry } from "@looptrace/core/evaluation";
 import type pg from "pg";
 
 import { createApp } from "./app.js";
@@ -232,6 +232,9 @@ export async function bootstrap(
       },
     },
     sessionCoherenceDeps,
+    // #78 — synthetic cases from traces: the server's chat provider writes the variations (null: a job
+    // fails with the reason), behind the evaluator-run rate (each job calls the model up to its count).
+    { registry: new SyntheticCaseJobRegistry(), model: chat, limiter: new RateLimiter(parseEvaluatorRpm(process.env)) },
   );
 
   // M36: opt-in periodic evaluator sweep (default OFF, D5). v1 sweeps the `default`

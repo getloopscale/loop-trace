@@ -36,6 +36,8 @@ import {
   type SessionCoherenceApiDeps,
 } from "./routes/session-coherence-routes.js";
 import { registerDatasetRoutes } from "./routes/dataset-routes.js";
+import { registerSyntheticCaseRoutes, type SyntheticCaseApiDeps } from "./routes/synthetic-case-routes.js";
+import { SyntheticCaseJobRegistry } from "@looptrace/core/evaluation";
 import { registerLabelingQueueRoutes } from "./routes/labeling-queue-routes.js";
 import { registerExperimentRoutes } from "./routes/experiment-routes.js";
 import type { ExperimentApiDeps } from "./handlers/experiment.js";
@@ -188,6 +190,7 @@ export function createApp(
   ingest?: IngestApiDeps,
   health?: HealthApiDeps,
   sessionCoherence?: SessionCoherenceApiDeps,
+  synthetic?: SyntheticCaseApiDeps,
 ): Hono {
   const app = new Hono();
 
@@ -510,6 +513,8 @@ export function createApp(
   // the judge + verdict store). Absent in a bare test app (keeps the pre-M131 surface).
   if (sessionCoherence) registerSessionCoherenceRoutes(app, sessionCoherence);
   registerDatasetRoutes(app, repo);
+  // #78 — synthetic cases from traces. Always mounted: with no model wired, a job fails with the reason.
+  registerSyntheticCaseRoutes(app, repo, synthetic ?? { registry: new SyntheticCaseJobRegistry(), model: null });
   registerLabelingQueueRoutes(app, repo);
   // M121 (D3) — the former extra-routes registrar, split per domain (evaluator/copilot/replay). Each
   // mounts only when its deps are wired by the composition root; per-verb scope unchanged.
