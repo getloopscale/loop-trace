@@ -4,6 +4,8 @@ import {
   extractSpanLinks,
   extractEvaluations,
   selectAdapter,
+  readReportedCost,
+  REPORTED_COST_ATTRIBUTE,
   type Span,
 } from "@looptrace/core";
 
@@ -80,6 +82,8 @@ export interface ParseResourceSpansResult {
   rejected: number;
   /** The first per-span validation error (for the OTLP `error_message`); undefined when rejected=0. */
   firstError?: string;
+  /** Spans kept whose `gen_ai.usage.cost` was not a non-negative number, so the value was dropped (#75). */
+  ignoredCosts: number;
 }
 
 /**
@@ -93,6 +97,7 @@ export interface ParseResourceSpansResult {
 export function parseResourceSpansPartial(envelope: unknown): ParseResourceSpansResult {
   const out: Span[] = [];
   let rejected = 0;
+  let ignoredCosts = 0;
   let firstError: string | undefined;
   const resourceSpans = asArray(
     (envelope as { resourceSpans?: unknown } | null)?.resourceSpans,
@@ -150,6 +155,12 @@ export function parseResourceSpansPartial(envelope: unknown): ParseResourceSpans
         // GenAI). Total — a malformed eval attr is ignored, never fatal.
         const { evaluations, strippedKeys } = extractEvaluations(attrs);
         if (attrs) for (const k of strippedKeys) delete attrs[k];
+        // #75: the cost the caller measured, whatever the adapter. Same move-not-copy seam: the
+        // typed field is its one home, and a value that is not a non-negative number is dropped
+        // from the bag too (never stored anywhere) and counted, while the span itself is kept.
+        const reported = readReportedCost(attrs?.[REPORTED_COST_ATTRIBUTE]);
+        if (attrs && reported !== undefined) delete attrs[REPORTED_COST_ATTRIBUTE];
+        const reportedCostUsd = reported !== undefined && "costUsd" in reported ? reported.costUsd : undefined;
         const candidate = {
           // Normalize all ids to canonical lowercase hex (resolves M0 F-otlp-6).
           spanId: normalizeId(r["spanId"]),
@@ -172,6 +183,7 @@ export function parseResourceSpansPartial(envelope: unknown): ParseResourceSpans
             ? { statusMessage: String(status.message) }
             : {}),
           ...genai, // model/provider/tokens/inputValue/outputValue (only defined)
+          ...(reportedCostUsd !== undefined ? { reportedCostUsd } : {}),
           ...(sessionIdOf(attrs) !== undefined
             ? { sessionId: sessionIdOf(attrs) }
             : {}),
@@ -192,11 +204,12 @@ export function parseResourceSpansPartial(envelope: unknown): ParseResourceSpans
           firstError ??= `invalid OTLP span: ${parsed.error.message}`;
           continue;
         }
+        if (reported !== undefined && "invalid" in reported) ignoredCosts += 1;
         out.push(parsed.data);
       }
     }
   }
-  return { spans: out, rejected, ...(firstError !== undefined ? { firstError } : {}) };
+  return { spans: out, rejected, ignoredCosts, ...(firstError !== undefined ? { firstError } : {}) };
 }
 
 /**

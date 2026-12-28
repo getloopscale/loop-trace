@@ -2631,6 +2631,18 @@
           "costUsd": {
             "type": "number"
           },
+          "costSource": {
+            "type": "string",
+            "enum": [
+              "reported",
+              "estimated",
+              "mixed"
+            ]
+          },
+          "reportedCostUsd": {
+            "type": "number",
+            "minimum": 0
+          },
           "events": {
             "type": "array",
             "items": {
@@ -2760,6 +2772,14 @@
                 },
                 "costUsd": {
                   "type": "number"
+                },
+                "costSource": {
+                  "type": "string",
+                  "enum": [
+                    "reported",
+                    "estimated",
+                    "mixed"
+                  ]
                 },
                 "rootOperationName": {
                   "type": "string"
@@ -3768,6 +3788,14 @@
                 },
                 "costUsd": {
                   "type": "number"
+                },
+                "costSource": {
+                  "type": "string",
+                  "enum": [
+                    "reported",
+                    "estimated",
+                    "mixed"
+                  ]
                 },
                 "rootOperationName": {
                   "type": "string"

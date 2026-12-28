@@ -74,6 +74,9 @@ export const spans = pgTable(
     ttftMs: integer("ttft_ms"),
     cacheReadTokens: integer("cache_read_tokens"),
     cacheCreationTokens: integer("cache_creation_tokens"),
+    // #75: the cost the span's caller measured (`gen_ai.usage.cost`, USD), never negative.
+    // Nullable: a span that reported none is priced from the price table.
+    reportedCostUsd: doublePrecision("reported_cost_usd"),
     events: jsonb("events"),
     // #2: OTLP span links (capped at ingest). Nullable → existing rows read graceful.
     links: jsonb("links"),
@@ -144,6 +147,9 @@ export const traces = pgTable(
     outputTokens: integer("output_tokens"),
     totalTokens: integer("total_tokens"),
     costUsd: doublePrecision("cost_usd"),
+    // #75: `reported`, `estimated` or `mixed` (COST_SOURCES), written with `cost_usd`. Null for a
+    // trace last recomputed before this column existed.
+    costSource: text("cost_source"),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .defaultNow()
       .notNull(),

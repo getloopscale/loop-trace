@@ -159,6 +159,9 @@ const EXPECTED_PUBLIC_SURFACE = [
   "reclaimStale",
   "replayResponseSchema",
   "resolveModelPrice",
+  // #75: the OTLP parser in packages/api reads a span's measured cost through these.
+  "readReportedCost",
+  "REPORTED_COST_ATTRIBUTE",
   "roleSatisfies",
   "rowsAs",
   "ruleConfigSchema",

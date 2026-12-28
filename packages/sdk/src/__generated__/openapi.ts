@@ -2900,6 +2900,9 @@ export interface components {
             cacheReadTokens?: number;
             cacheCreationTokens?: number;
             costUsd?: number;
+            /** @enum {string} */
+            costSource?: "reported" | "estimated" | "mixed";
+            reportedCostUsd?: number;
             events?: {
                 name: string;
                 timeUnixNano?: string;
@@ -2937,6 +2940,8 @@ export interface components {
                 totalTokens?: number;
                 model?: string;
                 costUsd?: number;
+                /** @enum {string} */
+                costSource?: "reported" | "estimated" | "mixed";
                 rootOperationName?: string;
                 rootToolName?: string;
                 endTimeUnixNano?: string;
@@ -3167,6 +3172,8 @@ export interface components {
                 totalTokens?: number;
                 model?: string;
                 costUsd?: number;
+                /** @enum {string} */
+                costSource?: "reported" | "estimated" | "mixed";
                 rootOperationName?: string;
                 rootToolName?: string;
                 endTimeUnixNano?: string;
