@@ -1,3 +1,4 @@
+import { Button, Input } from "@getloopscale/ui";
 import { useState } from "react";
 import { useTraceTags } from "../../hooks/useTags.js";
 import { Loading, ErrorState } from "../primitives/States.js";
@@ -38,35 +39,39 @@ export function TraceTags({ traceId }: { traceId: string }) {
                 className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-xs text-foreground"
               >
                 <span>{tag}</span>
-                <button
+                <Button
+                  variant="ghost"
+                  size="icon"
                   type="button"
-                  className="leading-none text-muted-foreground transition-colors hover:text-foreground"
+                  className="size-6 text-muted-foreground"
                   aria-label={`remove tag ${tag}`}
                   onClick={() => remove.mutate(tag)}
                 >
                   ×
-                </button>
+                </Button>
               </li>
             ))
           )}
         </ul>
       )}
       <form onSubmit={onAdd} className="flex gap-2">
-        <input
+        <Input
+          size="sm"
           type="text"
           aria-label="add tag"
           placeholder="add a tag"
           value={input}
           maxLength={64}
           onChange={(e) => setInput(e.target.value)}
-          className="flex-1 rounded-md border border-border bg-background px-2 py-1 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+          className="flex-1"
         />
-        <button
+        <Button
+          variant="secondary"
+          size="sm"
           type="submit"
-          className="rounded-md border border-border bg-background px-3 py-1 text-sm text-foreground transition-colors hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
         >
           Add
-        </button>
+        </Button>
       </form>
     </section>
   );

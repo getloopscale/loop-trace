@@ -7,6 +7,8 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.72.0] - 2026-12-28
+
 ### Added
 
 - `POST /v1/datasets/:datasetId/synthetic-jobs` generates evaluation cases from production traces. The body names a `split`, a `count` (1 to 100) and a `source`: a period (`from`, `to`) and the trace filters of `GET /v1/traces` (`spanQuery`, `status`, `model`, `tag`, `q`, `sessionId`). The answer is 202 with a job, and `GET /v1/datasets/:datasetId/synthetic-jobs/:jobId` reads its progress. Up to `count` of the newest matching traces seed the job. For each item, the server's model (`LOOPTRACE_JUDGE_*`) rewrites the seed's input for another persona, with constraints and a goal of several steps. The item keeps as `expected` the tools the seed's `execute_tool` spans called and the outcome its root reached. Its `metadata` holds `source: "synthetic"`, `seedTraceId`, the job id, the persona, the constraints and the goal, and its id starts with `synthetic-`. Secrets and email addresses are redacted from the seed text sent to the model and from everything the item stores. The `fixed` split is refused with 400 `SPLIT_NOT_ALLOWED`. With no model configured, no matching trace, or no item written, the job ends `failed` with the reason. An answer that is not a variation is recorded per item and stores nothing. Jobs live in memory, like evaluator-run jobs. `openapi.json` documents both routes. (#78)
@@ -29,11 +31,14 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Selects, text fields and small buttons on every page of the web UI come from the LoopScale kits (`loopzero-ui` 0.17 and `@getloopscale/ui` 0.41), with one height, one focus ring and a field border you can see on the dark background.
+- States such as "Error" and "High churn" start with a capital, in place of all capitals, and the model of a trace is a tag of the kit.
 - `POST /v1/experiment-runs` reads the body before the rate limit and the provider check, so an invalid JSON body now answers 400 even when no provider is configured. An external run takes no rate-limit token, since it makes no provider call. (#73)
 - The copilot, the LLM judge and the experiment replay no longer send `temperature: 0`. They send the value of the new `LOOPTRACE_JUDGE_TEMPERATURE` (0 to 2) when it is set, and leave the field out otherwise, so the model's default applies. Set `LOOPTRACE_JUDGE_TEMPERATURE=0` to keep the old deterministic calls on a model that accepts it. A value that is not a number from 0 to 2 stops the server at startup. (#68)
 
 ### Fixed
 
+- On a phone, the title of the executions page no longer runs into the controls beside it.
 - A dataset item's `expected` value now reads back with the type it was written with. A string whose text is valid JSON changed on the way out: `"4"` came back as the number 4, `"true"` as `true`, and `"null"` dropped the field from the item. The value in Postgres was always right. (#91)
 - With `LOOPTRACE_AUTO_EVAL=1`, automatic evaluators run again. Every sweep had failed with `WorkspaceScopeError` because the daemon claimed jobs on the workspace-scoped pool outside any request, so no trace was ever scored and the queue only grew. The daemon now claims the queue of every workspace on the connection retention uses (`LOOPTRACE_WORKER_PG_URI`, else the server's own), and runs each job in its own workspace, so row security confines what it reads and the verdict it writes to that workspace. Where row security confines the server's connection and no worker connection is set, the daemon does not start and logs why. (#84)
 - `docker-compose.yaml` passes `LOOPTRACE_JUDGE_MODEL` and `LOOPTRACE_JUDGE_TEMPERATURE` to the API, so `llm_judge` evaluators work in a compose deploy. Before, the API never saw a judge model and every `llm_judge` evaluator was off. (#70)

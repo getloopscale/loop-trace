@@ -1,3 +1,4 @@
+import { Button } from "@getloopscale/ui";
 import { useAutoRefresh } from "../../hooks/useAutoRefresh.js";
 
 /**
@@ -9,11 +10,13 @@ import { useAutoRefresh } from "../../hooks/useAutoRefresh.js";
 export function LiveToggle() {
   const { live, setLive } = useAutoRefresh();
   return (
-    <button
+    <Button
+      variant="secondary"
+      size="sm"
       type="button"
       aria-pressed={live}
       onClick={() => setLive(!live)}
-      className="inline-flex items-center gap-1.5 rounded-md border border-border px-2 py-1 text-sm text-foreground transition-colors hover:bg-muted aria-[pressed=true]:border-success aria-[pressed=true]:text-success focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+      className="aria-pressed:border-success aria-pressed:text-success"
     >
       {live ? (
         <span
@@ -25,6 +28,6 @@ export function LiveToggle() {
         <span aria-hidden="true" className="inline-block h-2 w-2 rounded-full bg-muted-foreground" />
       )}
       Live
-    </button>
+    </Button>
   );
 }

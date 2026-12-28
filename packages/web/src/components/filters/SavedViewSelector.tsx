@@ -1,3 +1,5 @@
+import { Button, Input } from "@getloopscale/ui";
+import { NativeSelect } from "loopzero-ui/native-select";
 import { useState } from "react";
 import type { ListTracesQuery } from "../../api/types.js";
 import {
@@ -13,12 +15,7 @@ import {
  * the `saved-views` localStorage util; time is global (not part of a view). Token-
  * styled, labelled for a11y. No raw hex.
  */
-const fieldCls =
-  "rounded-md border border-border bg-background px-2 py-1 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring";
 const labelCls = "flex flex-col gap-1 text-xs text-muted-foreground";
-const btnCls =
-  "rounded-md border border-border bg-background px-3 py-1 text-sm text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring";
-
 export function SavedViewSelector({
   query,
   onApply,
@@ -50,11 +47,12 @@ export function SavedViewSelector({
     <div className="flex flex-wrap items-end gap-2">
       <label className={labelCls}>
         <span>Saved view</span>
-        <select
+        <NativeSelect
+          size="sm"
           aria-label="saved views"
           value={selected}
           onChange={(e) => applyByName(e.target.value)}
-          className={fieldCls}
+          className="w-auto"
         >
           <option value="">Apply a saved view…</option>
           {views.map((v) => (
@@ -62,37 +60,40 @@ export function SavedViewSelector({
               {v.name}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </label>
       <label className={labelCls}>
         <span>Save current as</span>
-        <input
+        <Input
+          size="sm"
           type="text"
           aria-label="view name"
           placeholder="view name…"
           value={name}
           maxLength={48}
           onChange={(e) => setName(e.target.value)}
-          className={fieldCls}
+          className="w-40"
         />
       </label>
-      <button
+      <Button
+        variant="secondary"
+        size="sm"
         type="button"
-        className={btnCls}
         onClick={save}
         disabled={name.trim().length === 0}
       >
         Save view
-      </button>
-      <button
+      </Button>
+      <Button
+        variant="secondary"
+        size="sm"
         type="button"
-        className={btnCls}
         onClick={removeSelected}
         disabled={selected.length === 0}
         aria-label="delete selected view"
       >
         Delete
-      </button>
+      </Button>
     </div>
   );
 }

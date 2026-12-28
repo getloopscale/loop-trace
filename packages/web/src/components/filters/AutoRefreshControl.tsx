@@ -1,3 +1,4 @@
+import { NativeSelect } from "loopzero-ui/native-select";
 import { useEffect, useState } from "react";
 import {
   AUTO_REFRESH_OPTIONS,
@@ -47,10 +48,11 @@ export function AutoRefreshControl({
 
   return (
     <span className="inline-flex items-center gap-2 text-sm text-muted-foreground">
-      <label className="inline-flex items-center gap-1.5">
+      <label className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
         Auto-refresh{" "}
-        <select
-          className="rounded-md border border-border bg-background px-2 py-1 text-sm text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+        <NativeSelect
+          size="sm"
+          className="w-auto"
           value={encode(intervalMs)}
           onChange={(e) => setIntervalMs(decode(e.target.value))}
         >
@@ -59,7 +61,7 @@ export function AutoRefreshControl({
               {opt.label}
             </option>
           ))}
-        </select>
+        </NativeSelect>
       </label>
       {secondsAgo !== null && (
         <span

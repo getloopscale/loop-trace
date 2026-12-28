@@ -79,7 +79,7 @@ export function TraceListPage() {
   const { hidden, toggle } = useColumnVisibility();
   return (
     <div className="trace-list-page flex flex-col gap-4">
-      <header className="flex items-center justify-between">
+      <header className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-display-md font-display">Executions</h1>
         <div className="flex items-center gap-2">
           <ColumnToggle columns={TOGGLEABLE_COLUMNS} hidden={hidden} onToggle={toggle} />

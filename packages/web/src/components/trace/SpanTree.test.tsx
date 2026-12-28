@@ -53,7 +53,7 @@ describe("SpanTree", () => {
     expect(
       screen.getByText("charge").closest("button")!.getAttribute("data-status"),
     ).toBe("error");
-    expect(screen.getByText("⚠ error")).toBeInTheDocument();
+    expect(screen.getByText("Error")).toBeInTheDocument();
   });
 
   it("fires_onSelect_with_clicked_span", async () => {

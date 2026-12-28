@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Dialog } from "@getloopscale/ui";
+import { Dialog, Input } from "@getloopscale/ui";
 
 interface Command {
   id: string;
@@ -127,7 +127,7 @@ export function CommandPalette() {
         </Dialog.Description>
         {mode === "commands" ? (
           <div className="flex flex-col gap-2">
-            <input
+            <Input
               type="text"
               role="combobox"
               aria-label="command search"
@@ -142,7 +142,6 @@ export function CommandPalette() {
                 setHighlight(0);
               }}
               onKeyDown={onListKeyDown}
-              className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
             />
             <ul
               id="cmdk-listbox"
@@ -180,7 +179,7 @@ export function CommandPalette() {
           </div>
         ) : (
           <div className="flex flex-col gap-2">
-            <input
+            <Input
               ref={idInputRef}
               type="text"
               aria-label="trace id"
@@ -188,7 +187,6 @@ export function CommandPalette() {
               value={traceId}
               onChange={(e) => setTraceId(e.target.value)}
               onKeyDown={onTraceIdKeyDown}
-              className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
             />
           </div>
         )}

@@ -1,3 +1,4 @@
+import { Input } from "@getloopscale/ui";
 import { useEffect, useRef, useState } from "react";
 
 /**
@@ -8,8 +9,6 @@ import { useEffect, useRef, useState } from "react";
  * `undefined`, not "". Token-styled, labelled, keyboard-operable. No raw hex.
  * (The structured "Add Filter" builder is M30b.)
  */
-const fieldCls =
-  "rounded-md border border-border bg-background px-2 py-1 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring";
 const labelCls = "flex flex-col gap-1 text-xs text-muted-foreground";
 
 export function SpanFilterBar({
@@ -38,13 +37,14 @@ export function SpanFilterBar({
   return (
     <label className={labelCls}>
       <span>Filter spans</span>
-      <input
+      <Input
+        size="sm"
         type="text"
         aria-label="filter spans"
         placeholder='kind:llm status:error model:gpt-4o name:"…"'
         value={input}
         onChange={(e) => onInput(e.target.value)}
-        className={`${fieldCls} min-w-80`}
+        className="min-w-80"
       />
     </label>
   );
