@@ -40,6 +40,7 @@ function toRecord(row: CalibrationRow): CalibrationRecord {
     groundTruth: row.groundTruth,
     mapping: row.labelMapping,
     judgeLabels: row.judgeLabels,
+    truthResolution: row.truthResolution,
     judgeModel: row.judgeModel,
     promptHash: row.promptHash,
     n: row.n,
@@ -52,15 +53,17 @@ function toRecord(row: CalibrationRow): CalibrationRecord {
     falsePassRate: row.falsePassRate,
     abstentionRate: row.abstentionRate,
     excluded: row.excluded,
+    pairedBy: row.pairedBy,
     truncated: row.truncated,
   });
 }
 
 function toLabelled(rows: unknown[]): LabelledRow[] {
-  return (rows as { trace_id: string; span_id: string; label: string | null }[]).map((r) => ({
+  return (rows as { trace_id: string; span_id: string; label: string | null; at?: string | null }[]).map((r) => ({
     traceId: r.trace_id,
     spanId: r.span_id,
     label: r.label,
+    ...(r.at !== undefined ? { at: r.at } : {}),
   }));
 }
 
@@ -93,19 +96,31 @@ export class DrizzleCalibrationRepository implements CalibrationRepository {
     if (judgeRows.length === 0) return { judgeRows, truthRows: [], truncated };
 
     // Ground truth is read only for the traces the verdicts are on, so its size follows theirs.
+    // `at` is when the label was given, in nanoseconds: the last write of an annotation, the start
+    // of the span an `eval.<name>.label` came on (its evaluation time when the span is missing or
+    // its start is not a number).
     const traceIds = [...new Set(judgeRows.map((r) => r.traceId))];
     const traceList = sql.join(traceIds.map((id) => sql`${id}`), sql`, `);
     const truthRes =
       groundTruth.source === "annotation"
         ? await this.db.execute(sql`
-            SELECT a.trace_id, a.span_id, a.label
+            SELECT a.trace_id, a.span_id, a.label,
+              (floor(extract(epoch FROM a.updated_at) * 1000000)::numeric * 1000)::text AS at
             FROM annotations a
             WHERE a.workspace_id = ${workspaceId} AND a.name = ${groundTruth.name}
               AND a.annotator_kind = ${groundTruth.annotatorKind ?? DEFAULT_ANNOTATOR_KIND}
               AND a.label IS NOT NULL AND a.trace_id IN (${traceList})
           `)
         : await this.db.execute(sql`
-            SELECT se.trace_id, se.span_id, se.label
+            SELECT se.trace_id, se.span_id, se.label,
+              coalesce(
+                -- A span can be stored more than once (its key holds ingested_at): take the last copy.
+                (SELECT s.start_time_unix_nano FROM spans s
+                  WHERE s.workspace_id = se.workspace_id AND s.trace_id = se.trace_id AND s.span_id = se.span_id
+                    AND s.start_time_unix_nano ~ '^\\d+$'
+                  ORDER BY s.ingested_at DESC LIMIT 1),
+                (floor(extract(epoch FROM se.evaluated_at) * 1000000)::numeric * 1000)::text
+              ) AS at
             FROM span_evaluations se
             WHERE se.workspace_id = ${workspaceId} AND se.name = ${groundTruth.name}
               AND se.label IS NOT NULL AND se.trace_id IN (${traceList})
@@ -125,6 +140,7 @@ export class DrizzleCalibrationRepository implements CalibrationRepository {
         groundTruth: run.groundTruth,
         labelMapping: run.mapping,
         judgeLabels: run.judgeLabels,
+        truthResolution: run.truthResolution,
         judgeModel: run.judgeModel,
         promptHash: run.promptHash,
         n: run.n,
@@ -140,6 +156,7 @@ export class DrizzleCalibrationRepository implements CalibrationRepository {
         falsePassRate: run.falsePassRate,
         abstentionRate: run.abstentionRate,
         excluded: run.excluded,
+        pairedBy: run.pairedBy,
         truncated: run.truncated,
       })
       .returning();

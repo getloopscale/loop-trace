@@ -64,7 +64,13 @@ export async function createCalibrationHandler(c: Context, deps: EvaluatorApiDep
   const to = new Date(req.to);
 
   const rows = await deps.calibrations.loadCalibrationRows(ws, ev.name, groundTruth, from, to, MAX_CALIBRATION_VERDICTS);
-  const { pairs, excluded } = pairVerdicts(rows.judgeRows, rows.truthRows, judgeLabels, req.mapping);
+  const { pairs, excluded, pairedBy } = pairVerdicts(
+    rows.judgeRows,
+    rows.truthRows,
+    judgeLabels,
+    req.mapping,
+    req.truthResolution,
+  );
   const figures = computeCalibration(pairs);
   const record = await deps.calibrations.saveCalibration(ws, {
     evaluatorId: ev.id,
@@ -74,10 +80,12 @@ export async function createCalibrationHandler(c: Context, deps: EvaluatorApiDep
     groundTruth,
     mapping: req.mapping,
     judgeLabels,
+    truthResolution: req.truthResolution,
     judgeModel: judgeModelOf(ev, deps),
     promptHash: ev.kind === "llm_judge" ? promptHash(ev.config.prompt) : null,
     ...figures,
     excluded,
+    pairedBy,
     truncated: rows.truncated,
   });
   return c.json(calibrationRecordSchema.parse(record), 200);

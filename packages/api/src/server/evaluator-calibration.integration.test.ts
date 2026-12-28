@@ -82,7 +82,30 @@ async function startStub(): Promise<{ url: string; calls: StubCall[]; server: Se
 const IN_PERIOD_NS = BigInt(Date.parse("2026-12-10T00:00:00.000Z")) * 1_000_000n;
 const BEFORE_PERIOD_NS = BigInt(Date.parse("2026-11-01T00:00:00.000Z")) * 1_000_000n;
 
-function otlpTrace(traceId: string, opts: { verdict: string; outcome?: string; startNs?: bigint }): string {
+/** An outcome the customer reports later, on a span of its own under the root, `afterNs` after the root. */
+interface LaterOutcome {
+  label: string;
+  afterNs: bigint;
+}
+
+function outcomeSpan(traceId: string, start: bigint, outcome: LaterOutcome, i: number) {
+  const at = start + outcome.afterNs;
+  return {
+    traceId,
+    spanId: `outcome-${i}-${traceId}`,
+    parentSpanId: `root-${traceId}`,
+    name: "outcome",
+    startTimeUnixNano: at.toString(),
+    endTimeUnixNano: (at + 1_000n).toString(),
+    status: { code: 1 },
+    attributes: [{ key: "eval.outcome.label", value: { stringValue: outcome.label } }],
+  };
+}
+
+function otlpTrace(
+  traceId: string,
+  opts: { verdict: string; outcome?: string; startNs?: bigint; laterOutcomes?: LaterOutcome[] },
+): string {
   const start = opts.startNs ?? IN_PERIOD_NS;
   const attributes = [
     { key: "input.value", value: { stringValue: "the user asked" } },
@@ -104,6 +127,7 @@ function otlpTrace(traceId: string, opts: { verdict: string; outcome?: string; s
                 status: { code: 1 },
                 attributes,
               },
+              ...(opts.laterOutcomes ?? []).map((o, i) => outcomeSpan(traceId, start, o, i)),
             ],
           },
         ],
@@ -364,5 +388,116 @@ suite("judge abstention, calibration and per-evaluator endpoints (integration)",
       mapping: { pass: ["pass"], fail: ["fail"] },
     });
     expect(self.status).toBe(400);
+  });
+  it("resolves a trace with two outcome labels by the truth resolution the request names", async () => {
+    // 10 traces, the judge's verdict on the root span, the outcome on later spans of their own.
+    // 7 carry one outcome: 3 judge pass and released, 1 pass and sent_back, 2 fail and sent_back,
+    // 1 fail and released. 3 are judged pass, sent back first and released later.
+    // By hand:
+    //   single: the 3 are excluded; TP 3, FP 1, FN 1, TN 2, false pass rate 1/(1+2) = 1/3
+    //   latest: the 3 are released, TP 6, FP 1, FN 1, TN 2, false pass rate 1/3
+    //   worst:  the 3 are sent_back, TP 3, FP 4, FN 1, TN 2, false pass rate 4/(4+2) = 2/3
+    const MINUTE = 60_000_000_000n;
+    const once = (label: string) => [{ label, afterNs: MINUTE }];
+    const cases: { verdict: string; laterOutcomes: LaterOutcome[] }[] = [
+      ...Array.from({ length: 3 }, () => ({ verdict: "pass", laterOutcomes: once("released") })),
+      { verdict: "pass", laterOutcomes: once("sent_back") },
+      ...Array.from({ length: 2 }, () => ({ verdict: "fail", laterOutcomes: once("sent_back") })),
+      { verdict: "fail", laterOutcomes: once("released") },
+      ...Array.from({ length: 3 }, () => ({
+        verdict: "pass",
+        // Listed released first, so its span id sorts first: only the span times say it is the later one.
+        laterOutcomes: [
+          { label: "released", afterNs: 2n * MINUTE },
+          { label: "sent_back", afterNs: MINUTE },
+        ],
+      })),
+    ];
+    const traceIds = cases.map((_, i) => `r${i}`);
+    for (const [i, c] of cases.entries()) await ingest(traceIds[i]!, c);
+    const id = await createJudge("helpful", stubA.url, "model-a", "LOOPTRACE_JUDGE_KEY_A");
+    expect((await runToEnd(id, traceIds)).scored).toBe(10);
+
+    const calibrate = async (truthResolution?: string) => {
+      const r = await req("POST", `/v1/evaluators/${id}/calibrations`, "rw", {
+        from: "2026-12-01T00:00:00.000Z",
+        to: "2026-12-31T00:00:00.000Z",
+        groundTruth: { source: "span_evaluation", name: "outcome" },
+        mapping: { pass: ["released"], fail: ["sent_back"] },
+        ...(truthResolution !== undefined ? { truthResolution } : {}),
+      });
+      expect(r.status).toBe(200);
+      return (await r.json()) as {
+        truthResolution: string;
+        n: number;
+        confusion: Record<string, number>;
+        falsePassRate: number;
+        excluded: Record<string, number>;
+        pairedBy: Record<string, number>;
+      };
+    };
+
+    const worst = await calibrate("worst");
+    expect(worst).toMatchObject({
+      truthResolution: "worst",
+      n: 10,
+      confusion: { truePass: 3, falsePass: 4, falseFail: 1, trueFail: 2 },
+      excluded: { noGroundTruth: 0, ambiguous: 0, unmappedJudge: 0, unmappedGroundTruth: 0 },
+      pairedBy: { sameSpan: 0, single: 7, latest: 0, worst: 3 },
+    });
+    expect(worst.falsePassRate).toBeCloseTo(2 / 3, 12);
+
+    const latest = await calibrate("latest");
+    expect(latest).toMatchObject({
+      truthResolution: "latest",
+      n: 10,
+      confusion: { truePass: 6, falsePass: 1, falseFail: 1, trueFail: 2 },
+      pairedBy: { sameSpan: 0, single: 7, latest: 3, worst: 0 },
+    });
+    expect(latest.falsePassRate).toBeCloseTo(1 / 3, 12);
+
+    // No field: today's behaviour, so an existing caller sees the same numbers.
+    const byDefault = await calibrate();
+    expect(byDefault).toMatchObject({
+      truthResolution: "single",
+      n: 7,
+      confusion: { truePass: 3, falsePass: 1, falseFail: 1, trueFail: 2 },
+      excluded: { noGroundTruth: 0, ambiguous: 3, unmappedJudge: 0, unmappedGroundTruth: 0 },
+      pairedBy: { sameSpan: 0, single: 7, latest: 0, worst: 0 },
+    });
+    expect(byDefault.falsePassRate).toBeCloseTo(1 / 3, 12);
+
+    const listed = (await (await req("GET", `/v1/evaluators/${id}/calibrations`, "ro")).json()) as {
+      calibrations: { truthResolution: string; pairedBy: unknown }[];
+    };
+    expect(listed.calibrations.map((c) => c.truthResolution).sort()).toEqual(["latest", "single", "worst"]);
+    expect(listed.calibrations.find((c) => c.truthResolution === "worst")?.pairedBy).toEqual(worst.pairedBy);
+  });
+  it("orders annotations by when they were written under latest", async () => {
+    // One trace judged pass; a person wrote "up" on a span of it, then "down" on the whole trace.
+    // Without the time, a tie would pick the span's label; only the write order picks the trace's.
+    await ingest("a1", { verdict: "pass", laterOutcomes: [{ label: "ignored", afterNs: 1_000n }] });
+    const id = await createJudge("helpful", stubA.url, "model-a", "LOOPTRACE_JUDGE_KEY_A");
+    await runToEnd(id, ["a1"]);
+    const onSpan = await req("POST", "/v1/traces/a1/annotations", "rw", {
+      name: "feedback",
+      label: "up",
+      spanId: "outcome-0-a1",
+    });
+    expect(onSpan.status).toBe(200);
+    await new Promise((r) => setTimeout(r, 5));
+    expect((await req("POST", "/v1/traces/a1/annotations", "rw", { name: "feedback", label: "down" })).status).toBe(200);
+
+    const calibrate = async (truthResolution: string) =>
+      (await (
+        await req("POST", `/v1/evaluators/${id}/calibrations`, "rw", {
+          from: "2026-12-01T00:00:00.000Z",
+          to: "2026-12-31T00:00:00.000Z",
+          groundTruth: { source: "annotation", name: "feedback" },
+          mapping: { pass: ["up"], fail: ["down"] },
+          truthResolution,
+        })
+      ).json()) as { confusion: Record<string, number> };
+    expect((await calibrate("latest")).confusion).toEqual({ truePass: 0, falsePass: 1, falseFail: 0, trueFail: 0 });
   });
 });

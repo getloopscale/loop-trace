@@ -6,6 +6,11 @@
  * customer sent on its spans (an outcome it knows). The caller says which ground truth labels mean
  * pass and which mean fail; a label in neither is counted and left out, never read as a fail.
  *
+ * A trace may carry several ground truth labels when its outcome changed (a pass sent back, then
+ * released). The request's `truthResolution` says what such a trace pairs with: `single` excludes
+ * it as ambiguous (the default), `latest` takes the label with the latest time, and `worst` takes
+ * a label that means fail over one that means pass, the latest among equals.
+ *
  * A judge's `abstain` is its own verdict: it is paired, counted in the abstention rate, and left
  * out of every other figure, so a judge that abstains on the hard cases cannot buy a better kappa.
  *
@@ -146,6 +151,28 @@ export interface LabelledRow {
   traceId: string;
   spanId: string;
   label: string | null;
+  /**
+   * When the label was given, as decimal nanoseconds since the epoch: the start of the span for an
+   * `eval.<name>.label`, the last write for an annotation. Read by `latest` and `worst` only; a row
+   * with no time is older than any row with one.
+   */
+  at?: string | null;
+}
+
+/** How a trace with several ground truth labels is paired with the only verdict of the evaluator on it. */
+export const TRUTH_RESOLUTIONS = ["single", "latest", "worst"] as const;
+export type TruthResolution = (typeof TRUTH_RESOLUTIONS)[number];
+
+/**
+ * How many verdicts each rule paired with a ground truth label: on the same span, as the only
+ * label of a trace with one verdict, or by the resolution among several labels. Every rule but
+ * `sameSpan` pairs only a trace's single verdict, so those counts are traces.
+ */
+export interface PairedBy {
+  sameSpan: number;
+  single: number;
+  latest: number;
+  worst: number;
 }
 
 export interface PairingExclusions {
@@ -159,17 +186,53 @@ export interface PairingExclusions {
   unmappedGroundTruth: number;
 }
 
+function timeOf(row: LabelledRow): bigint {
+  return row.at !== undefined && row.at !== null && /^\d+$/.test(row.at) ? BigInt(row.at) : -1n;
+}
+
+/** Latest first; equal times fall back to span id and label, so the choice never depends on row order. */
+function newerFirst(a: LabelledRow, b: LabelledRow): number {
+  const ta = timeOf(a);
+  const tb = timeOf(b);
+  if (ta !== tb) return ta > tb ? -1 : 1;
+  const ka = `${a.spanId}\n${a.label ?? ""}`;
+  const kb = `${b.spanId}\n${b.label ?? ""}`;
+  return ka > kb ? -1 : ka < kb ? 1 : 0;
+}
+
+/**
+ * The one ground truth label `latest` or `worst` picks among a trace's several. `worst` ranks a
+ * label that means fail over one that means pass, and either over a label in neither side of the
+ * mapping, which is never read as a fail; the latest wins among equals.
+ */
+function resolveTruth(
+  candidates: readonly LabelledRow[],
+  resolution: Exclude<TruthResolution, "single">,
+  mapping: LabelMapping,
+): LabelledRow {
+  const byTime = [...candidates].sort(newerFirst);
+  if (resolution === "latest") return byTime[0]!;
+  const rank = (row: LabelledRow): number => {
+    const truth = classifyTruth(row.label, mapping);
+    return truth === "fail" ? 0 : truth === "pass" ? 1 : 2;
+  };
+  return byTime.reduce((best, row) => (rank(row) < rank(best) ? row : best));
+}
+
 /**
  * Pairs each judge verdict with its ground truth. A label on the same span wins; otherwise a trace
  * whose only verdict and only ground truth label are on different spans (or the label is on the
- * whole trace) pairs the two. Any other case is not guessed: it is counted as ambiguous.
+ * whole trace) pairs the two. A trace whose only verdict has several labels on other spans pairs
+ * by `resolution`, and under `single` it is not guessed. A trace with several verdicts and no
+ * label on their spans is never guessed. What is not paired is counted as ambiguous.
  */
 export function pairVerdicts(
   judgeRows: readonly LabelledRow[],
   truthRows: readonly LabelledRow[],
   judgeLabels: LabelMapping,
   mapping: LabelMapping,
-): { pairs: CalibrationPair[]; excluded: PairingExclusions } {
+  resolution: TruthResolution = "single",
+): { pairs: CalibrationPair[]; excluded: PairingExclusions; pairedBy: PairedBy } {
   const truthByTrace = new Map<string, LabelledRow[]>();
   for (const row of truthRows) {
     const list = truthByTrace.get(row.traceId) ?? [];
@@ -180,6 +243,7 @@ export function pairVerdicts(
   for (const row of judgeRows) judgeCount.set(row.traceId, (judgeCount.get(row.traceId) ?? 0) + 1);
 
   const excluded: PairingExclusions = { noGroundTruth: 0, ambiguous: 0, unmappedJudge: 0, unmappedGroundTruth: 0 };
+  const pairedBy: PairedBy = { sameSpan: 0, single: 0, latest: 0, worst: 0 };
   const pairs: CalibrationPair[] = [];
   for (const row of judgeRows) {
     const candidates = truthByTrace.get(row.traceId);
@@ -188,19 +252,30 @@ export function pairVerdicts(
       continue;
     }
     const sameSpan = candidates.find((t) => t.spanId === row.spanId);
-    const truthRow =
-      sameSpan ?? (candidates.length === 1 && judgeCount.get(row.traceId) === 1 ? candidates[0] : undefined);
-    if (truthRow === undefined) {
+    const onlyVerdict = judgeCount.get(row.traceId) === 1;
+    let truthRow: LabelledRow;
+    let rule: keyof PairedBy;
+    if (sameSpan !== undefined) {
+      truthRow = sameSpan;
+      rule = "sameSpan";
+    } else if (onlyVerdict && candidates.length === 1) {
+      truthRow = candidates[0]!;
+      rule = "single";
+    } else if (onlyVerdict && resolution !== "single") {
+      truthRow = resolveTruth(candidates, resolution, mapping);
+      rule = resolution;
+    } else {
       excluded.ambiguous += 1;
       continue;
     }
+    pairedBy[rule] += 1;
     const judge = classifyJudgeVerdict(row.label, judgeLabels);
     const truth = classifyTruth(truthRow.label, mapping);
     if (judge === null) excluded.unmappedJudge += 1;
     if (truth === null) excluded.unmappedGroundTruth += 1;
     if (judge !== null && truth !== null) pairs.push({ judge, truth });
   }
-  return { pairs, excluded };
+  return { pairs, excluded, pairedBy };
 }
 
 /** The hash a calibration records of the judge's prompt, so two runs say whether they judged alike. */
@@ -245,6 +320,12 @@ export const calibrationRequestSchema = z
     ),
     /** Judge labels that mean pass and fail; defaults to the evaluator's pass and fail labels. */
     judgeLabels: labelMappingSchema.optional(),
+    /**
+     * What a trace whose only verdict has several ground truth labels pairs with: `single` (the
+     * default) excludes it as ambiguous, `latest` takes the label with the latest time, `worst` a
+     * label that means fail over one that means pass, the latest among equals.
+     */
+    truthResolution: z.enum(TRUTH_RESOLUTIONS).default("single"),
   })
   .strict()
   .refine((r) => Date.parse(r.from) < Date.parse(r.to), { message: "from must be before to", path: ["to"] });
@@ -267,6 +348,8 @@ export const calibrationRecordSchema = z
     ]),
     mapping: z.object({ pass: z.array(z.string()), fail: z.array(z.string()) }).strict(),
     judgeLabels: z.object({ pass: z.array(z.string()), fail: z.array(z.string()) }).strict(),
+    /** The truth resolution the run used; runs stored before it existed were `single`. */
+    truthResolution: z.enum(TRUTH_RESOLUTIONS),
     /** The model the evaluator calls, or null for a rule evaluator or a judge with no model known. */
     judgeModel: z.string().nullable(),
     /** `sha256:<hex>` of the judge prompt, or null for a rule evaluator. */
@@ -295,6 +378,16 @@ export const calibrationRecordSchema = z
         unmappedGroundTruth: z.number().int().nonnegative(),
       })
       .strict(),
+    /** How many verdicts each rule paired; null for a run stored before the count was kept. */
+    pairedBy: z
+      .object({
+        sameSpan: z.number().int().nonnegative(),
+        single: z.number().int().nonnegative(),
+        latest: z.number().int().nonnegative(),
+        worst: z.number().int().nonnegative(),
+      })
+      .strict()
+      .nullable(),
     /** True when the period held more verdicts than one calibration reads; the figures cover the first ones. */
     truncated: z.boolean(),
   })

@@ -36,6 +36,7 @@ import {
   evaluatorRecordSchema,
   evaluatorsListResponseSchema,
   calibrationRecordSchema,
+  calibrationRequestSchema,
   calibrationsListResponseSchema,
   monitorRecordSchema,
   createdMonitorRecordSchema,
@@ -116,6 +117,7 @@ function namedSchemas(): Record<string, z.ZodTypeAny> {
     ExperimentRunCreateBody: experimentRunCreateBodySchema,
     ExternalItemResultsBody: externalItemResultsBodySchema,
     DatasetItemCreateBody: datasetItemCreateBodySchema,
+    CalibrationRequestBody: calibrationRequestSchema,
     AskCopilotResponse: askCopilotResponseSchema,
     CopilotFeedbackRecord: copilotFeedbackRecordSchema,
     ReplayResponse: replayResponseSchema,
@@ -185,6 +187,7 @@ const REQUEST_FOR_ROUTE: Record<string, string> = {
   "POST /v1/datasets/:datasetId/items": "DatasetItemCreateBody",
   "POST /v1/experiment-runs": "ExperimentRunCreateBody",
   "POST /v1/experiment-runs/:runId/items": "ExternalItemResultsBody",
+  "POST /v1/evaluators/:id/calibrations": "CalibrationRequestBody",
 };
 
 /** Query parameters a route reads, beyond its path parameters. */
