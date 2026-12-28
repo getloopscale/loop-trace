@@ -56,6 +56,7 @@ import {
   copilotFeedbackRecordSchema,
   replayResponseSchema,
 } from "@looptrace/core";
+import { syntheticCaseJobResponseSchema, syntheticCasesRequestSchema } from "@looptrace/core/evaluation";
 
 extendZodWithOpenApi(z);
 
@@ -120,6 +121,9 @@ function namedSchemas(): Record<string, z.ZodTypeAny> {
     ExternalItemResultsBody: externalItemResultsBodySchema,
     DatasetItemCreateBody: datasetItemCreateBodySchema,
     CalibrationRequestBody: calibrationRequestSchema,
+    // #78 — synthetic cases from traces: the job request and the job.
+    SyntheticCasesRequestBody: syntheticCasesRequestSchema,
+    SyntheticCaseJob: syntheticCaseJobResponseSchema,
     AskCopilotResponse: askCopilotResponseSchema,
     CopilotFeedbackRecord: copilotFeedbackRecordSchema,
     ReplayResponse: replayResponseSchema,
@@ -183,6 +187,16 @@ const RESPONSE_FOR_ROUTE: Record<string, string> = {
   "POST /v1/traces/:traceId/ask": "AskCopilotResponse",
   "POST /v1/traces/:traceId/ask/feedback": "CopilotFeedbackRecord",
   "POST /v1/traces/:traceId/replay": "ReplayResponse",
+  "POST /v1/datasets/:datasetId/synthetic-jobs": "SyntheticCaseJob",
+  "GET /v1/datasets/:datasetId/synthetic-jobs/:jobId": "SyntheticCaseJob",
+};
+
+/** Routes whose success status is not 200 (an async job answers 202 Accepted). */
+const SUCCESS_STATUS_FOR_ROUTE: Record<string, { status: string; description: string }> = {
+  "POST /v1/datasets/:datasetId/synthetic-jobs": {
+    status: "202",
+    description: "Accepted: the job is queued. Poll GET /v1/datasets/{datasetId}/synthetic-jobs/{jobId}.",
+  },
 };
 
 /** Which named component a route takes as its JSON body (documented where the schema is the boundary's). */
@@ -191,6 +205,7 @@ const REQUEST_FOR_ROUTE: Record<string, string> = {
   "POST /v1/experiment-runs": "ExperimentRunCreateBody",
   "POST /v1/experiment-runs/:runId/items": "ExternalItemResultsBody",
   "POST /v1/evaluators/:id/calibrations": "CalibrationRequestBody",
+  "POST /v1/datasets/:datasetId/synthetic-jobs": "SyntheticCasesRequestBody",
 };
 
 /** Query parameters a route reads, beyond its path parameters. */
@@ -311,10 +326,11 @@ function generateOpenApiDocument(routes: MountedRoute[], version: string): Recor
       ? { "application/json": { schema: { $ref: `#/components/schemas/${okSchemaName}` } } }
       : { "application/json": { schema: { type: "object" } } };
 
+    const success = SUCCESS_STATUS_FOR_ROUTE[key] ?? { status: "200", description: "OK" };
     const op: Record<string, unknown> = {
       summary: key,
       responses: {
-        "200": { description: "OK", content: okContent },
+        [success.status]: { description: success.description, content: okContent },
         "400": errorResponse("Validation failure — see details[]"),
         "401": errorResponse("Missing or invalid credential"),
         "403": errorResponse("Scope not permitted"),

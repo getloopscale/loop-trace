@@ -819,6 +819,158 @@
         ]
       }
     },
+    "/v1/datasets/{datasetId}/synthetic-jobs": {
+      "post": {
+        "summary": "POST /v1/datasets/:datasetId/synthetic-jobs",
+        "responses": {
+          "202": {
+            "description": "Accepted: the job is queued. Poll GET /v1/datasets/{datasetId}/synthetic-jobs/{jobId}.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyntheticCaseJob"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failure — see details[]",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credential",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Scope not permitted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "datasetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SyntheticCasesRequestBody"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/datasets/{datasetId}/synthetic-jobs/{jobId}": {
+      "get": {
+        "summary": "GET /v1/datasets/:datasetId/synthetic-jobs/:jobId",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyntheticCaseJob"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failure — see details[]",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credential",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Scope not permitted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "datasetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
     "/v1/health": {
       "get": {
         "summary": "GET /v1/health",
@@ -7261,6 +7413,157 @@
           "to",
           "groundTruth",
           "mapping"
+        ],
+        "additionalProperties": false
+      },
+      "SyntheticCasesRequestBody": {
+        "type": "object",
+        "properties": {
+          "split": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+            "description": "The split the items go to. `fixed` is refused with SPLIT_NOT_ALLOWED."
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "How many items to write, spread over the seed traces."
+          },
+          "source": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ok",
+                  "error"
+                ]
+              },
+              "model": {
+                "type": "string",
+                "minLength": 1
+              },
+              "tag": {
+                "type": "string",
+                "minLength": 1
+              },
+              "q": {
+                "type": "string",
+                "minLength": 1
+              },
+              "spanQuery": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sessionId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "from": {
+                "type": "string",
+                "format": "date-time",
+                "description": "Start of the period, ISO 8601."
+              },
+              "to": {
+                "type": "string",
+                "format": "date-time",
+                "description": "End of the period, ISO 8601."
+              }
+            },
+            "required": [
+              "from",
+              "to"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "split",
+          "count",
+          "source"
+        ],
+        "additionalProperties": false
+      },
+      "SyntheticCaseJob": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "datasetId": {
+            "type": "string"
+          },
+          "split": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "completed",
+              "failed"
+            ]
+          },
+          "requested": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "seeds": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "written": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "errors": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "errorDetails": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "seedTraceId": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "seedTraceId",
+                "reason"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "errorMessage": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "datasetId",
+          "split",
+          "status",
+          "requested",
+          "seeds",
+          "written",
+          "errors",
+          "errorDetails",
+          "createdAt",
+          "updatedAt"
         ],
         "additionalProperties": false
       },

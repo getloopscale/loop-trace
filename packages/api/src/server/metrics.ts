@@ -140,3 +140,6 @@ export const usageByUserReports = counter();
 // nome do prompt) e pode pedir uma janela de até 90 dias. "Quem está chamando, com que
 // frequência" é a pergunta que ops de fato terá quando a consulta pesar.
 export const promptUsageReports = counter();
+// #78 — synthetic-case jobs started, and the ones the per-workspace limiter shed (each job is billable).
+export const syntheticJobsStarted = counter();
+export const syntheticJobsRateLimited = counter();

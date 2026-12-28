@@ -74,6 +74,9 @@ export function normalizeDatasetName(raw: unknown): string | null {
     : trimmed;
 }
 
+/** What the id of an item with no source trace starts with: a playground replay, or a generated case (#78). */
+export type SyntheticItemIdPrefix = "replay" | "synthetic";
+
 /** The split an item gets when the caller names none. */
 export const DEFAULT_DATASET_SPLIT = "fixed";
 /** The split a run draws its held-out items from. */

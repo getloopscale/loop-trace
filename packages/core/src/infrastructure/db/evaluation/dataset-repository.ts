@@ -8,7 +8,7 @@ import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
-import type { Dataset, DatasetDetail, DatasetItemFields } from "../../../domain/evaluation/dataset.js";
+import type { Dataset, DatasetDetail, DatasetItemFields, SyntheticItemIdPrefix } from "../../../domain/evaluation/dataset.js";
 import { DEFAULT_DATASET_SPLIT } from "../../../domain/evaluation/dataset.js";
 import { NameConflictError, isForeignKeyViolation, isUniqueViolation } from "../../../domain/errors.js";
 import { DEFAULT_WORKSPACE_ID } from "../../../domain/principal.js";
@@ -193,6 +193,7 @@ export async function addSyntheticDatasetItem(
   output: string,
   workspaceId: string = DEFAULT_WORKSPACE_ID,
   fields?: DatasetItemFields,
+  idPrefix: SyntheticItemIdPrefix = "replay",
 ): Promise<boolean> {
   // M55: a synthetic item from a playground replay — input/output stored directly, sourced by a
   // generated `replay-{uuid}` id (NOT a real trace) so the item stays addressable (view + remove by
@@ -210,7 +211,7 @@ export async function addSyntheticDatasetItem(
       ins AS (
         INSERT INTO dataset_items
           (workspace_id, dataset_id, trace_id, input_snapshot, output_snapshot, split, expected, metadata)
-        SELECT ${workspaceId}, ${datasetId}, ${`replay-${randomUUID()}`}, ${input}, ${output},
+        SELECT ${workspaceId}, ${datasetId}, ${`${idPrefix}-${randomUUID()}`}, ${input}, ${output},
           ${fields?.split ?? DEFAULT_DATASET_SPLIT}, ${jsonParam(fields?.expected)}::jsonb,
           ${jsonParam(fields?.metadata)}::jsonb
         FROM guard
