@@ -6,6 +6,8 @@
  * An absent/empty model renders an em-dash, never a blank pill (EC-1).
  */
 
+import { Badge } from "@getloopscale/ui";
+
 /** Token text classes the dot can take — same palette family as kind colours. */
 const PALETTE = [
   "text-primary",
@@ -34,11 +36,11 @@ export function ModelPill({ model }: { model?: string | undefined }) {
     return <span className="text-muted-foreground">—</span>;
   }
   return (
-    <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted px-2 py-0.5 text-xs text-foreground">
+    <Badge size="sm">
       <span className={modelDotClass(model)} aria-hidden="true">
         ●
       </span>
       {model}
-    </span>
+    </Badge>
   );
 }

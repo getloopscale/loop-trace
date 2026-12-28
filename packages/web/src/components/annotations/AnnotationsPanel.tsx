@@ -1,3 +1,4 @@
+import { Button, Textarea } from "@getloopscale/ui";
 import { useState } from "react";
 import { ThumbsUp, ThumbsDown, X } from "lucide-react";
 import { useAnnotations } from "../../hooks/useAnnotations.js";
@@ -54,19 +55,17 @@ export function AnnotationsPanel({
     Icon: typeof ThumbsUp,
     aria: string,
   ) => (
-    <button
+    <Button
+      variant="ghost"
+      size="icon"
       type="button"
       aria-label={aria}
       aria-pressed={label === value}
       onClick={() => setLabel((cur) => (cur === value ? null : value))}
-      className={`inline-flex items-center rounded-md border px-2 py-1 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring ${
-        label === value
-          ? "border-ring bg-muted text-foreground"
-          : "border-border text-muted-foreground hover:text-foreground"
-      }`}
+      className="size-7 text-muted-foreground aria-pressed:bg-muted aria-pressed:text-foreground"
     >
       <Icon className="size-4" aria-hidden />
-    </button>
+    </Button>
   );
 
   return (
@@ -97,10 +96,12 @@ export function AnnotationsPanel({
                 </span>
                 {a.note != null ? <p className="text-body-sm">{a.note}</p> : null}
               </div>
-              <button
+              <Button
+                variant="ghost"
+                size="icon"
                 type="button"
                 aria-label="clear annotation"
-                className="leading-none text-muted-foreground transition-colors hover:text-foreground"
+                className="size-6 text-muted-foreground"
                 onClick={() =>
                   remove.mutate(
                     a.spanId !== undefined
@@ -110,7 +111,7 @@ export function AnnotationsPanel({
                 }
               >
                 <X className="size-4" aria-hidden />
-              </button>
+              </Button>
             </li>
           ))}
         </ul>
@@ -121,22 +122,24 @@ export function AnnotationsPanel({
           {thumbBtn("thumbs_up", ThumbsUp, "give thumbs up")}
           {thumbBtn("thumbs_down", ThumbsDown, "give thumbs down")}
         </div>
-        <textarea
+        <Textarea
+          size="sm"
           aria-label="annotation note"
           placeholder="add a note (optional)"
           value={note}
           maxLength={2000}
           rows={2}
           onChange={(e) => setNote(e.target.value)}
-          className="rounded-md border border-border bg-background px-2 py-1 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
         />
-        <button
+        <Button
+          variant="secondary"
+          size="sm"
           type="submit"
           disabled={!canSubmit}
-          className="self-start rounded-md border border-border bg-background px-3 py-1 text-sm text-foreground transition-colors hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
+          className="self-start"
         >
           Save feedback
-        </button>
+        </Button>
       </form>
 
       {/* Fail-clear (Rule 8): a write that the server rejected MUST surface — never

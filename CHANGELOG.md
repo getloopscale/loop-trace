@@ -7,6 +7,12 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Selects, text fields and small buttons on every page of the web UI come from the LoopScale kits (`loopzero-ui` 0.17 and `@getloopscale/ui` 0.41), with one height, one focus ring and a field border you can see on the dark background.
+- States such as "Error" and "High churn" start with a capital, in place of all capitals, and the model of a trace is a tag of the kit.
+- On a phone, the title of the executions page no longer runs into the controls beside it.
+
 ## [0.71.0] - 2026-12-23
 
 ### Added

@@ -12,13 +12,13 @@ function isoToMs(iso: string): number | undefined {
 /** Health badges for an agent row (stale / high-churn / anonymous), a11y-labelled. */
 function HealthBadges({ agent }: { agent: Agent }) {
   const flags: { on: boolean; label: string; text: string; variant: "warning" | "destructive" }[] = [
-    { on: agent.stale, label: "stale", text: "stale", variant: "warning" },
-    { on: agent.highChurn, label: "high churn", text: "high churn", variant: "warning" },
-    { on: agent.anonymous, label: "anonymous", text: "anonymous", variant: "destructive" },
+    { on: agent.stale, label: "stale", text: "Stale", variant: "warning" },
+    { on: agent.highChurn, label: "high churn", text: "High churn", variant: "warning" },
+    { on: agent.anonymous, label: "anonymous", text: "Anonymous", variant: "destructive" },
   ];
   const active = flags.filter((f) => f.on);
   if (active.length === 0) {
-    return <Badge variant="success" size="sm" aria-label="healthy">healthy</Badge>;
+    return <Badge variant="success" size="sm" aria-label="healthy">Healthy</Badge>;
   }
   return (
     <span className="inline-flex flex-wrap gap-1">

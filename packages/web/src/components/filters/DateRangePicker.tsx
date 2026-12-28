@@ -1,3 +1,4 @@
+import { NativeSelect } from "loopzero-ui/native-select";
 import { useRange, RANGE_OPTIONS } from "../../hooks/useRange.js";
 import type { ObservabilityRange } from "../../api/types.js";
 
@@ -12,18 +13,19 @@ export function DateRangePicker() {
   return (
     <label className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
       <span className="sr-only">Date range</span>
-      <select
+      <NativeSelect
+        size="sm"
         aria-label="date range"
         value={range}
         onChange={(e) => setRange(e.target.value as ObservabilityRange)}
-        className="rounded-md border border-border bg-background px-2 py-1 text-sm text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+        className="w-auto"
       >
         {RANGE_OPTIONS.map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}
           </option>
         ))}
-      </select>
+      </NativeSelect>
     </label>
   );
 }

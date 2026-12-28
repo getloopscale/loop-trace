@@ -1,5 +1,6 @@
+import { NativeSelect } from "loopzero-ui/native-select";
 import { useState } from "react";
-import { DataTable, type DataTableColumn } from "@getloopscale/ui";
+import { Button, DataTable, Input, type DataTableColumn } from "@getloopscale/ui";
 
 import { useEvaluatorDefs } from "../hooks/useEvaluatorDefs.js";
 import { Loading, ErrorState, EmptyState } from "../components/primitives/States.js";
@@ -40,23 +41,27 @@ export function EvaluatorsPage() {
       label: "Actions",
       render: (e) => (
         <div className="flex gap-2">
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
             type="button"
-            className="text-primary"
             onClick={() => run.mutate(e.id)}
             disabled={run.isPending}
           >
             Run
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
             type="button"
-            className="text-danger"
             onClick={() => remove.mutate(e.id)}
             disabled={remove.isPending}
           >
             Delete
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
             type="button"
             onClick={() =>
               addGuard.mutate({ evaluatorId: e.id, operator: "lt", threshold: 0.5 })
@@ -64,7 +69,7 @@ export function EvaluatorsPage() {
             disabled={addGuard.isPending}
           >
             + Guard &lt;0.5
-          </button>
+          </Button>
         </div>
       ),
     },
@@ -75,48 +80,58 @@ export function EvaluatorsPage() {
       <h1 className="text-display-md font-display">Evaluators</h1>
 
       <form onSubmit={onCreate} className="flex flex-wrap gap-2 items-end">
-        <input
+        <Input
+          size="sm"
           aria-label="Evaluator name"
           placeholder="name (a-z0-9_-)"
           value={name}
           onChange={(e) => setName(e.target.value)}
+          className="w-56"
         />
-        <select aria-label="Kind" value={kind} onChange={(e) => setKind(e.target.value as "rule" | "llm_judge")}>
+        <NativeSelect size="sm" aria-label="Kind" value={kind} onChange={(e) => setKind(e.target.value as "rule" | "llm_judge")} className="w-auto">
           <option value="rule">rule</option>
           <option value="llm_judge">llm_judge</option>
-        </select>
+        </NativeSelect>
         {kind === "rule" ? (
-          <input
+          <Input
+            size="sm"
             aria-label="Predicate"
             placeholder="span-query (e.g. status:error)"
             value={predicate}
             onChange={(e) => setPredicate(e.target.value)}
+            className="w-56"
           />
         ) : (
           <>
-            <input
+            <Input
+              size="sm"
               aria-label="Judge prompt"
               placeholder="judge prompt"
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
+              className="w-56"
             />
-            <input
+            <Input
+              size="sm"
               aria-label="Judge model"
               placeholder="model"
               value={model}
               onChange={(e) => setModel(e.target.value)}
+              className="w-56"
             />
           </>
         )}
-        <input
+        <Input
+          size="sm"
           aria-label="Target span-query"
           placeholder="target (blank = root)"
           value={target}
           onChange={(e) => setTarget(e.target.value)}
+          className="w-56"
         />
-        <button type="submit" disabled={create.isPending}>
+        <Button variant="secondary" size="sm" type="submit" disabled={create.isPending}>
           Create
-        </button>
+        </Button>
       </form>
       {create.isError ? <ErrorState message="Create failed (check name / predicate)." /> : null}
 

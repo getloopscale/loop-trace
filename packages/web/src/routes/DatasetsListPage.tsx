@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { DataTable, Timestamp, type DataTableColumn } from "@getloopscale/ui";
+import { Button, DataTable, Input, Timestamp, type DataTableColumn } from "@getloopscale/ui";
 import { useDatasets } from "../hooks/useDatasets.js";
 import { Loading, ErrorState, EmptyState } from "../components/primitives/States.js";
 import type { Dataset } from "../api/types.js";
@@ -53,22 +53,24 @@ export function DatasetsListPage() {
       <h1 className="text-display-md font-display">Datasets</h1>
 
       <form onSubmit={onCreate} className="flex gap-2">
-        <input
+        <Input
+          size="sm"
           type="text"
           aria-label="new dataset name"
           placeholder="new dataset name"
           value={name}
           maxLength={120}
           onChange={(e) => setName(e.target.value)}
-          className="rounded-md border border-border bg-background px-2 py-1 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+          className="w-56"
         />
-        <button
+        <Button
+          variant="secondary"
+          size="sm"
           type="submit"
           disabled={name.trim().length === 0}
-          className="rounded-md border border-border bg-background px-3 py-1 text-sm text-foreground transition-colors hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
         >
           Create dataset
-        </button>
+        </Button>
       </form>
 
       {query.isLoading ? (
