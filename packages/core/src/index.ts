@@ -340,6 +340,9 @@ export {
 export {
   computeTraceCost,
   resolveModelPrice,
+  readReportedCost,
+  REPORTED_COST_ATTRIBUTE,
+  type CostSource,
   type ModelPrice,
   type PriceTable,
   type ModelUsage,

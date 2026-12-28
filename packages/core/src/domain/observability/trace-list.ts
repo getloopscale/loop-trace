@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { COST_SOURCES } from "./pricing.js";
+
 /**
  * Stable list DTO the Trace Explorer UI consumes (M3 ADR D2). Hand-authored and
  * `.strict()` so Drizzle row columns can NEVER leak into the API contract — the
@@ -23,6 +25,9 @@ export const traceListItemSchema = z
     // All optional + omitted when absent so the `.strict()` contract stays additive.
     model: z.string().optional(),
     costUsd: z.number().optional(),
+    // #75: whether `costUsd` was reported by the trace's spans, estimated from the price table, or
+    // both. Omitted only for a trace ingested before the source was recorded.
+    costSource: z.enum(COST_SOURCES).optional(),
     rootOperationName: z.string().optional(),
     rootToolName: z.string().optional(),
     endTimeUnixNano: z.string().regex(/^\d+$/).optional(),

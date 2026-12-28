@@ -82,6 +82,7 @@ import {
   tracesIngested,
   evaluationsExtracted,
   spansRejected,
+  spanCostsIgnored,
   ingestRateLimited,
   logIngest,
   autoEvalEnqueueFailures,
@@ -149,6 +150,31 @@ function enqueueAutoEval(
       }),
     );
   });
+}
+
+/**
+ * The OTLP `ExportTracePartialSuccess` of one ingest. `rejectedSpans` counts the spans dropped
+ * for failing validation. A span whose `gen_ai.usage.cost` was not a non-negative number is kept
+ * with that value dropped (#75): OTLP has no field for it, so it is reported the way the contract
+ * reports a warning, an `errorMessage` (with `rejectedSpans: 0` when nothing else was rejected).
+ */
+function partialSuccessBody(
+  rejected: number,
+  firstError: string | undefined,
+  ignoredCosts: number,
+): { partialSuccess: { rejectedSpans?: number; errorMessage?: string } } {
+  if (rejected > 0) spansRejected.add(rejected);
+  if (ignoredCosts > 0) spanCostsIgnored.add(ignoredCosts);
+  const messages = [
+    ...(firstError !== undefined ? [firstError] : []),
+    ...(ignoredCosts > 0
+      ? [
+          `${ignoredCosts} ${ignoredCosts === 1 ? "span" : "spans"} reported a gen_ai.usage.cost that is not a non-negative number; the value was ignored`,
+        ]
+      : []),
+  ];
+  if (rejected === 0 && messages.length === 0) return { partialSuccess: {} };
+  return { partialSuccess: { rejectedSpans: rejected, errorMessage: messages.join("; ") } };
 }
 
 export function createApp(
@@ -387,7 +413,7 @@ export function createApp(
 
       // M93 — total per span: valid spans are saved, malformed ones are dropped + counted (OTLP
       // partial-success). The undecodable-envelope 400 is already enforced above (decodeOtlpBody).
-      const { spans: toSave, rejected, firstError } = parseResourceSpansPartial(envelope);
+      const { spans: toSave, rejected, firstError, ignoredCosts } = parseResourceSpansPartial(envelope);
 
       if (toSave.length > 0) {
         await repo.save(toSave, ws);
@@ -398,13 +424,9 @@ export function createApp(
         logIngest(toSave.length, evals);
         enqueueAutoEval(ingest, toSave, ws);
       }
-      if (rejected > 0) {
-        spansRejected.add(rejected);
-        // OTLP ExportTracePartialSuccess: rejected_spans + a human-facing error_message.
-        return c.json({ partialSuccess: { rejectedSpans: rejected, errorMessage: firstError } }, 200);
-      }
-      // Full success — an empty partial_success is equivalent to "not present" per the OTLP contract.
-      return c.json({ partialSuccess: {} }, 200);
+      // OTLP ExportTracePartialSuccess: rejected_spans + a human-facing error_message. Full success
+      // is an empty partial_success, which the OTLP contract reads as "not present".
+      return c.json(partialSuccessBody(rejected, firstError, ignoredCosts), 200);
     },
   );
 
@@ -463,7 +485,7 @@ export function createApp(
       b.result as LoopZeroRunResult | undefined,
       startTimeMs !== undefined ? { startTimeMs } : {},
     );
-    const { spans: toSave, rejected, firstError } = parseResourceSpansPartial(envelope);
+    const { spans: toSave, rejected, firstError, ignoredCosts } = parseResourceSpansPartial(envelope);
     if (toSave.length > 0) {
       await repo.save(toSave, ws);
       spansIngested.add(toSave.length);
@@ -474,11 +496,7 @@ export function createApp(
       logIngest(toSave.length, evals);
       enqueueAutoEval(ingest, toSave, ws);
     }
-    if (rejected > 0) {
-      spansRejected.add(rejected);
-      return c.json({ partialSuccess: { rejectedSpans: rejected, errorMessage: firstError } }, 200);
-    }
-    return c.json({ partialSuccess: {} }, 200);
+    return c.json(partialSuccessBody(rejected, firstError, ignoredCosts), 200);
     },
   );
 

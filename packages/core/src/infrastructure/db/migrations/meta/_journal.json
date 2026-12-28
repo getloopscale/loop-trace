@@ -260,6 +260,13 @@
       "when": 1796688239057,
       "tag": "0036_span_links",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798462754778,
+      "tag": "0041_span_reported_cost",
+      "breakpoints": true
     }
   ]
 }

@@ -7,6 +7,7 @@ import { sql } from "drizzle-orm";
 
 import type { Span } from "../../domain/observability/span.js";
 import { ERROR_STATUS_CODES } from "../../domain/observability/tool-stats.js";
+import { isCostSource } from "../../domain/observability/pricing.js";
 import type { SpanClause } from "../../domain/observability/span-query.js";
 import type { TraceListItem } from "../../domain/observability/trace-list.js";
 import { spans, traces } from "./schema.js";
@@ -116,6 +117,7 @@ export function toRow(span: Span, workspaceId: string): SpanRow {
     ttftMs: span.ttftMs ?? null,
     cacheReadTokens: span.cacheReadTokens ?? null,
     cacheCreationTokens: span.cacheCreationTokens ?? null,
+    reportedCostUsd: span.reportedCostUsd ?? null,
     events: span.events ?? null,
     links: span.links ?? null,
     attributes: span.attributes ?? null,
@@ -148,6 +150,7 @@ export function fromRow(row: typeof spans.$inferSelect): Span {
     ...(row.cacheCreationTokens != null
       ? { cacheCreationTokens: row.cacheCreationTokens }
       : {}),
+    ...(row.reportedCostUsd != null ? { reportedCostUsd: row.reportedCostUsd } : {}),
     ...(row.events != null
       ? { events: row.events as Span["events"] }
       : {}),
@@ -207,6 +210,7 @@ export function traceRowToItem(
   // M18 — enriched columns (existing traces cols + root-span LATERAL).
   if (row.endTimeUnixNano != null) item.endTimeUnixNano = row.endTimeUnixNano;
   if (row.costUsd != null) item.costUsd = row.costUsd;
+  if (isCostSource(row.costSource)) item.costSource = row.costSource;
   if (row.rootModel != null) item.model = row.rootModel;
   if (row.rootOperationName != null) {
     item.rootOperationName = row.rootOperationName;

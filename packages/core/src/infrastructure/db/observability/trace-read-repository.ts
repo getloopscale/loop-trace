@@ -8,7 +8,7 @@ import { and, asc, desc, eq, getTableColumns, gte, inArray, isNull, lte, or, not
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { DEFAULT_WORKSPACE_ID } from "../../../domain/principal.js";
 import { ERROR_STATUS_CODES } from "../../../domain/observability/tool-stats.js";
-import { computeTraceCost, type PriceTable } from "../../../domain/observability/pricing.js";
+import { isCostSource, traceCost, type PriceTable } from "../../../domain/observability/pricing.js";
 import { parseSpanQuery } from "../../../domain/observability/span-query.js";
 import type { Span } from "../../../domain/observability/span.js";
 import type { ListTracesOptions, TraceListResponse } from "../../../domain/observability/trace-list.js";
@@ -140,33 +140,47 @@ export async function save(
           updated_at = now()
       `);
 
-      // Compute USD cost from per-model token sums via the pure price function
-      // (M5 ADR D1), inside the SAME advisory lock → race-safe + idempotent.
+      // The trace's cost through `traceCost` (#75), inside the SAME advisory lock, so it is
+      // race-safe and idempotent. A span's reported cost (`gen_ai.usage.cost`) wins over the price
+      // table; the rest are priced from their tokens, cache tokens included (M52 / looptrace#71).
+      // Spans are summed in groups of one model that all did or all did not report a cost, which
+      // `traceCost` prices the same as one by one, so the read stays one row per model.
       const usage = await tx.execute(sql`
         SELECT model,
+               (reported_cost_usd IS NOT NULL) AS reported,
+               coalesce(sum(reported_cost_usd), 0)::double precision AS r,
                coalesce(sum(input_tokens), 0)::double precision AS i,
                coalesce(sum(output_tokens), 0)::double precision AS o,
                coalesce(sum(cache_read_tokens), 0)::double precision AS cr,
                coalesce(sum(cache_creation_tokens), 0)::double precision AS cc
-        FROM spans WHERE trace_id = ${traceId} AND workspace_id = ${workspaceId} AND model IS NOT NULL
-        GROUP BY model
+        FROM spans
+        WHERE trace_id = ${traceId} AND workspace_id = ${workspaceId}
+          AND (model IS NOT NULL OR reported_cost_usd IS NOT NULL)
+        GROUP BY model, (reported_cost_usd IS NOT NULL)
       `);
-      // M52 / looptrace#71 Finding 1: include cache_read + cache_creation tokens in the cost
-      // — Claude Code caches heavily, so excluding them understated cost by ~14× on real traces.
-      const cost = computeTraceCost(
-        (usage.rows as { model: string; i: number; o: number; cr: number; cc: number }[]).map(
-          (r) => ({
-            model: r.model,
-            inputTokens: r.i,
-            outputTokens: r.o,
-            cacheReadTokens: r.cr,
-            cacheCreationTokens: r.cc,
-          }),
-        ),
+      const { costUsd, costSource } = traceCost(
+        (
+          usage.rows as {
+            model: string | null;
+            reported: boolean;
+            r: number;
+            i: number;
+            o: number;
+            cr: number;
+            cc: number;
+          }[]
+        ).map((row) => ({
+          ...(row.model !== null ? { model: row.model } : {}),
+          ...(row.reported ? { reportedCostUsd: row.r } : {}),
+          inputTokens: row.i,
+          outputTokens: row.o,
+          cacheReadTokens: row.cr,
+          cacheCreationTokens: row.cc,
+        })),
         priceTable,
       );
       await tx.execute(
-        sql`UPDATE traces SET cost_usd = ${cost} WHERE trace_id = ${traceId} AND workspace_id = ${workspaceId}`,
+        sql`UPDATE traces SET cost_usd = ${costUsd}, cost_source = ${costSource} WHERE trace_id = ${traceId} AND workspace_id = ${workspaceId}`,
       );
     }
 
@@ -301,14 +315,20 @@ export async function getTraceTree(
   // the list (both read the authoritative `traces.cost_usd`), instead of the client re-summing
   // per-span costs (absent for interaction/tool spans → a misleading $0.0000). Only a real positive
   // cost is attached; 0/absent leaves `costUsd` undefined so the UI renders an em-dash.
-  if (primary.costUsd === undefined) {
-    const costRows = await db
-      .select({ costUsd: traces.costUsd })
-      .from(traces)
-      .where(and(eq(traces.traceId, traceId), eq(traces.workspaceId, workspaceId)));
-    const storedCost = costRows[0]?.costUsd;
-    if (typeof storedCost === "number" && storedCost > 0) primary.costUsd = storedCost;
+  // #75: the root also says where that cost came from, and a REPORTED cost is attached even at 0,
+  // since a measured 0 is a real number and not a missing price. `primary.costUsd` is never set by
+  // `fromRow` (a span's own measured cost is `reportedCostUsd`), so the root always reads the trace.
+  const costRows = await db
+    .select({ costUsd: traces.costUsd, costSource: traces.costSource })
+    .from(traces)
+    .where(and(eq(traces.traceId, traceId), eq(traces.workspaceId, workspaceId)));
+  const storedCost = costRows[0]?.costUsd;
+  const storedSource = costRows[0]?.costSource;
+  const source = isCostSource(storedSource) ? storedSource : undefined;
+  if (typeof storedCost === "number" && (storedCost > 0 || (source !== undefined && source !== "estimated"))) {
+    primary.costUsd = storedCost;
   }
+  if (source !== undefined) primary.costSource = source;
 
   return primary;
 }

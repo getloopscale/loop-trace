@@ -7,6 +7,10 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- A span may report the cost its caller measured as `gen_ai.usage.cost` (USD), the attribute Langfuse and LiteLLM read. That cost wins over the price table for the span, so a model the table does not know no longer shows 0. A trace's cost is the sum of its spans, each at its reported cost when it has one and at the estimate otherwise, and the trace list and the trace detail say which with `costSource` (`reported`, `estimated` or `mixed`). The span itself carries the value as `reportedCostUsd`. A negative or non-numeric value is dropped, never stored, and the ingest answer counts it in `partialSuccess.errorMessage` while the span is kept. Traces ingested before this change get `costSource` at their next ingest. (#75)
+
 ### Changed
 
 - The copilot, the LLM judge and the experiment replay no longer send `temperature: 0`. They send the value of the new `LOOPTRACE_JUDGE_TEMPERATURE` (0 to 2) when it is set, and leave the field out otherwise, so the model's default applies. Set `LOOPTRACE_JUDGE_TEMPERATURE=0` to keep the old deterministic calls on a model that accepts it. A value that is not a number from 0 to 2 stops the server at startup. (#68)
