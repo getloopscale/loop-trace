@@ -3607,6 +3607,15 @@
                     "type": "integer",
                     "minimum": 0
                   }
+                },
+                "abstained": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "passRate": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
                 }
               },
               "required": [
@@ -4132,6 +4141,29 @@
                   "model": {
                     "type": "string",
                     "minLength": 1
+                  },
+                  "endpoint": {
+                    "type": "object",
+                    "properties": {
+                      "baseUrl": {
+                        "type": "string",
+                        "maxLength": 2048,
+                        "format": "uri"
+                      },
+                      "apiKeyEnv": {
+                        "type": "string",
+                        "pattern": "^LOOPTRACE_JUDGE_KEY_[A-Z0-9_]{1,64}$"
+                      },
+                      "temperature": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 2
+                      }
+                    },
+                    "required": [
+                      "baseUrl"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "required": [
@@ -4285,6 +4317,29 @@
                         "model": {
                           "type": "string",
                           "minLength": 1
+                        },
+                        "endpoint": {
+                          "type": "object",
+                          "properties": {
+                            "baseUrl": {
+                              "type": "string",
+                              "maxLength": 2048,
+                              "format": "uri"
+                            },
+                            "apiKeyEnv": {
+                              "type": "string",
+                              "pattern": "^LOOPTRACE_JUDGE_KEY_[A-Z0-9_]{1,64}$"
+                            },
+                            "temperature": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 2
+                            }
+                          },
+                          "required": [
+                            "baseUrl"
+                          ],
+                          "additionalProperties": false
                         }
                       },
                       "required": [
@@ -4676,6 +4731,492 @@
           "skipped",
           "truncated",
           "errors"
+        ],
+        "additionalProperties": false
+      },
+      "CalibrationRecord": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "evaluatorId": {
+            "type": "string"
+          },
+          "evaluatorName": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "groundTruth": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "annotation"
+                    ]
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "annotatorKind": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "source",
+                  "name",
+                  "annotatorKind"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "span_evaluation"
+                    ]
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "source",
+                  "name"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "mapping": {
+            "type": "object",
+            "properties": {
+              "pass": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "fail": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "pass",
+              "fail"
+            ],
+            "additionalProperties": false
+          },
+          "judgeLabels": {
+            "type": "object",
+            "properties": {
+              "pass": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "fail": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "pass",
+              "fail"
+            ],
+            "additionalProperties": false
+          },
+          "judgeModel": {
+            "type": "string",
+            "nullable": true
+          },
+          "promptHash": {
+            "type": "string",
+            "nullable": true
+          },
+          "n": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "abstained": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "confusion": {
+            "type": "object",
+            "properties": {
+              "truePass": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "falsePass": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "falseFail": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "trueFail": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "truePass",
+              "falsePass",
+              "falseFail",
+              "trueFail"
+            ],
+            "additionalProperties": false
+          },
+          "agreement": {
+            "type": "number",
+            "nullable": true
+          },
+          "kappa": {
+            "type": "number",
+            "nullable": true
+          },
+          "kappaStandardError": {
+            "type": "number",
+            "nullable": true
+          },
+          "truePositiveRate": {
+            "type": "number",
+            "nullable": true
+          },
+          "falsePassRate": {
+            "type": "number",
+            "nullable": true
+          },
+          "abstentionRate": {
+            "type": "number",
+            "nullable": true
+          },
+          "excluded": {
+            "type": "object",
+            "properties": {
+              "noGroundTruth": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "ambiguous": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "unmappedJudge": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "unmappedGroundTruth": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "noGroundTruth",
+              "ambiguous",
+              "unmappedJudge",
+              "unmappedGroundTruth"
+            ],
+            "additionalProperties": false
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "evaluatorId",
+          "evaluatorName",
+          "createdAt",
+          "from",
+          "to",
+          "groundTruth",
+          "mapping",
+          "judgeLabels",
+          "judgeModel",
+          "promptHash",
+          "n",
+          "abstained",
+          "confusion",
+          "agreement",
+          "kappa",
+          "kappaStandardError",
+          "truePositiveRate",
+          "falsePassRate",
+          "abstentionRate",
+          "excluded",
+          "truncated"
+        ],
+        "additionalProperties": false
+      },
+      "CalibrationsListResponse": {
+        "type": "object",
+        "properties": {
+          "calibrations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "evaluatorId": {
+                  "type": "string"
+                },
+                "evaluatorName": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "from": {
+                  "type": "string"
+                },
+                "to": {
+                  "type": "string"
+                },
+                "groundTruth": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "source": {
+                          "type": "string",
+                          "enum": [
+                            "annotation"
+                          ]
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "annotatorKind": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "source",
+                        "name",
+                        "annotatorKind"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "source": {
+                          "type": "string",
+                          "enum": [
+                            "span_evaluation"
+                          ]
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "source",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "mapping": {
+                  "type": "object",
+                  "properties": {
+                    "pass": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "fail": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "pass",
+                    "fail"
+                  ],
+                  "additionalProperties": false
+                },
+                "judgeLabels": {
+                  "type": "object",
+                  "properties": {
+                    "pass": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "fail": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "pass",
+                    "fail"
+                  ],
+                  "additionalProperties": false
+                },
+                "judgeModel": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "promptHash": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "n": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "abstained": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "confusion": {
+                  "type": "object",
+                  "properties": {
+                    "truePass": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "falsePass": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "falseFail": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "trueFail": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "truePass",
+                    "falsePass",
+                    "falseFail",
+                    "trueFail"
+                  ],
+                  "additionalProperties": false
+                },
+                "agreement": {
+                  "type": "number",
+                  "nullable": true
+                },
+                "kappa": {
+                  "type": "number",
+                  "nullable": true
+                },
+                "kappaStandardError": {
+                  "type": "number",
+                  "nullable": true
+                },
+                "truePositiveRate": {
+                  "type": "number",
+                  "nullable": true
+                },
+                "falsePassRate": {
+                  "type": "number",
+                  "nullable": true
+                },
+                "abstentionRate": {
+                  "type": "number",
+                  "nullable": true
+                },
+                "excluded": {
+                  "type": "object",
+                  "properties": {
+                    "noGroundTruth": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "ambiguous": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "unmappedJudge": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "unmappedGroundTruth": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "noGroundTruth",
+                    "ambiguous",
+                    "unmappedJudge",
+                    "unmappedGroundTruth"
+                  ],
+                  "additionalProperties": false
+                },
+                "truncated": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "evaluatorId",
+                "evaluatorName",
+                "createdAt",
+                "from",
+                "to",
+                "groundTruth",
+                "mapping",
+                "judgeLabels",
+                "judgeModel",
+                "promptHash",
+                "n",
+                "abstained",
+                "confusion",
+                "agreement",
+                "kappa",
+                "kappaStandardError",
+                "truePositiveRate",
+                "falsePassRate",
+                "abstentionRate",
+                "excluded",
+                "truncated"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "calibrations"
         ],
         "additionalProperties": false
       },

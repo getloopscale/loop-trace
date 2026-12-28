@@ -93,6 +93,35 @@ suite("span_evaluations + evaluators aggregate (integration, M26)", () => {
     });
   });
 
+  it("leaves an abstention out of the evaluator's pass rate and counts it apart", async () => {
+    await pool.query("TRUNCATE evaluators");
+    await repo.save([
+      span({ spanId: "j1", traceId: "t-j", evaluations: [{ name: "helpful", label: "pass" }] }),
+      span({ spanId: "j2", traceId: "t-j", evaluations: [{ name: "helpful", label: "fail" }] }),
+      span({ spanId: "j3", traceId: "t-j", evaluations: [{ name: "helpful", label: "fail" }] }),
+      span({ spanId: "j4", traceId: "t-j", evaluations: [{ name: "helpful", label: "abstain", explanation: "cut off" }] }),
+      // An evaluator with its own pass label: its pass rate reads that label, not "pass".
+      span({ spanId: "k1", traceId: "t-j", evaluations: [{ name: "grounded", label: "grounded" }] }),
+      span({ spanId: "k2", traceId: "t-j", evaluations: [{ name: "grounded", label: "pass" }] }),
+    ]);
+    await pool.query(
+      `INSERT INTO evaluators (workspace_id, name, kind, config, pass_label, fail_label)
+       VALUES ('default', 'grounded', 'rule', '{"predicate":""}', 'grounded', 'ungrounded')`,
+    );
+    const summary = await repo.aggregateEvaluators("7d");
+    const byName = Object.fromEntries(summary.map((s) => [s.name, s]));
+    expect(byName["helpful"]).toEqual({
+      name: "helpful",
+      count: 4,
+      labels: { pass: 1, fail: 2, abstain: 1 },
+      abstained: 1,
+      passRate: expect.closeTo(1 / 3, 12),
+    });
+    // "pass" is not this evaluator's pass label, so only "grounded" is decided: 1 of 1.
+    expect(byName["grounded"]?.passRate).toBe(1);
+    expect(byName["grounded"]?.abstained).toBeUndefined();
+  });
+
   it("test_evaluator_summary_excludes_out_of_window", async () => {
     // a trace updated 40 days ago is outside the 30d window
     await repo.save([span({ spanId: "old", traceId: "t-old", evaluations: [{ name: "x", score: 1 }] })]);

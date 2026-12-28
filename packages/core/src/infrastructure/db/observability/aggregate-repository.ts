@@ -24,6 +24,7 @@ import {
   type ObservabilityRange,
   type ObservabilityResponse } from "../../../domain/observability/observability.js";
 import type { EvaluatorSummary, ScoreBucket } from "../../../domain/evaluation/evaluation.js";
+import { ABSTAIN_LABEL } from "../../../domain/evaluation/evaluator.js";
 import type { SpanAttributeKey, SpanAttributeValue } from "../../../domain/observability/span-facets.js";
 import { shapeAgent, type Agent, type RawAgent } from "../../../domain/observability/agent-catalog.js";
 import {   replaySessions } from "../schema.js";
@@ -346,13 +347,19 @@ export async function aggregateEvaluators(
   // uses — sql.raw of a hardcoded constant, never the request string).
   const { interval } = RANGE_BUCKETS[range];
   const window = sql.raw(`interval '${interval}'`);
-  // count + avg score per evaluator (avg ignores NULL scores).
+  // count + avg score per evaluator (avg ignores NULL scores). The pass rate is pass / (pass + fail)
+  // over the evaluator's own labels (its pass_label and fail_label, "pass" and "fail" when it sets
+  // none or is only an ingested `eval.<name>.*`). An abstention is neither, so it counts in no rate.
   const summaryRes = await db.execute(sql`
     SELECT se.name AS name,
            count(*)::int AS count,
-           avg(se.score) AS "avgScore"
+           avg(se.score) AS "avgScore",
+           count(*) FILTER (WHERE se.label = ${ABSTAIN_LABEL})::int AS abstained,
+           count(*) FILTER (WHERE se.label = coalesce(e.pass_label, 'pass'))::int AS passed,
+           count(*) FILTER (WHERE se.label = coalesce(e.fail_label, 'fail'))::int AS failed
     FROM span_evaluations se
     JOIN traces t ON t.trace_id = se.trace_id AND t.workspace_id = se.workspace_id
+    LEFT JOIN evaluators e ON e.workspace_id = se.workspace_id AND e.name = se.name
     WHERE t.updated_at >= now() - ${window} AND se.workspace_id = ${workspaceId}
     GROUP BY se.name
     ORDER BY se.name ASC
@@ -371,13 +378,18 @@ export async function aggregateEvaluators(
     m[r.label] = Number(r.count);
     labelsByName.set(r.name, m);
   }
-  return (summaryRes.rows as { name: string; count: number; avgScore: number | null }[]).map(
-    (r) => ({
+  type SummaryRow = { name: string; count: number; avgScore: number | null; abstained: number; passed: number; failed: number };
+  return (summaryRes.rows as SummaryRow[]).map((r) => {
+    const decided = Number(r.passed) + Number(r.failed);
+    return {
       name: r.name,
       count: Number(r.count),
       ...(r.avgScore != null ? { avgScore: Number(r.avgScore) } : {}),
-      labels: labelsByName.get(r.name) ?? {} }),
-  );
+      labels: labelsByName.get(r.name) ?? {},
+      ...(Number(r.abstained) > 0 ? { abstained: Number(r.abstained) } : {}),
+      ...(decided > 0 ? { passRate: Number(r.passed) / decided } : {}),
+    };
+  });
 }
 
 export async function aggregateScoresOverTime(

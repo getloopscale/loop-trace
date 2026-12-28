@@ -2,6 +2,7 @@ import type { ChatMessage, ReplayClient } from "../provider/chat.js";
 import { ChatError } from "../provider/chat.js";
 import { evaluateRule } from "./evaluator.js";
 import type { JudgeClient } from "./llm-judge.js";
+import { resolveJudge, type EvaluatorJudges } from "./judge-endpoint.js";
 import type { EvaluatorRecord } from "./evaluator-repository.js";
 import type { Span } from "../observability/span.js";
 import type { ExperimentRunItem, RunScore, RunStatus, RunVariant } from "./experiment.js";
@@ -42,6 +43,8 @@ export interface RunDeps {
    * rule-only (backward compatible with the original M64 D2 slice).
    */
   judge?: JudgeClient | null;
+  /** The judges of evaluators that name their own endpoint; absent, such an evaluator does not score. */
+  judges?: EvaluatorJudges;
   /** Injected clock (ms) for per-item latency — defaults to Date.now (deterministic-friendly in tests). */
   now?: () => number;
 }
@@ -101,6 +104,7 @@ async function scoreOutput(
   evaluators: EvaluatorRecord[],
   span: Span,
   judge: JudgeClient | null | undefined,
+  judges: EvaluatorJudges | undefined,
 ): Promise<RunScore[]> {
   const scores: RunScore[] = [];
   for (const ev of evaluators) {
@@ -108,11 +112,14 @@ async function scoreOutput(
     if (ev.kind === "rule") {
       const verdict = evaluateRule(ev, span);
       scores.push({ name: ev.name, ...(verdict.score !== undefined ? { score: verdict.score } : {}), ...(verdict.label !== undefined ? { label: verdict.label } : {}) });
-    } else if (ev.kind === "llm_judge" && judge != null) {
+    } else if (ev.kind === "llm_judge") {
+      // An evaluator with its own endpoint scores through it; any other through the injected judge.
+      const evJudge = resolveJudge(judge ?? null, judges, ev.config);
+      if (typeof evJudge === "string") continue; // no judge for this one: rule-only, as with no judge at all
       const io = spanIO(span);
       if (io === "") continue; // nothing to judge
       try {
-        const verdict = await judge.judge(ev.config.prompt, io);
+        const verdict = await evJudge.judge(ev.config.prompt, io);
         scores.push({ name: ev.name, ...(verdict.score !== undefined ? { score: verdict.score } : {}), ...(verdict.label !== undefined ? { label: verdict.label } : {}) });
       } catch {
         // fail-open per evaluator: a judge error drops this one score; the run continues.
@@ -138,7 +145,7 @@ export async function runExperiment(inp: RunInput, deps: RunDeps): Promise<RunOu
     try {
       const result = await deps.replay.run(messages, inp.variant.model);
       const latencyMs = Math.max(0, clock() - t0);
-      const scores = await scoreOutput(inp.evaluators, syntheticSpan(dsItem, result.content), deps.judge);
+      const scores = await scoreOutput(inp.evaluators, syntheticSpan(dsItem, result.content), deps.judge, deps.judges);
       items.push({
         datasetItemTraceId: dsItem.traceId,
         ...(dsItem.inputSnapshot !== undefined ? { inputSnapshot: dsItem.inputSnapshot } : {}),
