@@ -84,6 +84,20 @@ describe("extractEvaluations (M26)", () => {
     expect(evaluations).toEqual([]);
   });
 
+  it("reads a score that arrives as the string of a number, as OTLP/JSON sends an intValue", () => {
+    const { evaluations, strippedKeys } = extractEvaluations({
+      "eval.a.score": "0",
+      "eval.b.score": "-3",
+      "eval.c.score": " ",
+      "eval.d.score": "1e400",
+    });
+    expect(evaluations).toEqual([
+      { name: "a", score: 0 },
+      { name: "b", score: -3 },
+    ]);
+    expect(strippedKeys).toEqual(["eval.a.score", "eval.b.score"]);
+  });
+
   it("test_extract_explanation_only_not_an_eval", () => {
     // explanation alone (no score/label) is not a scored evaluation
     const { evaluations } = extractEvaluations({

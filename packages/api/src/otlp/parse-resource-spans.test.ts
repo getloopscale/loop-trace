@@ -438,6 +438,28 @@ describe("parseResourceSpans", () => {
     expect(span?.attributes).toEqual({ "other.attr": "keep" });
   });
 
+  it("keeps an eval score sent as an OTLP intValue, which OTLP/JSON writes as a string", () => {
+    // LoopFactory sent `eval.outcome.score` as `{intValue: "0"}`; the score was dropped and every
+    // outcome reached the monitors with a label and no score, so a score monitor never breached.
+    const span = parseResourceSpans(
+      envelope([
+        {
+          ...rawSpan,
+          attributes: [
+            { key: "eval.outcome.score", value: { intValue: "0" } },
+            { key: "eval.outcome.label", value: { stringValue: "sent_back" } },
+            { key: "eval.other.score", value: { intValue: 1 } },
+          ],
+        },
+      ]),
+    )[0];
+    expect(span?.evaluations).toEqual([
+      { name: "outcome", score: 0, label: "sent_back" },
+      { name: "other", score: 1 },
+    ]);
+    expect(span?.attributes).toEqual({});
+  });
+
   it("keeps a span's reported gen_ai.usage.cost as reportedCostUsd and out of the bag", () => {
     const { spans, ignoredCosts } = parseResourceSpansPartial(
       envelope([{ ...rawSpan, attributes: [{ key: "gen_ai.usage.cost", value: { doubleValue: 0.42 } }] }]),
