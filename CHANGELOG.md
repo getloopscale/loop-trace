@@ -7,6 +7,8 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.72.1] - 2026-12-28
+
 ### Fixed
 
 - An `eval.<name>.score` sent as an OTLP integer is kept. OTLP/JSON writes an `intValue` as a string, such as `{"intValue": "0"}`, and ingest dropped any score that was not a number, so the evaluation was stored with its label and no score and a monitor over the score never saw it breach. A score that is the string of a finite number now counts as that number, as `gen_ai.usage.cost` already did. Spans ingested before this version keep no score.
