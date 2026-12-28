@@ -17,6 +17,7 @@ import {
   type Queryable,
   type Span,
 } from "@looptrace/core";
+import { withWorkspaceScope } from "@looptrace/core/infra";
 
 import {
   startAutoEvalScheduler,
@@ -217,6 +218,12 @@ export function makeEnqueueAutoEval(
  * `{ ran }` contract landed, the copy went stale while the suite stayed green.
  */
 export function buildAutoEvalSweepDeps(
+  /**
+   * The connection the queue is claimed, heartbeated and settled through. It must see the
+   * `eval_jobs` of every workspace: a role row security does not confine, or
+   * `looptrace_worker`. Never the workspace-scoped pool, which refuses a statement made
+   * outside a workspace (#84).
+   */
   q: Queryable,
   engine: EngineDeps,
   getEvaluator: (id: string, workspaceId: string) => Promise<EvaluatorRecord | null>,
@@ -246,19 +253,23 @@ export function buildAutoEvalSweepDeps(
         throw err; // the scheduler logs it; the counter makes it aggregatable
       }
     },
-    runJob: async (job: ClaimedJob) => {
-      const ev = await getEvaluator(job.evaluatorId, job.workspaceId);
-      if (ev === null) {
-        // The evaluator was deleted between enqueue and claim. Not an error —
-        // there is nothing to run, and failing would burn the attempt budget on
-        // a job that can never succeed. But it is NOT a completed evaluation
-        // either: counting it as one would inflate the very metric the goal
-        // rests on with work that never happened.
-        return { ran: false };
-      }
-      await runEvaluator(ev, { traceIds: [job.traceId] }, job.workspaceId, engine);
-      return { ran: true };
-    },
+    // The queue spans workspaces; one job does not. Its evaluator read, the trace read, the
+    // judge call and the verdict write all run in the job's own workspace scope, so on the
+    // workspace-scoped pool row security confines them to that workspace (#84).
+    runJob: (job: ClaimedJob) =>
+      withWorkspaceScope(job.workspaceId, async () => {
+        const ev = await getEvaluator(job.evaluatorId, job.workspaceId);
+        if (ev === null) {
+          // The evaluator was deleted between enqueue and claim. Not an error —
+          // there is nothing to run, and failing would burn the attempt budget on
+          // a job that can never succeed. But it is NOT a completed evaluation
+          // either: counting it as one would inflate the very metric the goal
+          // rests on with work that never happened.
+          return { ran: false };
+        }
+        await runEvaluator(ev, { traceIds: [job.traceId] }, job.workspaceId, engine);
+        return { ran: true };
+      }),
     complete: async (job, ran) => {
       await completeJob(q, job.id, workerId);
       if (ran) {

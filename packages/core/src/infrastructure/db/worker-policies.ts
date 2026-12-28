@@ -14,6 +14,8 @@
  */
 import type pg from "pg";
 
+import type { Queryable } from "../../domain/evaluation/eval-job-claim.js";
+
 import { SPAN_PARTITIONS_LOCK_KEY } from "./span-partitions.js";
 
 const WORKER_ROLE = "looptrace_worker";
@@ -68,4 +70,28 @@ export async function ensureWorkerPolicies(pool: pg.Pool): Promise<string[]> {
   } finally {
     client.release();
   }
+}
+
+/**
+ * Whether this connection sees the rows of every workspace in each of `tables`: true for a
+ * role that row security does not confine, or one a `USING (true)` policy names (the
+ * `looptrace_worker` policies). Work that spans workspaces checks this before it starts,
+ * because on a confined connection it would read nothing and report nothing.
+ */
+export async function seesEveryWorkspace(q: Queryable, tables: readonly string[]): Promise<boolean> {
+  const res = await q.query(
+    `SELECT bool_and(NOT row_security_active(t) OR EXISTS (
+              SELECT 1 FROM pg_policy p
+               WHERE p.polrelid = t
+                 AND p.polcmd = '*'
+                 AND pg_get_expr(p.polqual, p.polrelid) = 'true'
+                 AND EXISTS (
+                   SELECT 1 FROM unnest(p.polroles) r
+                    WHERE r = 0 OR pg_has_role(current_user, r, 'MEMBER')
+                 )
+            )) AS sees_all
+       FROM unnest($1::regclass[]) AS t`,
+    [tables],
+  );
+  return res.rows[0]?.["sees_all"] === true;
 }

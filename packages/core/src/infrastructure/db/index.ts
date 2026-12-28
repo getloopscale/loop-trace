@@ -51,7 +51,7 @@ export {
   type SpanPartitionGranularity,
 } from "./span-partitions.js";
 export { RetentionRowSecurityError, assertRetentionSeesEveryWorkspace } from "./retention-repository.js";
-export { ensureWorkerPolicies } from "./worker-policies.js";
+export { ensureWorkerPolicies, seesEveryWorkspace } from "./worker-policies.js";
 
 /**
  * Apply every pending migration to `pool`.
