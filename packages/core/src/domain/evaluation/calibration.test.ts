@@ -174,6 +174,91 @@ describe("pairVerdicts", () => {
   });
 });
 
+describe("pairVerdicts with a truth resolution", () => {
+  // A pass that was sent back (t1) and released later (t2): two truth labels on one trace, on spans
+  // other than the one the judge scored.
+  const mapping = { pass: ["released"], fail: ["sent_back"] };
+  const judgeLabels = { pass: ["pass"], fail: ["fail"] };
+  const judge = [{ traceId: "t1", spanId: "pass-span", label: "pass" }];
+  const truth = [
+    { traceId: "t1", spanId: "outcome-1", label: "sent_back", at: "1000" },
+    { traceId: "t1", spanId: "outcome-2", label: "released", at: "2000" },
+  ];
+  const none = { noGroundTruth: 0, ambiguous: 0, unmappedJudge: 0, unmappedGroundTruth: 0 };
+
+  it("pairs the trace as a fail under worst, since a label that means fail wins over one that means pass", () => {
+    const out = pairVerdicts(judge, truth, judgeLabels, mapping, "worst");
+    expect(out.pairs).toEqual([{ judge: "pass", truth: "fail" }]);
+    expect(out.excluded).toEqual(none);
+    expect(out.pairedBy).toEqual({ sameSpan: 0, single: 0, latest: 0, worst: 1 });
+  });
+
+  it("pairs the trace as a pass under latest, the label on the span with the latest time", () => {
+    const out = pairVerdicts(judge, truth, judgeLabels, mapping, "latest");
+    expect(out.pairs).toEqual([{ judge: "pass", truth: "pass" }]);
+    expect(out.excluded).toEqual(none);
+    expect(out.pairedBy).toEqual({ sameSpan: 0, single: 0, latest: 1, worst: 0 });
+  });
+
+  it("excludes the trace under single, which is also the default", () => {
+    for (const out of [pairVerdicts(judge, truth, judgeLabels, mapping, "single"), pairVerdicts(judge, truth, judgeLabels, mapping)]) {
+      expect(out.pairs).toEqual([]);
+      expect(out.excluded).toEqual({ ...none, ambiguous: 1 });
+      expect(out.pairedBy).toEqual({ sameSpan: 0, single: 0, latest: 0, worst: 0 });
+    }
+  });
+
+  it("reads the time as a nanosecond count, not as text, so a shorter number is earlier", () => {
+    const rows = [
+      { traceId: "t1", spanId: "outcome-1", label: "released", at: "999" },
+      { traceId: "t1", spanId: "outcome-2", label: "sent_back", at: "1000" },
+    ];
+    expect(pairVerdicts(judge, rows, judgeLabels, mapping, "latest").pairs).toEqual([{ judge: "pass", truth: "fail" }]);
+  });
+
+  it("lets worst pass over a label in neither side of the mapping instead of reading it as a fail", () => {
+    const rows = [
+      { traceId: "t1", spanId: "outcome-1", label: "released", at: "1000" },
+      { traceId: "t1", spanId: "outcome-2", label: "unknown_outcome", at: "2000" },
+    ];
+    expect(pairVerdicts(judge, rows, judgeLabels, mapping, "worst").pairs).toEqual([{ judge: "pass", truth: "pass" }]);
+    const latest = pairVerdicts(judge, rows, judgeLabels, mapping, "latest");
+    expect(latest.pairs).toEqual([]);
+    expect(latest.excluded).toEqual({ ...none, unmappedGroundTruth: 1 });
+  });
+
+  it("still pairs on the same span first and still counts a trace with no ground truth", () => {
+    const out = pairVerdicts(
+      [
+        { traceId: "t1", spanId: "outcome-1", label: "pass" },
+        { traceId: "t9", spanId: "x", label: "pass" },
+      ],
+      truth,
+      judgeLabels,
+      mapping,
+      "latest",
+    );
+    expect(out.pairs).toEqual([{ judge: "pass", truth: "fail" }]);
+    expect(out.excluded).toEqual({ ...none, noGroundTruth: 1 });
+    expect(out.pairedBy).toEqual({ sameSpan: 1, single: 0, latest: 0, worst: 0 });
+  });
+
+  it("never resolves a trace that holds several verdicts of the evaluator", () => {
+    const out = pairVerdicts(
+      [
+        { traceId: "t1", spanId: "a", label: "pass" },
+        { traceId: "t1", spanId: "b", label: "pass" },
+      ],
+      truth,
+      judgeLabels,
+      mapping,
+      "worst",
+    );
+    expect(out.pairs).toEqual([]);
+    expect(out.excluded).toEqual({ ...none, ambiguous: 2 });
+  });
+});
+
 describe("calibrationRequestSchema", () => {
   const base = {
     from: "2026-12-01T00:00:00.000Z",
@@ -187,6 +272,16 @@ describe("calibrationRequestSchema", () => {
     expect(
       calibrationRequestSchema.safeParse({ ...base, groundTruth: { source: "span_evaluation", name: "outcome" } }).success,
     ).toBe(true);
+  });
+
+  it("takes single, latest or worst as the truth resolution, single by default", () => {
+    const parsed = calibrationRequestSchema.safeParse(base);
+    expect(parsed.success && parsed.data.truthResolution).toBe("single");
+    for (const truthResolution of ["single", "latest", "worst"]) {
+      const r = calibrationRequestSchema.safeParse({ ...base, truthResolution });
+      expect(r.success && r.data.truthResolution).toBe(truthResolution);
+    }
+    expect(calibrationRequestSchema.safeParse({ ...base, truthResolution: "first" }).success).toBe(false);
   });
 
   it("refuses a period that ends before it starts", () => {

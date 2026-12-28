@@ -3424,6 +3424,8 @@ export interface components {
                 pass: string[];
                 fail: string[];
             };
+            /** @enum {string} */
+            truthResolution: "single" | "latest" | "worst";
             judgeModel: string | null;
             promptHash: string | null;
             n: number;
@@ -3446,6 +3448,12 @@ export interface components {
                 unmappedJudge: number;
                 unmappedGroundTruth: number;
             };
+            pairedBy: {
+                sameSpan: number;
+                single: number;
+                latest: number;
+                worst: number;
+            } | null;
             truncated: boolean;
         };
         CalibrationsListResponse: {
@@ -3474,6 +3482,8 @@ export interface components {
                     pass: string[];
                     fail: string[];
                 };
+                /** @enum {string} */
+                truthResolution: "single" | "latest" | "worst";
                 judgeModel: string | null;
                 promptHash: string | null;
                 n: number;
@@ -3496,6 +3506,12 @@ export interface components {
                     unmappedJudge: number;
                     unmappedGroundTruth: number;
                 };
+                pairedBy: {
+                    sameSpan: number;
+                    single: number;
+                    latest: number;
+                    worst: number;
+                } | null;
                 truncated: boolean;
             }[];
         };
@@ -3844,6 +3860,35 @@ export interface components {
             metadata?: {
                 [key: string]: unknown;
             };
+        };
+        CalibrationRequestBody: {
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            groundTruth: {
+                /** @enum {string} */
+                source: "annotation";
+                name: string;
+                annotatorKind?: string;
+            } | {
+                /** @enum {string} */
+                source: "span_evaluation";
+                name: string;
+            };
+            mapping: {
+                pass: string[];
+                fail: string[];
+            };
+            judgeLabels?: {
+                pass: string[];
+                fail: string[];
+            };
+            /**
+             * @default single
+             * @enum {string}
+             */
+            truthResolution: "single" | "latest" | "worst";
         };
         AskCopilotResponse: {
             answer: string;

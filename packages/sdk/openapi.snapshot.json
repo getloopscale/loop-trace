@@ -4845,6 +4845,14 @@
             ],
             "additionalProperties": false
           },
+          "truthResolution": {
+            "type": "string",
+            "enum": [
+              "single",
+              "latest",
+              "worst"
+            ]
+          },
           "judgeModel": {
             "type": "string",
             "nullable": true
@@ -4941,6 +4949,35 @@
             ],
             "additionalProperties": false
           },
+          "pairedBy": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "sameSpan": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "single": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "latest": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "worst": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "sameSpan",
+              "single",
+              "latest",
+              "worst"
+            ],
+            "additionalProperties": false
+          },
           "truncated": {
             "type": "boolean"
           }
@@ -4955,6 +4992,7 @@
           "groundTruth",
           "mapping",
           "judgeLabels",
+          "truthResolution",
           "judgeModel",
           "promptHash",
           "n",
@@ -4967,6 +5005,7 @@
           "falsePassRate",
           "abstentionRate",
           "excluded",
+          "pairedBy",
           "truncated"
         ],
         "additionalProperties": false
@@ -5087,6 +5126,14 @@
                   ],
                   "additionalProperties": false
                 },
+                "truthResolution": {
+                  "type": "string",
+                  "enum": [
+                    "single",
+                    "latest",
+                    "worst"
+                  ]
+                },
                 "judgeModel": {
                   "type": "string",
                   "nullable": true
@@ -5183,6 +5230,35 @@
                   ],
                   "additionalProperties": false
                 },
+                "pairedBy": {
+                  "type": "object",
+                  "nullable": true,
+                  "properties": {
+                    "sameSpan": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "single": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "latest": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "worst": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "sameSpan",
+                    "single",
+                    "latest",
+                    "worst"
+                  ],
+                  "additionalProperties": false
+                },
                 "truncated": {
                   "type": "boolean"
                 }
@@ -5197,6 +5273,7 @@
                 "groundTruth",
                 "mapping",
                 "judgeLabels",
+                "truthResolution",
                 "judgeModel",
                 "promptHash",
                 "n",
@@ -5209,6 +5286,7 @@
                 "falsePassRate",
                 "abstentionRate",
                 "excluded",
+                "pairedBy",
                 "truncated"
               ],
               "additionalProperties": false
@@ -6669,6 +6747,146 @@
             }
           }
         },
+        "additionalProperties": false
+      },
+      "CalibrationRequestBody": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "groundTruth": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "annotation"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "annotatorKind": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "source",
+                  "name"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "span_evaluation"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  }
+                },
+                "required": [
+                  "source",
+                  "name"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "mapping": {
+            "type": "object",
+            "properties": {
+              "pass": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "minItems": 1,
+                "maxItems": 32
+              },
+              "fail": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "minItems": 1,
+                "maxItems": 32
+              }
+            },
+            "required": [
+              "pass",
+              "fail"
+            ],
+            "additionalProperties": false
+          },
+          "judgeLabels": {
+            "type": "object",
+            "properties": {
+              "pass": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "minItems": 1,
+                "maxItems": 32
+              },
+              "fail": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "minItems": 1,
+                "maxItems": 32
+              }
+            },
+            "required": [
+              "pass",
+              "fail"
+            ],
+            "additionalProperties": false
+          },
+          "truthResolution": {
+            "type": "string",
+            "enum": [
+              "single",
+              "latest",
+              "worst"
+            ],
+            "default": "single"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "groundTruth",
+          "mapping"
+        ],
         "additionalProperties": false
       },
       "AskCopilotResponse": {

@@ -172,6 +172,8 @@ export {
   type LabelledRow,
   type LabelMapping,
   type NewCalibration,
+  type PairedBy,
+  type TruthResolution,
 } from "./domain/evaluation/calibration.js";
 export {
   EvaluatorJudges,

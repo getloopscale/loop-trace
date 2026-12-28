@@ -760,6 +760,8 @@ export const evaluatorCalibrations = pgTable(
     groundTruth: jsonb("ground_truth").notNull(),
     labelMapping: jsonb("label_mapping").notNull(),
     judgeLabels: jsonb("judge_labels").notNull(),
+    // #86: how a trace with several ground truth labels was paired. Runs before it were `single`.
+    truthResolution: text("truth_resolution").default("single").notNull(),
     judgeModel: text("judge_model"),
     promptHash: text("prompt_hash"),
     n: integer("n").notNull(),
@@ -775,6 +777,8 @@ export const evaluatorCalibrations = pgTable(
     falsePassRate: doublePrecision("false_pass_rate"),
     abstentionRate: doublePrecision("abstention_rate"),
     excluded: jsonb("excluded").notNull(),
+    // #86: verdicts paired by each rule. Null for a run stored before the count was kept.
+    pairedBy: jsonb("paired_by"),
     truncated: boolean("truncated").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
