@@ -52,6 +52,43 @@ describe("shapeObservability (M11)", () => {
     expect(out.tokensByModel[0]?.costUsd).toBe(expectedCost);
   });
 
+  it("test_shape_observability_takes_the_reported_cost_over_the_price_table", () => {
+    // #112: the groups of a model that reported a cost carry what they reported; the rest are
+    // priced from their tokens. Both groups land on one row of that model and bucket.
+    const out = shapeObservability(
+      {
+        ...empty,
+        tokensByModel: [
+          { bucket: "2026-06-22T00:00:00Z", model: "gpt-4o", inputTokens: 1000, outputTokens: 1000 },
+          {
+            bucket: "2026-06-22T00:00:00Z",
+            model: "gpt-4o",
+            inputTokens: 5_000_000,
+            outputTokens: 0,
+            reportedCostUsd: 1.5,
+          },
+          {
+            bucket: "2026-06-22T00:00:00Z",
+            model: "unpriced-model-x",
+            inputTokens: 10,
+            outputTokens: 10,
+            reportedCostUsd: 0.25,
+          },
+        ],
+      },
+      "24h",
+      DEFAULT_PRICES,
+    );
+    const estimated = computeTraceCost(
+      [{ model: "gpt-4o", inputTokens: 1000, outputTokens: 1000 }],
+      DEFAULT_PRICES,
+    );
+    expect(out.tokensByModel).toEqual([
+      { periodStart: "2026-06-22T00:00:00.000Z", model: "gpt-4o", totalTokens: 5_002_000, costUsd: round3(estimated + 1.5) },
+      { periodStart: "2026-06-22T00:00:00.000Z", model: "unpriced-model-x", totalTokens: 20, costUsd: 0.25 },
+    ]);
+  });
+
   it("test_shape_observability_rounds_error_rate_and_cost", () => {
     const out = shapeObservability(
       {

@@ -42,7 +42,7 @@ const cases: Array<{ ctx: string; schema: Parameters<typeof rowsAs>[1]; validRow
   {
     ctx: "observability.tokensByModel",
     schema: tokensByModelRowSchema,
-    validRow: { bucket: new Date(), model: "gpt", inputTokens: 1, outputTokens: 1 },
+    validRow: { bucket: new Date(), model: "gpt", inputTokens: 1, outputTokens: 1, reportedCostUsd: null },
     dropped: "inputTokens",
   },
   {
