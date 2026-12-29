@@ -14,6 +14,7 @@ export * from "./labeling-queue.js";
 export * from "./llm-judge.js";
 export * from "./calibration.js";
 export * from "./judge-endpoint.js";
+export * from "./decisions.js";
 export * from "./dataset.js";
 export * from "./copilot.js";
 export * from "./copilot-feedback.js";

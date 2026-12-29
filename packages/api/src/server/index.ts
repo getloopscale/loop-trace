@@ -19,6 +19,9 @@ import {
   RateLimiter,
   EvaluatorRunJobRegistry,
   EvaluatorJudges,
+  EvaluatorDecisions,
+  parseDecisionsKeyPolicy,
+  parseDecisionsServerConfig,
   parseJudgeEndpointPolicy,
   DEFAULT_WORKSPACE_ID,
   type EngineDeps,
@@ -158,11 +161,17 @@ export async function bootstrap(
     policy: parseJudgeEndpointPolicy(process.env),
     ...(judgeConfig?.model != null ? { defaultModel: judgeConfig.model } : {}),
   });
+  // A decisions evaluator asks OpenAI's Decisions API at LOOPTRACE_DECISIONS_BASE_URL (unset: off),
+  // with the key held by the LOOPTRACE_JUDGE_KEY_<NAME> env var it names, which only the workspaces
+  // in LOOPTRACE_JUDGE_KEY_<NAME>_WORKSPACES may use. A bad URL or allowlist fails startup here.
+  const decisionsServer = parseDecisionsServerConfig(process.env);
+  const decisionsKeyPolicy = parseDecisionsKeyPolicy(process.env);
   const engine: EngineDeps = {
     evaluatorRepo,
     spanRepo: repo,
     judge,
     judges,
+    ...(decisionsServer !== null ? { decisions: new EvaluatorDecisions({ baseUrl: decisionsServer.baseUrl, keyPolicy: decisionsKeyPolicy }) } : {}),
     // #77: a metric evaluator reads its reference from the dataset items of the workspace.
     references: evaluatorRepo,
     backfillMax: parseBackfillMax(process.env),

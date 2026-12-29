@@ -309,6 +309,13 @@
       "when": 1798470000003,
       "tag": "0045_verdict_prompt_hash",
       "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1798530439473,
+      "tag": "0046_verdict_cost",
+      "breakpoints": true
     }
   ]
 }

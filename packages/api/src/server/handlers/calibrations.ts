@@ -12,6 +12,7 @@ import {
   calibrationRequestSchema,
   calibrationsListResponseSchema,
   computeCalibration,
+  decisionsPromptHash,
   metricDefinition,
   pairVerdicts,
   promptHash,
@@ -32,11 +33,30 @@ function judgePromptOf(ev: EvaluatorRecord): string | null {
   return null;
 }
 
+/** The prompt hash a calibration records: the judge's prompt, or a decisions evaluator's question. */
+function promptHashOf(ev: EvaluatorRecord): string | null {
+  if (ev.kind === "decisions") return decisionsPromptHash(ev.config);
+  const prompt = judgePromptOf(ev);
+  return prompt !== null ? promptHash(prompt) : null;
+}
+
 function judgeModelOf(ev: EvaluatorRecord, deps: EvaluatorApiDeps): string | null {
+  if (ev.kind === "decisions") return ev.config.model;
   if (ev.kind === "rule" || judgePromptOf(ev) === null) return null;
   const target = { prompt: "", model: ev.config.model ?? "", endpoint: ev.config.endpoint };
   if (deps.engine.judges !== undefined) return deps.engine.judges.modelFor(target);
   return ev.config.endpoint !== undefined ? target.model : null;
+}
+
+/**
+ * The verdict labels that mean pass and fail when the request names none. A decisions evaluator's
+ * labels are its choices: the pass choice passes and every other choice fails.
+ */
+function defaultJudgeLabels(ev: EvaluatorRecord): { pass: string[]; fail: string[] } {
+  if (ev.kind === "decisions") {
+    return { pass: [ev.config.passChoice], fail: ev.config.choices.map((c) => c.value).filter((v) => v !== ev.config.passChoice) };
+  }
+  return { pass: [ev.passLabel ?? "pass"], fail: [ev.failLabel ?? "fail"] };
 }
 
 export async function createCalibrationHandler(c: Context, deps: EvaluatorApiDeps): Promise<Response> {
@@ -68,7 +88,7 @@ export async function createCalibrationHandler(c: Context, deps: EvaluatorApiDep
     req.groundTruth.source === "annotation"
       ? { source: "annotation" as const, name: req.groundTruth.name, annotatorKind: req.groundTruth.annotatorKind ?? DEFAULT_ANNOTATOR }
       : { source: "span_evaluation" as const, name: req.groundTruth.name };
-  const judgeLabels = req.judgeLabels ?? { pass: [ev.passLabel ?? "pass"], fail: [ev.failLabel ?? "fail"] };
+  const judgeLabels = req.judgeLabels ?? defaultJudgeLabels(ev);
   const from = new Date(req.from);
   const to = new Date(req.to);
 
@@ -81,7 +101,6 @@ export async function createCalibrationHandler(c: Context, deps: EvaluatorApiDep
     req.truthResolution,
   );
   const figures = computeCalibration(pairs);
-  const judgePrompt = judgePromptOf(ev);
   const record = await deps.calibrations.saveCalibration(ws, {
     evaluatorId: ev.id,
     evaluatorName: ev.name,
@@ -92,7 +111,7 @@ export async function createCalibrationHandler(c: Context, deps: EvaluatorApiDep
     judgeLabels,
     truthResolution: req.truthResolution,
     judgeModel: judgeModelOf(ev, deps),
-    promptHash: judgePrompt !== null ? promptHash(judgePrompt) : null,
+    promptHash: promptHashOf(ev),
     ...figures,
     excluded,
     pairedBy,
