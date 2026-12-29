@@ -49,6 +49,25 @@ export interface EngineDeps {
   backfillMax: number;
 }
 
+/**
+ * The model an evaluator's judge calls, or null when it calls none or the server does not know it:
+ * a decisions evaluator's model, an `llm_judge` or LLM metric's own model with an endpoint, the
+ * server judge's model otherwise. A verdict and a calibration record it.
+ */
+export function judgeModelOf(ev: Evaluator, judges: EvaluatorJudges | undefined): string | null {
+  if (ev.kind === "decisions") return ev.config.model;
+  if (ev.kind === "rule") return null;
+  if (ev.kind === "metric" && metricDefinition(ev.config.metric)?.method !== "llm") return null;
+  const target = { prompt: "", model: ev.config.model ?? "", endpoint: ev.config.endpoint };
+  if (judges !== undefined) return judges.modelFor(target);
+  return ev.config.endpoint !== undefined ? target.model : null;
+}
+
+/** The verdict as stored: with the judge's model when there is one. */
+function withJudgeModel(verdict: Verdict, model: string | null): Verdict {
+  return model !== null ? { ...verdict, judgeModel: model } : verdict;
+}
+
 /** The reference a metric reads: the `expected` of a dataset item whose source is the trace. */
 export interface MetricReferenceSource {
   /**
@@ -189,6 +208,7 @@ export async function runEvaluator(
     ev.kind === "decisions" ||
     (ev.kind === "metric" && metricDefinition(ev.config.metric)?.method === "llm");
   const concurrency = calls ? hooks.concurrency ?? RUN_CONCURRENCY : 1;
+  const judgeModel = judgeModelOf(ev, deps.judges);
   await mapPool(targets, concurrency, async ({ span, hasChildren, node }) => {
     if (ev.kind === "metric" || ev.kind === "decisions") {
       // A failed reference read is that span's error, like a judge failure: the run goes on.
@@ -197,7 +217,7 @@ export async function runEvaluator(
         (err: unknown): MetricOutcome => ({ kind: "error", reason: err instanceof Error ? err.message : String(err) }),
       );
       if (outcome.kind === "verdict") {
-        await deps.evaluatorRepo.writeVerdict(workspaceId, span, ev.name, outcome.verdict);
+        await deps.evaluatorRepo.writeVerdict(workspaceId, span, ev.name, withJudgeModel(outcome.verdict, judgeModel));
         result.written += 1;
       } else if (outcome.kind === "skipped") {
         result.skipped += 1;
@@ -219,7 +239,7 @@ export async function runEvaluator(
       } else {
         try {
           const judged = await judge.judge(ev.config.prompt, io);
-          const verdict: Verdict = { ...judged, promptHash: promptHash(ev.config.prompt) };
+          const verdict = withJudgeModel({ ...judged, promptHash: promptHash(ev.config.prompt) }, judgeModel);
           await deps.evaluatorRepo.writeVerdict(workspaceId, span, ev.name, verdict);
           result.written += 1;
         } catch (err) {

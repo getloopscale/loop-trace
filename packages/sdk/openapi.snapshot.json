@@ -6081,6 +6081,73 @@
         ],
         "additionalProperties": false
       },
+      "EvaluationsListResponse": {
+        "type": "object",
+        "properties": {
+          "evaluations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "traceId": {
+                  "type": "string"
+                },
+                "spanId": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "score": {
+                  "type": "number",
+                  "nullable": true
+                },
+                "explanation": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "judgeModel": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "promptHash": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "costUsd": {
+                  "type": "number",
+                  "nullable": true
+                },
+                "evaluatedAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "traceId",
+                "spanId",
+                "label",
+                "score",
+                "explanation",
+                "judgeModel",
+                "promptHash",
+                "costUsd",
+                "evaluatedAt"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "evaluations",
+          "nextCursor"
+        ],
+        "additionalProperties": false
+      },
       "ExperimentRun": {
         "type": "object",
         "properties": {

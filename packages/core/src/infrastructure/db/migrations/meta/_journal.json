@@ -316,6 +316,13 @@
       "when": 1798530439473,
       "tag": "0046_verdict_cost",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1798546761381,
+      "tag": "0047_verdict_judge_model",
+      "breakpoints": true
     }
   ]
 }

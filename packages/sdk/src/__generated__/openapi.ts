@@ -3868,6 +3868,20 @@ export interface components {
                 truncated: boolean;
             }[];
         };
+        EvaluationsListResponse: {
+            evaluations: {
+                traceId: string;
+                spanId: string;
+                label: string | null;
+                score: number | null;
+                explanation: string | null;
+                judgeModel: string | null;
+                promptHash: string | null;
+                costUsd: number | null;
+                evaluatedAt: string;
+            }[];
+            nextCursor: string | null;
+        };
         ExperimentRun: {
             id: string;
             datasetId: string;

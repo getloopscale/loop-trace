@@ -13,6 +13,7 @@ import {
   calibrationsListResponseSchema,
   computeCalibration,
   decisionsPromptHash,
+  judgeModelOf,
   metricDefinition,
   pairVerdicts,
   promptHash,
@@ -38,14 +39,6 @@ function promptHashOf(ev: EvaluatorRecord): string | null {
   if (ev.kind === "decisions") return decisionsPromptHash(ev.config);
   const prompt = judgePromptOf(ev);
   return prompt !== null ? promptHash(prompt) : null;
-}
-
-function judgeModelOf(ev: EvaluatorRecord, deps: EvaluatorApiDeps): string | null {
-  if (ev.kind === "decisions") return ev.config.model;
-  if (ev.kind === "rule" || judgePromptOf(ev) === null) return null;
-  const target = { prompt: "", model: ev.config.model ?? "", endpoint: ev.config.endpoint };
-  if (deps.engine.judges !== undefined) return deps.engine.judges.modelFor(target);
-  return ev.config.endpoint !== undefined ? target.model : null;
 }
 
 /**
@@ -110,7 +103,7 @@ export async function createCalibrationHandler(c: Context, deps: EvaluatorApiDep
     mapping: req.mapping,
     judgeLabels,
     truthResolution: req.truthResolution,
-    judgeModel: judgeModelOf(ev, deps),
+    judgeModel: judgeModelOf(ev, deps.engine.judges),
     promptHash: promptHashOf(ev),
     ...figures,
     excluded,

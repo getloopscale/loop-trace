@@ -19,6 +19,8 @@ export interface Verdict {
   promptHash?: string;
   /** What the call that produced the verdict cost, in USD, when the provider reported its usage. */
   costUsd?: number;
+  /** The model the judge called, when the server knows it (#105). The engine sets it, never a judge. */
+  judgeModel?: string;
 }
 
 /** The seam the engine depends on (DIP — real impl or a test stub). */

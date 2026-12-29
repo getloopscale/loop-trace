@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 
 import { runEvaluator, type EngineDeps } from "./evaluator-engine.js";
+import { EvaluatorJudges } from "./judge-endpoint.js";
 import { evaluatorSchema } from "./evaluator.js";
 import type { EvaluatorRecord } from "./evaluator-repository.js";
 import type { JudgeClient } from "./llm-judge.js";
@@ -143,5 +144,32 @@ describe("M36 run engine (T5.1)", () => {
     expect((await runEvaluator(rec({}), { limit: 2 }, "ws", listExactly(2))).truncated).toBe(false);
     // 3 traces available, cap 2 → fetch 3, get 3 → truncated
     expect((await runEvaluator(rec({}), { limit: 2 }, "ws", listExactly(3))).truncated).toBe(true);
+  });
+});
+
+describe("the judge model on a verdict (#105)", () => {
+  const judgeEv = (config: Record<string, unknown>) =>
+    ({
+      ...evaluatorSchema.parse({ name: "j", kind: "llm_judge", config: { prompt: "rate", model: "m", ...config }, target: "name:child" }),
+      id: "e2",
+      createdAt: "x",
+    }) as EvaluatorRecord;
+  const okJudge: JudgeClient = { judge: async () => ({ score: 1, label: "pass" }) };
+
+  it("records the server judge's model, as the server knows it", async () => {
+    const judges = new EvaluatorJudges({ policy: { allowedBaseUrls: [] }, defaultModel: "server-model" });
+    const { deps: d, writes } = deps({ judge: okJudge, judges });
+    await runEvaluator(judgeEv({}), {}, "ws", d);
+    expect(writes[0]!.verdict).toMatchObject({ label: "pass", judgeModel: "server-model" });
+  });
+
+  it("records no model when the server does not know which one its judge calls, and none for a rule", async () => {
+    const llm = deps({ judge: okJudge });
+    await runEvaluator(judgeEv({}), {}, "ws", llm.deps);
+    expect(llm.writes[0]!.verdict).not.toHaveProperty("judgeModel");
+
+    const rule = deps({ judges: new EvaluatorJudges({ policy: { allowedBaseUrls: [] }, defaultModel: "server-model" }) });
+    await runEvaluator(rec({}), {}, "ws", rule.deps);
+    expect(rule.writes[0]!.verdict).toEqual({ score: 1, label: "pass" });
   });
 });
