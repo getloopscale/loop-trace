@@ -151,6 +151,10 @@ suite("judge abstention, calibration and per-evaluator endpoints (integration)",
     const evaluatorRepo = evaluatorRepoFromPool(pool);
     const judges = new EvaluatorJudges({
       policy: { allowedBaseUrls: [stubA.url, stubB.url] },
+      keyPolicy: new Map([
+        ["LOOPTRACE_JUDGE_KEY_A", new Set(["ws-cal"])],
+        ["LOOPTRACE_JUDGE_KEY_B", new Set(["ws-cal"])],
+      ]),
       env: { LOOPTRACE_JUDGE_KEY_A: "key-a-secret", LOOPTRACE_JUDGE_KEY_B: "key-b-secret" },
     });
     const engine: EngineDeps = { evaluatorRepo, spanRepo: made.repo, judge: null, judges, backfillMax: 500 };

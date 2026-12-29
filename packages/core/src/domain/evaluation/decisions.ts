@@ -14,6 +14,7 @@ import { z } from "zod";
 import type { DecisionsConfig, DecisionsInputField } from "./decisions-config.js";
 import type { MetricOutcome } from "./metric-catalog.js";
 import { metricInputs } from "./metric-inputs.js";
+import { judgeKeyRefusal, type JudgeKeyPolicy } from "./judge-key-policy.js";
 import { promptHash } from "./prompt-hash.js";
 import { ABSTAIN_LABEL, type Verdict } from "./verdict.js";
 import type { TraceTreeNode } from "../observability/span-repository.js";
@@ -275,42 +276,10 @@ export function parseDecisionsServerConfig(env: NodeJS.ProcessEnv = process.env)
   return { baseUrl: raw.replace(/\/+$/, "") };
 }
 
-/** The suffix of the env var that lists the workspaces allowed to use a key. */
-export const DECISIONS_KEY_WORKSPACES_SUFFIX = "_WORKSPACES";
-const KEY_WORKSPACES_ENV = /^(LOOPTRACE_JUDGE_KEY_[A-Z0-9_]+)_WORKSPACES$/;
-const WORKSPACE_ID = /^[A-Za-z0-9_.:-]{1,128}$/;
-
-/** The error code of a key the caller's workspace may not use, at save and at run. */
-export const DECISIONS_KEY_NOT_ALLOWED = "DECISIONS_KEY_NOT_ALLOWED";
-
-/** Each key env var, and the workspaces that may name it in a decisions evaluator. */
-export type DecisionsKeyPolicy = ReadonlyMap<string, ReadonlySet<string>>;
-
-/**
- * Which workspaces may use each key, from `LOOPTRACE_JUDGE_KEY_<NAME>_WORKSPACES=<id>[,<id>...]`.
- * Read once at startup. A key with no such variable may be used by no workspace, so one tenant can
- * never spend a key the operator set up for another. An empty list or an entry that is not a
- * workspace id stops startup rather than refusing every run.
- */
-export function parseDecisionsKeyPolicy(env: NodeJS.ProcessEnv = process.env): DecisionsKeyPolicy {
-  const policy = new Map<string, Set<string>>();
-  for (const name of Object.keys(env).sort()) {
-    const m = KEY_WORKSPACES_ENV.exec(name);
-    if (m === null) continue;
-    const ids = (env[name] ?? "").split(",").map((id) => id.trim()).filter((id) => id !== "");
-    if (ids.length === 0) throw new Error(`${name} lists no workspace`);
-    for (const id of ids) {
-      if (!WORKSPACE_ID.test(id)) throw new Error(`${name} holds ${JSON.stringify(id)}, which is not a workspace id`);
-    }
-    policy.set(m[1]!, new Set(ids));
-  }
-  return policy;
-}
-
 export interface EvaluatorDecisionsOptions {
   baseUrl: string;
-  /** Which workspaces may use each key ({@link parseDecisionsKeyPolicy}). */
-  keyPolicy: DecisionsKeyPolicy;
+  /** Which workspaces may use each key (`parseJudgeKeyPolicy`). */
+  keyPolicy: JudgeKeyPolicy;
   /** Where the named key env vars are read. */
   env?: NodeJS.ProcessEnv;
   fetchImpl?: typeof fetch;
@@ -325,8 +294,7 @@ export class EvaluatorDecisions {
    * alone, before the env var is read, so the answer never tells whether the variable is set.
    */
   refusal(apiKeyEnv: string, workspaceId: string): string | null {
-    if (this.opts.keyPolicy.get(apiKeyEnv)?.has(workspaceId) === true) return null;
-    return `${DECISIONS_KEY_NOT_ALLOWED}: this workspace may not use the key env ${apiKeyEnv}`;
+    return judgeKeyRefusal(this.opts.keyPolicy, apiKeyEnv, workspaceId);
   }
 
   /**

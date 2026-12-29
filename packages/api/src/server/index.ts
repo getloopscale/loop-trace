@@ -20,7 +20,7 @@ import {
   EvaluatorRunJobRegistry,
   EvaluatorJudges,
   EvaluatorDecisions,
-  parseDecisionsKeyPolicy,
+  parseJudgeKeyPolicy,
   parseDecisionsServerConfig,
   parseJudgeEndpointPolicy,
   DEFAULT_WORKSPACE_ID,
@@ -155,24 +155,27 @@ export async function bootstrap(
   // M55: span replay, and the judge all reuse the SAME provider config (D1). Each surface keeps its own
   // per-workspace rate limiter (the billable-abuse guard, D3).
   const { judge, chat, replay: replayClient } = createProviderClients(judgeConfig);
+  // Every LOOPTRACE_JUDGE_KEY_<NAME> an evaluator names, for any kind, may be used only by the
+  // workspaces in LOOPTRACE_JUDGE_KEY_<NAME>_WORKSPACES (#104). A bad list fails startup here.
+  const judgeKeyPolicy = parseJudgeKeyPolicy(process.env);
   // #74 — an llm_judge evaluator may name its own endpoint, only one listed in
   // LOOPTRACE_JUDGE_ENDPOINT_ALLOWLIST (unset: none), with its key read from the
   // LOOPTRACE_JUDGE_KEY_<NAME> env var it names. A bad allowlist entry fails startup here.
   const judges = new EvaluatorJudges({
     policy: parseJudgeEndpointPolicy(process.env),
+    keyPolicy: judgeKeyPolicy,
     ...(judgeConfig?.model != null ? { defaultModel: judgeConfig.model } : {}),
   });
   // A decisions evaluator asks OpenAI's Decisions API at LOOPTRACE_DECISIONS_BASE_URL (unset: off),
   // with the key held by the LOOPTRACE_JUDGE_KEY_<NAME> env var it names, which only the workspaces
-  // in LOOPTRACE_JUDGE_KEY_<NAME>_WORKSPACES may use. A bad URL or allowlist fails startup here.
+  // in LOOPTRACE_JUDGE_KEY_<NAME>_WORKSPACES may use. A bad URL fails startup here.
   const decisionsServer = parseDecisionsServerConfig(process.env);
-  const decisionsKeyPolicy = parseDecisionsKeyPolicy(process.env);
   const engine: EngineDeps = {
     evaluatorRepo,
     spanRepo: repo,
     judge,
     judges,
-    ...(decisionsServer !== null ? { decisions: new EvaluatorDecisions({ baseUrl: decisionsServer.baseUrl, keyPolicy: decisionsKeyPolicy }) } : {}),
+    ...(decisionsServer !== null ? { decisions: new EvaluatorDecisions({ baseUrl: decisionsServer.baseUrl, keyPolicy: judgeKeyPolicy }) } : {}),
     // #77: a metric evaluator reads its reference from the dataset items of the workspace.
     references: evaluatorRepo,
     backfillMax: parseBackfillMax(process.env),

@@ -15,6 +15,7 @@ export * from "./llm-judge.js";
 export * from "./calibration.js";
 export * from "./evaluation-list.js";
 export * from "./judge-endpoint.js";
+export * from "./judge-key-policy.js";
 export * from "./decisions.js";
 export * from "./dataset.js";
 export * from "./copilot.js";

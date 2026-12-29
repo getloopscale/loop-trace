@@ -33,6 +33,8 @@ export interface RunInput {
   variant: RunVariant;
   /** The workspace's evaluators; the engine scores with the enabled rule + (when a judge is injected) llm_judge ones. */
   evaluators: EvaluatorRecord[];
+  /** The workspace the run belongs to: an evaluator's own judge key is used only for one it is listed for. */
+  workspaceId: string;
 }
 
 export interface RunDeps {
@@ -105,6 +107,7 @@ async function scoreOutput(
   span: Span,
   judge: JudgeClient | null | undefined,
   judges: EvaluatorJudges | undefined,
+  workspaceId: string,
 ): Promise<RunScore[]> {
   const scores: RunScore[] = [];
   for (const ev of evaluators) {
@@ -114,7 +117,7 @@ async function scoreOutput(
       scores.push({ name: ev.name, ...(verdict.score !== undefined ? { score: verdict.score } : {}), ...(verdict.label !== undefined ? { label: verdict.label } : {}) });
     } else if (ev.kind === "llm_judge") {
       // An evaluator with its own endpoint scores through it; any other through the injected judge.
-      const evJudge = resolveJudge(judge ?? null, judges, ev.config);
+      const evJudge = resolveJudge(judge ?? null, judges, ev.config, workspaceId);
       if (typeof evJudge === "string") continue; // no judge for this one: rule-only, as with no judge at all
       const io = spanIO(span);
       if (io === "") continue; // nothing to judge
@@ -145,7 +148,7 @@ export async function runExperiment(inp: RunInput, deps: RunDeps): Promise<RunOu
     try {
       const result = await deps.replay.run(messages, inp.variant.model);
       const latencyMs = Math.max(0, clock() - t0);
-      const scores = await scoreOutput(inp.evaluators, syntheticSpan(dsItem, result.content), deps.judge, deps.judges);
+      const scores = await scoreOutput(inp.evaluators, syntheticSpan(dsItem, result.content), deps.judge, deps.judges, inp.workspaceId);
       items.push({
         datasetItemTraceId: dsItem.traceId,
         ...(dsItem.inputSnapshot !== undefined ? { inputSnapshot: dsItem.inputSnapshot } : {}),

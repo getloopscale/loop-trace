@@ -229,7 +229,7 @@ export async function runEvaluator(
       await deps.evaluatorRepo.writeVerdict(workspaceId, span, ev.name, verdict);
       result.written += 1;
     } else {
-      const judge = resolveJudge(deps.judge, deps.judges, ev.config);
+      const judge = resolveJudge(deps.judge, deps.judges, ev.config, workspaceId);
       const io = spanIO(span);
       if (typeof judge === "string") {
         // Fail closed: no judge for this evaluator (none configured, or its endpoint is refused).
@@ -287,7 +287,7 @@ async function scoreMetric(
   if ("error" in read) return { kind: "error", reason: read.error };
   const judge =
     def.method === "llm"
-      ? resolveJudge(deps.judge, deps.judges, { prompt: def.prompt ?? "", model: config.model ?? "", endpoint: config.endpoint })
+      ? resolveJudge(deps.judge, deps.judges, { prompt: def.prompt ?? "", model: config.model ?? "", endpoint: config.endpoint }, workspaceId)
       : null;
   return evaluateMetric(def, read.inputs, {
     judge,

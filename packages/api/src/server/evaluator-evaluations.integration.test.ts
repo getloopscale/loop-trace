@@ -13,7 +13,7 @@ import {
   EvaluatorDecisions,
   EvaluatorRunJobRegistry,
   decisionsPromptHash,
-  parseDecisionsKeyPolicy,
+  parseJudgeKeyPolicy,
   type AuthVerifier,
   type DecisionsConfig,
   type EngineDeps,
@@ -157,7 +157,7 @@ suite("evaluator evaluations list (integration, #105)", () => {
     pool = made.pool;
     await migrateLatest(pool);
     evaluatorRepo = evaluatorRepoFromPool(pool);
-    const decisions = new EvaluatorDecisions({ baseUrl: stub.url, keyPolicy: parseDecisionsKeyPolicy(SERVER_ENV), env: SERVER_ENV });
+    const decisions = new EvaluatorDecisions({ baseUrl: stub.url, keyPolicy: parseJudgeKeyPolicy(SERVER_ENV), env: SERVER_ENV });
     engine = { evaluatorRepo, spanRepo: made.repo, judge: null, decisions, backfillMax: 500 };
     const evaluators = {
       repo: evaluatorRepo,

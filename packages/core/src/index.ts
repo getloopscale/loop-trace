@@ -189,15 +189,13 @@ export {
   type ListedEvaluation,
 } from "./domain/evaluation/evaluation-list.js";
 export {
-  DECISIONS_KEY_NOT_ALLOWED,
   EvaluatorDecisions,
   decisionsCalibrationLabels,
   decisionsPromptHash,
-  parseDecisionsKeyPolicy,
   parseDecisionsServerConfig,
   type DecisionsConfig,
-  type DecisionsKeyPolicy,
 } from "./domain/evaluation/decisions.js";
+export { JUDGE_KEY_NOT_ALLOWED, parseJudgeKeyPolicy, type JudgeKeyPolicy } from "./domain/evaluation/judge-key-policy.js";
 export {
   EvaluatorJudges,
   parseJudgeEndpointPolicy,

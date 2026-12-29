@@ -4,6 +4,7 @@ import type { ChatMessage, ReplayClient, ReplayResult } from "../provider/chat.j
 import { ChatError } from "../provider/chat.js";
 import type { EvaluatorRecord } from "./evaluator-repository.js";
 import { runExperiment, MAX_RUN_ITEMS, type RunInput } from "./experiment-engine.js";
+import { EvaluatorJudges } from "./judge-endpoint.js";
 
 // A fake replay client: returns a canned output (or throws on a chosen item index).
 function fakeReplay(opts: { output?: string; throwOnIndex?: number } = {}): ReplayClient & { calls: number } {
@@ -79,6 +80,7 @@ function input(items: RunInput["items"], over: Partial<RunInput> = {}): RunInput
     items,
     variant: { model: "gpt-x" },
     evaluators: [ruleEvaluator],
+    workspaceId: "ws",
     ...over,
   };
 }
@@ -180,5 +182,31 @@ describe("M64 runExperiment (DIP engine)", () => {
     await runExperiment(input([DS_ITEM], { variant: { model: "m", promptOverride: "Be terse." } }), { replay });
     expect(captured[0]).toEqual({ role: "system", content: "Be terse." });
     expect(captured[1]).toEqual({ role: "user", content: "hi" }); // the item's original message follows
+  });
+});
+
+describe("a judge key another workspace's evaluator names, in an experiment run (#104)", () => {
+  it("does not score with a key the run's workspace is not listed for, and calls nothing", async () => {
+    const KEY_ENV = "LOOPTRACE_JUDGE_KEY_TENANT_A";
+    const calls: string[] = [];
+    const judges = new EvaluatorJudges({
+      policy: { allowedBaseUrls: ["https://judge.example/v1"] },
+      keyPolicy: new Map([[KEY_ENV, new Set(["ws-a"])]]),
+      env: { [KEY_ENV]: "tenant-a-key" },
+      fetchImpl: (async (_url: string, init: RequestInit) => {
+        calls.push(new Headers(init.headers).get("authorization") ?? "");
+        return new Response(JSON.stringify({ choices: [{ message: { content: '{"label":"pass","score":1}' } }] }), { status: 200 });
+      }) as unknown as typeof fetch,
+    });
+    const ownEndpoint = {
+      ...llmJudgeEvaluator,
+      config: { prompt: "rate it", model: "m", endpoint: { baseUrl: "https://judge.example/v1", apiKeyEnv: KEY_ENV } },
+    } as unknown as EvaluatorRecord;
+    const other = await runExperiment(input([DS_ITEM], { evaluators: [ownEndpoint], workspaceId: "ws-b" }), { replay: fakeReplay(), judges });
+    expect(other.items[0]!.scores).toEqual([]);
+    expect(calls).toEqual([]);
+    const own = await runExperiment(input([DS_ITEM], { evaluators: [ownEndpoint], workspaceId: "ws-a" }), { replay: fakeReplay(), judges });
+    expect(own.items[0]!.scores).toEqual([{ name: "quality-judge", score: 1, label: "pass" }]);
+    expect(calls).toEqual(["Bearer tenant-a-key"]);
   });
 });

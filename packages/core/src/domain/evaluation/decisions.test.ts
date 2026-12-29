@@ -15,10 +15,10 @@ import {
   decisionsPromptHash,
   decisionsRequest,
   decisionsVerdict,
-  parseDecisionsKeyPolicy,
   parseDecisionsServerConfig,
 } from "./decisions.js";
 import { decisionsConfigSchema, type DecisionsConfig } from "./decisions-config.js";
+import { parseJudgeKeyPolicy } from "./judge-key-policy.js";
 import { runEvaluator, type EngineDeps } from "./evaluator-engine.js";
 import { evaluatorSchema } from "./evaluator.js";
 import type { EvaluatorRecord } from "./evaluator-repository.js";
@@ -32,7 +32,7 @@ const CHOICE_ANSWER = JSON.parse(readFileSync(join(here, "__fixtures__", "decisi
 const KEY_ENV = "LOOPTRACE_JUDGE_KEY_OPENAI";
 const KEY = "not-a-real-openai-key";
 /** The key may be used by the workspace `ws` only. */
-const POLICY = parseDecisionsKeyPolicy({ [`${KEY_ENV}_WORKSPACES`]: "ws" });
+const POLICY = parseJudgeKeyPolicy({ [`${KEY_ENV}_WORKSPACES`]: "ws" });
 
 const baseConfig = {
   instructions: "Will this pass be released without rework?",
@@ -345,29 +345,12 @@ function engineDeps(decisions: EvaluatorDecisions | undefined, node: TraceTreeNo
 }
 
 describe("which workspaces may use a decisions key", () => {
-  it("reads each key's allowlist from LOOPTRACE_JUDGE_KEY_<NAME>_WORKSPACES", () => {
-    const policy = parseDecisionsKeyPolicy({
-      LOOPTRACE_JUDGE_KEY_OPENAI_WORKSPACES: " ws-a , ws-b ",
-      LOOPTRACE_JUDGE_KEY_OTHER_WORKSPACES: "ws-c",
-      LOOPTRACE_JUDGE_KEY_OPENAI: KEY,
-    });
-    expect([...policy.entries()].map(([k, v]) => [k, [...v]])).toEqual([
-      ["LOOPTRACE_JUDGE_KEY_OPENAI", ["ws-a", "ws-b"]],
-      ["LOOPTRACE_JUDGE_KEY_OTHER", ["ws-c"]],
-    ]);
-  });
-
-  it("stops startup on an empty allowlist or an entry that is not a workspace id", () => {
-    expect(() => parseDecisionsKeyPolicy({ LOOPTRACE_JUDGE_KEY_OPENAI_WORKSPACES: " , " })).toThrow(/LOOPTRACE_JUDGE_KEY_OPENAI_WORKSPACES/);
-    expect(() => parseDecisionsKeyPolicy({ LOOPTRACE_JUDGE_KEY_OPENAI_WORKSPACES: "ws a" })).toThrow(/LOOPTRACE_JUDGE_KEY_OPENAI_WORKSPACES/);
-  });
-
   it("lets a listed workspace use the key and refuses every other one, and a key with no allowlist", () => {
     const decisions = new EvaluatorDecisions({ baseUrl: "https://x/v1", keyPolicy: POLICY, env: { [KEY_ENV]: KEY } });
     expect(decisions.refusal(KEY_ENV, "ws")).toBeNull();
-    expect(decisions.refusal(KEY_ENV, "ws-other")).toBe(`DECISIONS_KEY_NOT_ALLOWED: this workspace may not use the key env ${KEY_ENV}`);
+    expect(decisions.refusal(KEY_ENV, "ws-other")).toBe(`JUDGE_KEY_NOT_ALLOWED: this workspace may not use the key env ${KEY_ENV}`);
     expect(decisions.refusal("LOOPTRACE_JUDGE_KEY_UNLISTED", "ws")).toBe(
-      "DECISIONS_KEY_NOT_ALLOWED: this workspace may not use the key env LOOPTRACE_JUDGE_KEY_UNLISTED",
+      "JUDGE_KEY_NOT_ALLOWED: this workspace may not use the key env LOOPTRACE_JUDGE_KEY_UNLISTED",
     );
   });
 
@@ -437,7 +420,7 @@ describe("running a decisions evaluator", () => {
       const { d, writes } = engineDeps(decisions);
       const result = await runEvaluator(rec(), {}, "ws-other", d);
       expect(result.errors).toEqual([
-        { spanId: "root", reason: `DECISIONS_KEY_NOT_ALLOWED: this workspace may not use the key env ${KEY_ENV}` },
+        { spanId: "root", reason: `JUDGE_KEY_NOT_ALLOWED: this workspace may not use the key env ${KEY_ENV}` },
       ]);
       expect(writes).toEqual([]);
     }
