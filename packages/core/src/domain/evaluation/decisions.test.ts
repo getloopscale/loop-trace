@@ -14,6 +14,7 @@ import {
   decisionsPromptHash,
   decisionsRequest,
   decisionsVerdict,
+  parseDecisionsKeyPolicy,
   parseDecisionsServerConfig,
 } from "./decisions.js";
 import { decisionsConfigSchema, type DecisionsConfig } from "./decisions-config.js";
@@ -29,6 +30,8 @@ const CHOICE_ANSWER = JSON.parse(readFileSync(join(here, "__fixtures__", "decisi
 
 const KEY_ENV = "LOOPTRACE_JUDGE_KEY_OPENAI";
 const KEY = "sk-test-decisions-key-0123456789";
+/** The key may be used by the workspace `ws` only. */
+const POLICY = parseDecisionsKeyPolicy({ [`${KEY_ENV}_WORKSPACES`]: "ws" });
 
 const baseConfig = {
   instructions: "Will this pass be released without rework?",
@@ -83,6 +86,10 @@ describe("decisions evaluator config", () => {
   it("takes the name of the env var that holds the key, never the key", () => {
     expect(issuesOf({ ...baseConfig, apiKeyEnv: "LOOPTRACE_PG_URI" })).toContain("config.apiKeyEnv");
     expect(issuesOf({ ...baseConfig, apiKey: KEY })).toContain("config");
+  });
+
+  it("refuses a workspace allowlist variable as the key env", () => {
+    expect(issuesOf({ ...baseConfig, apiKeyEnv: `${KEY_ENV}_WORKSPACES` })).toContain("config.apiKeyEnv");
   });
 
   it("refuses an unknown input field", () => {
@@ -289,12 +296,49 @@ function engineDeps(decisions: EvaluatorDecisions | undefined, node: TraceTreeNo
   return { d, writes };
 }
 
+describe("which workspaces may use a decisions key", () => {
+  it("reads each key's allowlist from LOOPTRACE_JUDGE_KEY_<NAME>_WORKSPACES", () => {
+    const policy = parseDecisionsKeyPolicy({
+      LOOPTRACE_JUDGE_KEY_OPENAI_WORKSPACES: " ws-a , ws-b ",
+      LOOPTRACE_JUDGE_KEY_OTHER_WORKSPACES: "ws-c",
+      LOOPTRACE_JUDGE_KEY_OPENAI: KEY,
+    });
+    expect([...policy.entries()].map(([k, v]) => [k, [...v]])).toEqual([
+      ["LOOPTRACE_JUDGE_KEY_OPENAI", ["ws-a", "ws-b"]],
+      ["LOOPTRACE_JUDGE_KEY_OTHER", ["ws-c"]],
+    ]);
+  });
+
+  it("stops startup on an empty allowlist or an entry that is not a workspace id", () => {
+    expect(() => parseDecisionsKeyPolicy({ LOOPTRACE_JUDGE_KEY_OPENAI_WORKSPACES: " , " })).toThrow(/LOOPTRACE_JUDGE_KEY_OPENAI_WORKSPACES/);
+    expect(() => parseDecisionsKeyPolicy({ LOOPTRACE_JUDGE_KEY_OPENAI_WORKSPACES: "ws a" })).toThrow(/LOOPTRACE_JUDGE_KEY_OPENAI_WORKSPACES/);
+  });
+
+  it("lets a listed workspace use the key and refuses every other one, and a key with no allowlist", () => {
+    const decisions = new EvaluatorDecisions({ baseUrl: "https://x/v1", keyPolicy: POLICY, env: { [KEY_ENV]: KEY } });
+    expect(decisions.refusal(KEY_ENV, "ws")).toBeNull();
+    expect(decisions.refusal(KEY_ENV, "ws-other")).toBe(`DECISIONS_KEY_NOT_ALLOWED: this workspace may not use the key env ${KEY_ENV}`);
+    expect(decisions.refusal("LOOPTRACE_JUDGE_KEY_UNLISTED", "ws")).toBe(
+      "DECISIONS_KEY_NOT_ALLOWED: this workspace may not use the key env LOOPTRACE_JUDGE_KEY_UNLISTED",
+    );
+  });
+
+  it("refuses in the same words whether the key env is set or not", () => {
+    const set = new EvaluatorDecisions({ baseUrl: "https://x/v1", keyPolicy: POLICY, env: { [KEY_ENV]: KEY } });
+    const unset = new EvaluatorDecisions({ baseUrl: "https://x/v1", keyPolicy: POLICY, env: {} });
+    expect(set.refusal(KEY_ENV, "ws-other")).toBe(unset.refusal(KEY_ENV, "ws-other"));
+    const unlistedSet = new EvaluatorDecisions({ baseUrl: "https://x/v1", keyPolicy: new Map(), env: { [KEY_ENV]: KEY } });
+    const unlistedUnset = new EvaluatorDecisions({ baseUrl: "https://x/v1", keyPolicy: new Map(), env: {} });
+    expect(unlistedSet.refusal(KEY_ENV, "ws")).toBe(unlistedUnset.refusal(KEY_ENV, "ws"));
+  });
+});
+
 describe("running a decisions evaluator", () => {
   afterEach(() => vi.restoreAllMocks());
 
   it("writes the verdict with its label, score, cost and question hash", async () => {
     const { calls, fetchImpl } = recordingFetch(CHOICE_ANSWER);
-    const decisions = new EvaluatorDecisions({ baseUrl: "https://api.openai.com/v1", env: { [KEY_ENV]: KEY }, fetchImpl });
+    const decisions = new EvaluatorDecisions({ baseUrl: "https://api.openai.com/v1", keyPolicy: POLICY, env: { [KEY_ENV]: KEY }, fetchImpl });
     const { d, writes } = engineDeps(decisions);
     const result = await runEvaluator(rec({ inputFields: ["input", "tool_calls"] }), {}, "ws", d);
     expect(result).toMatchObject({ total: 1, written: 1, skipped: 0, errors: [] });
@@ -316,7 +360,7 @@ describe("running a decisions evaluator", () => {
 
   it("skips a span with nothing to decide on and calls nothing", async () => {
     const { calls, fetchImpl } = recordingFetch(CHOICE_ANSWER);
-    const decisions = new EvaluatorDecisions({ baseUrl: "https://api.openai.com/v1", env: { [KEY_ENV]: KEY }, fetchImpl });
+    const decisions = new EvaluatorDecisions({ baseUrl: "https://api.openai.com/v1", keyPolicy: POLICY, env: { [KEY_ENV]: KEY }, fetchImpl });
     const { d, writes } = engineDeps(decisions, tree({ inputValue: undefined, outputValue: undefined } as Partial<TraceTreeNode>));
     const result = await runEvaluator(rec(), {}, "ws", d);
     expect(result).toMatchObject({ written: 0, skipped: 1, errors: [] });
@@ -329,12 +373,26 @@ describe("running a decisions evaluator", () => {
     expect((await runEvaluator(rec(), {}, "ws", off.d)).errors).toEqual([
       { spanId: "root", reason: "decisions evaluators are not enabled on this server" },
     ]);
-    const noKey = engineDeps(new EvaluatorDecisions({ baseUrl: "https://api.openai.com/v1", env: {} }));
+    const noKey = engineDeps(new EvaluatorDecisions({ baseUrl: "https://api.openai.com/v1", keyPolicy: POLICY, env: {} }));
     expect((await runEvaluator(rec(), {}, "ws", noKey.d)).errors).toEqual([
       { spanId: "root", reason: `decisions key env ${KEY_ENV} is not set` },
     ]);
     expect(off.writes).toEqual([]);
     expect(noKey.writes).toEqual([]);
+  });
+
+  it("fails each span closed for a workspace the key is not allowed to, and calls nothing", async () => {
+    const { calls, fetchImpl } = recordingFetch(CHOICE_ANSWER);
+    for (const env of [{ [KEY_ENV]: KEY }, {}]) {
+      const decisions = new EvaluatorDecisions({ baseUrl: "https://api.openai.com/v1", keyPolicy: POLICY, env, fetchImpl });
+      const { d, writes } = engineDeps(decisions);
+      const result = await runEvaluator(rec(), {}, "ws-other", d);
+      expect(result.errors).toEqual([
+        { spanId: "root", reason: `DECISIONS_KEY_NOT_ALLOWED: this workspace may not use the key env ${KEY_ENV}` },
+      ]);
+      expect(writes).toEqual([]);
+    }
+    expect(calls).toEqual([]);
   });
 
   it("never puts the key in a run result, a log line or the evaluator record", async () => {
@@ -345,7 +403,7 @@ describe("running a decisions evaluator", () => {
       });
     }
     const { fetchImpl } = recordingFetch({ error: { code: "invalid_api_key", message: `Incorrect API key provided: ${KEY}` } }, 401);
-    const decisions = new EvaluatorDecisions({ baseUrl: "https://api.openai.com/v1", env: { [KEY_ENV]: KEY }, fetchImpl });
+    const decisions = new EvaluatorDecisions({ baseUrl: "https://api.openai.com/v1", keyPolicy: POLICY, env: { [KEY_ENV]: KEY }, fetchImpl });
     const { d } = engineDeps(decisions);
     const ev = rec();
     const result = await runEvaluator(ev, {}, "ws", d);

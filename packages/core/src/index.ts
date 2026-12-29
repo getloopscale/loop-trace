@@ -176,10 +176,13 @@ export {
   type TruthResolution,
 } from "./domain/evaluation/calibration.js";
 export {
+  DECISIONS_KEY_NOT_ALLOWED,
   EvaluatorDecisions,
   decisionsPromptHash,
+  parseDecisionsKeyPolicy,
   parseDecisionsServerConfig,
   type DecisionsConfig,
+  type DecisionsKeyPolicy,
 } from "./domain/evaluation/decisions.js";
 export {
   EvaluatorJudges,

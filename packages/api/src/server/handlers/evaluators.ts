@@ -24,6 +24,7 @@ import {
   type CalibrationRepository,
   type JudgeEndpoint,
   ABSTAIN_LABEL,
+  DECISIONS_KEY_NOT_ALLOWED,
   apiError,
   zodFieldErrors,
   validateFilter,
@@ -99,9 +100,15 @@ function endpointRefusal(config: unknown, deps: EvaluatorApiDeps): string | null
   return deps.engine.judges.refusal(endpoint);
 }
 
-/** Why a decisions evaluator may not be saved, or null. It would fail on every run without the API. */
-function decisionsRefusal(deps: EvaluatorApiDeps): string | null {
-  return deps.engine.decisions === undefined ? "decisions evaluators are not enabled on this server" : null;
+/**
+ * Why a decisions evaluator may not be saved, with its error code, or null. Without the API it would
+ * fail on every run; with a key the workspace may not use, it would spend another tenant's key.
+ */
+function decisionsRefusal(config: unknown, workspaceId: string, deps: EvaluatorApiDeps): { code: string; message: string } | null {
+  const decisions = deps.engine.decisions;
+  if (decisions === undefined) return { code: "DECISIONS_NOT_ENABLED", message: "decisions evaluators are not enabled on this server" };
+  const refused = decisions.refusal((config as { apiKeyEnv: string }).apiKeyEnv, workspaceId);
+  return refused !== null ? { code: DECISIONS_KEY_NOT_ALLOWED, message: refused } : null;
 }
 
 async function readJson(c: Context): Promise<unknown | null> {
@@ -140,8 +147,8 @@ export async function createEvaluatorHandler(c: Context, deps: EvaluatorApiDeps)
     if (refused !== null) return c.json(apiError("JUDGE_ENDPOINT_NOT_ALLOWED", refused), 400);
   }
   if (ev.kind === "decisions") {
-    const refused = decisionsRefusal(deps);
-    if (refused !== null) return c.json(apiError("DECISIONS_NOT_ENABLED", refused), 400);
+    const refused = decisionsRefusal(ev.config, getPrincipal(c).workspaceId, deps);
+    if (refused !== null) return c.json(apiError(refused.code, refused.message), 400);
   }
   const rec = await deps.repo.createEvaluator(ev, getPrincipal(c).workspaceId);
   evaluatorsCreated.add(1); // observable: evaluator-definition curation volume (pillar c)
@@ -191,8 +198,8 @@ export async function updateEvaluatorHandler(c: Context, deps: EvaluatorApiDeps)
       if (refused !== null) return c.json(apiError("JUDGE_ENDPOINT_NOT_ALLOWED", refused), 400);
     }
     if (updates.kind === "decisions") {
-      const refused = decisionsRefusal(deps);
-      if (refused !== null) return c.json(apiError("DECISIONS_NOT_ENABLED", refused), 400);
+      const refused = decisionsRefusal(full.data.config, getPrincipal(c).workspaceId, deps);
+      if (refused !== null) return c.json(apiError(refused.code, refused.message), 400);
     }
     // Store the config as the schema reads it: a metric's version is filled in there (#77).
     updates.config = full.data.config as Record<string, unknown>;

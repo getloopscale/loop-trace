@@ -35,6 +35,8 @@ const EXPECTED_PUBLIC_SURFACE = [
   "EvaluatorDecisions",
   "decisionsPromptHash",
   "parseDecisionsServerConfig",
+  "parseDecisionsKeyPolicy",
+  "DECISIONS_KEY_NOT_ALLOWED",
   "AGENT_CHURN_THRESHOLD",
   "AGENT_STALE_DAYS",
   "COHERENCE_THRESHOLD",

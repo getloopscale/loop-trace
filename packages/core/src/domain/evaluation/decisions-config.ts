@@ -54,9 +54,14 @@ export const decisionsConfigSchema = z
     abstainBand: abstainBandSchema.optional(),
     /**
      * The server env var that holds the OpenAI key, `LOOPTRACE_JUDGE_KEY_<NAME>`. The key itself is
-     * never stored or returned; only this name is.
+     * never stored or returned; only this name is. Only the workspaces listed in
+     * `LOOPTRACE_JUDGE_KEY_<NAME>_WORKSPACES` may name it.
      */
-    apiKeyEnv: z.string().regex(JUDGE_KEY_ENV_PATTERN, "apiKeyEnv must name an env var LOOPTRACE_JUDGE_KEY_<NAME>"),
+    apiKeyEnv: z
+      .string()
+      .regex(JUDGE_KEY_ENV_PATTERN, "apiKeyEnv must name an env var LOOPTRACE_JUDGE_KEY_<NAME>")
+      // `<key env>_WORKSPACES` lists who may use a key; it is never a key itself.
+      .refine((name) => !name.endsWith("_WORKSPACES"), { message: "apiKeyEnv must not name a _WORKSPACES allowlist" }),
   })
   .strict()
   .superRefine((c, ctx) => {

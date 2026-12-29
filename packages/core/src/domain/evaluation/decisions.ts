@@ -263,8 +263,42 @@ export function parseDecisionsServerConfig(env: NodeJS.ProcessEnv = process.env)
   return { baseUrl: raw.replace(/\/+$/, "") };
 }
 
+/** The suffix of the env var that lists the workspaces allowed to use a key. */
+export const DECISIONS_KEY_WORKSPACES_SUFFIX = "_WORKSPACES";
+const KEY_WORKSPACES_ENV = /^(LOOPTRACE_JUDGE_KEY_[A-Z0-9_]+)_WORKSPACES$/;
+const WORKSPACE_ID = /^[A-Za-z0-9_.:-]{1,128}$/;
+
+/** The error code of a key the caller's workspace may not use, at save and at run. */
+export const DECISIONS_KEY_NOT_ALLOWED = "DECISIONS_KEY_NOT_ALLOWED";
+
+/** Each key env var, and the workspaces that may name it in a decisions evaluator. */
+export type DecisionsKeyPolicy = ReadonlyMap<string, ReadonlySet<string>>;
+
+/**
+ * Which workspaces may use each key, from `LOOPTRACE_JUDGE_KEY_<NAME>_WORKSPACES=<id>[,<id>...]`.
+ * Read once at startup. A key with no such variable may be used by no workspace, so one tenant can
+ * never spend a key the operator set up for another. An empty list or an entry that is not a
+ * workspace id stops startup rather than refusing every run.
+ */
+export function parseDecisionsKeyPolicy(env: NodeJS.ProcessEnv = process.env): DecisionsKeyPolicy {
+  const policy = new Map<string, Set<string>>();
+  for (const name of Object.keys(env).sort()) {
+    const m = KEY_WORKSPACES_ENV.exec(name);
+    if (m === null) continue;
+    const ids = (env[name] ?? "").split(",").map((id) => id.trim()).filter((id) => id !== "");
+    if (ids.length === 0) throw new Error(`${name} lists no workspace`);
+    for (const id of ids) {
+      if (!WORKSPACE_ID.test(id)) throw new Error(`${name} holds ${JSON.stringify(id)}, which is not a workspace id`);
+    }
+    policy.set(m[1]!, new Set(ids));
+  }
+  return policy;
+}
+
 export interface EvaluatorDecisionsOptions {
   baseUrl: string;
+  /** Which workspaces may use each key ({@link parseDecisionsKeyPolicy}). */
+  keyPolicy: DecisionsKeyPolicy;
   /** Where the named key env vars are read. */
   env?: NodeJS.ProcessEnv;
   fetchImpl?: typeof fetch;
@@ -274,8 +308,22 @@ export interface EvaluatorDecisionsOptions {
 export class EvaluatorDecisions {
   constructor(private readonly opts: EvaluatorDecisionsOptions) {}
 
-  /** The client for a key env var. Throws {@link DecisionsError} when the env var is not set. */
-  clientFor(apiKeyEnv: string): DecisionsClient {
+  /**
+   * Why a workspace may not use a key env var, or null when it may. Decided from the allowlist
+   * alone, before the env var is read, so the answer never tells whether the variable is set.
+   */
+  refusal(apiKeyEnv: string, workspaceId: string): string | null {
+    if (this.opts.keyPolicy.get(apiKeyEnv)?.has(workspaceId) === true) return null;
+    return `${DECISIONS_KEY_NOT_ALLOWED}: this workspace may not use the key env ${apiKeyEnv}`;
+  }
+
+  /**
+   * The client for a key env var, for a workspace allowed to use it. Throws {@link DecisionsError}
+   * when the workspace may not use it or, for an allowed workspace only, when it is not set.
+   */
+  clientFor(apiKeyEnv: string, workspaceId: string): DecisionsClient {
+    const refused = this.refusal(apiKeyEnv, workspaceId);
+    if (refused !== null) throw new DecisionsError(refused);
     const apiKey = (this.opts.env ?? process.env)[apiKeyEnv]?.trim();
     if (!apiKey) throw new DecisionsError(`decisions key env ${apiKeyEnv} is not set`);
     return new OpenAIDecisionsClient({ baseUrl: this.opts.baseUrl, apiKey }, this.opts.fetchImpl);
@@ -287,12 +335,15 @@ export async function scoreDecision(
   config: DecisionsConfig,
   node: TraceTreeNode,
   decisions: EvaluatorDecisions | undefined,
+  workspaceId: string,
 ): Promise<MetricOutcome> {
   if (decisions === undefined) return { kind: "error", reason: "decisions evaluators are not enabled on this server" };
+  const refused = decisions.refusal(config.apiKeyEnv, workspaceId);
+  if (refused !== null) return { kind: "error", reason: refused };
   const input = decisionsInput(node, config.inputFields);
   if (input === "") return { kind: "skipped", reason: "the span has none of the fields the evaluator reads" };
   try {
-    const client = decisions.clientFor(config.apiKeyEnv);
+    const client = decisions.clientFor(config.apiKeyEnv, workspaceId);
     const body = await client.decide(decisionsRequest(config, input));
     return { kind: "verdict", verdict: decisionsVerdict(config, body) };
   } catch (err) {
@@ -300,3 +351,4 @@ export async function scoreDecision(
     throw err;
   }
 }
+

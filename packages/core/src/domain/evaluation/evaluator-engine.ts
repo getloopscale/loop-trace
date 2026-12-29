@@ -192,7 +192,7 @@ export async function runEvaluator(
   await mapPool(targets, concurrency, async ({ span, hasChildren, node }) => {
     if (ev.kind === "metric" || ev.kind === "decisions") {
       // A failed reference read is that span's error, like a judge failure: the run goes on.
-      const score = ev.kind === "metric" ? scoreMetric(ev, node, workspaceId, deps) : scoreDecision(ev.config, node, deps.decisions);
+      const score = ev.kind === "metric" ? scoreMetric(ev, node, workspaceId, deps) : scoreDecision(ev.config, node, deps.decisions, workspaceId);
       const outcome = await score.catch(
         (err: unknown): MetricOutcome => ({ kind: "error", reason: err instanceof Error ? err.message : String(err) }),
       );

@@ -13,6 +13,8 @@ import {
   EvaluatorDecisions,
   EvaluatorRunJobRegistry,
   decisionsPromptHash,
+  evaluatorSchema,
+  parseDecisionsKeyPolicy,
   type AuthVerifier,
   type DecisionsConfig,
   type EngineDeps,
@@ -30,14 +32,21 @@ const KEY_ENV = "LOOPTRACE_JUDGE_KEY_OPENAI";
 const KEY = "sk-integration-decisions-0123456789";
 
 const verifier: AuthVerifier = (() => {
-  const rw: Principal = {
-    workspaceId: "ws-dec",
-    userId: "u",
-    role: "member",
-    scopes: ["observability:read", "observability:write", "observability:delete"],
+  const scopes = ["observability:read", "observability:write", "observability:delete"];
+  const map: Record<string, Principal> = {
+    rw: { workspaceId: "ws-dec", userId: "u", role: "member", scopes },
+    other: { workspaceId: "ws-other", userId: "u", role: "member", scopes },
   };
-  return { resolvePrincipal: async (t) => (t === "rw" ? rw : null), verify: async (t) => t === "rw" };
+  return { resolvePrincipal: async (t) => map[t] ?? null, verify: async (t) => map[t] !== undefined };
 })();
+
+/** The OpenAI key belongs to `ws-dec`; the second key is set but listed for no workspace. */
+const UNLISTED_KEY_ENV = "LOOPTRACE_JUDGE_KEY_UNLISTED";
+const SERVER_ENV = {
+  [KEY_ENV]: KEY,
+  [`${KEY_ENV}_WORKSPACES`]: "ws-dec",
+  [UNLISTED_KEY_ENV]: "sk-unlisted-0123456789",
+};
 
 interface DecisionCall {
   path: string;
@@ -131,6 +140,7 @@ const CONFIG = {
 
 suite("decisions evaluator (integration)", () => {
   let pool: pg.Pool;
+  let evaluatorRepo: ReturnType<typeof evaluatorRepoFromPool>;
   let app: ReturnType<typeof createApp>;
   let appWithout: ReturnType<typeof createApp>;
   let stub: Awaited<ReturnType<typeof startDecisionsStub>>;
@@ -140,8 +150,8 @@ suite("decisions evaluator (integration)", () => {
     const made = createSpanRepository(PG_URI as string);
     pool = made.pool;
     await migrateLatest(pool);
-    const evaluatorRepo = evaluatorRepoFromPool(pool);
-    const decisions = new EvaluatorDecisions({ baseUrl: stub.url, env: { [KEY_ENV]: KEY } });
+    evaluatorRepo = evaluatorRepoFromPool(pool);
+    const decisions = new EvaluatorDecisions({ baseUrl: stub.url, keyPolicy: parseDecisionsKeyPolicy(SERVER_ENV), env: SERVER_ENV });
     const engine: EngineDeps = { evaluatorRepo, spanRepo: made.repo, judge: null, decisions, backfillMax: 500 };
     const evaluators = { repo: evaluatorRepo, engine, runJobs: new EvaluatorRunJobRegistry(), calibrations: calibrationRepoFromPool(pool) };
     app = createApp(made.repo, undefined, { verifier, requireCredential: true }, evaluators);
@@ -159,19 +169,22 @@ suite("decisions evaluator (integration)", () => {
     await new Promise((r) => stub.server.close(r));
   });
 
-  const req = (target: ReturnType<typeof createApp>, method: string, path: string, body?: unknown) =>
+  const req = (target: ReturnType<typeof createApp>, method: string, path: string, body?: unknown, token = "rw") =>
     target.request(`http://x${path}`, {
       method,
-      headers: { authorization: "Bearer rw", ...(body !== undefined ? { "content-type": "application/json" } : {}) },
+      headers: { authorization: `Bearer ${token}`, ...(body !== undefined ? { "content-type": "application/json" } : {}) },
       ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
     });
 
-  async function runToEnd(evaluatorId: string, traceIds: string[]): Promise<{ status: string }> {
-    const run = await req(app, "POST", `/v1/evaluators/${evaluatorId}/run`, { traceIds });
+  async function runToEnd(evaluatorId: string, traceIds: string[], token = "rw"): Promise<{ status: string; errorDetails?: unknown }> {
+    const run = await req(app, "POST", `/v1/evaluators/${evaluatorId}/run`, { traceIds }, token);
     expect(run.status).toBe(202);
     const jobId = ((await run.json()) as { id: string }).id;
     for (let i = 0; i < 200; i += 1) {
-      const body = (await (await req(app, "GET", `/v1/evaluator-run-jobs/${jobId}`)).json()) as { status: string };
+      const body = (await (await req(app, "GET", `/v1/evaluator-run-jobs/${jobId}`, undefined, token)).json()) as {
+        status: string;
+        errorDetails?: unknown;
+      };
       if (body.status === "completed" || body.status === "failed") return body;
       await new Promise((res) => setTimeout(res, 10));
     }
@@ -236,5 +249,47 @@ suite("decisions evaluator (integration)", () => {
     const withKey = await req(app, "POST", "/v1/evaluators", { name: "luna", kind: "decisions", config: { ...CONFIG, apiKey: KEY } });
     expect(withKey.status).toBe(400);
     expect(await withKey.text()).not.toContain(KEY);
+  });
+
+  it("refuses, on create and on update, a key the caller's workspace may not use, and a key listed for no workspace", async () => {
+    const refusals: Response[] = [
+      await req(app, "POST", "/v1/evaluators", { name: "luna", kind: "decisions", config: CONFIG }, "other"),
+      await req(app, "POST", "/v1/evaluators", { name: "luna", kind: "decisions", config: { ...CONFIG, apiKeyEnv: UNLISTED_KEY_ENV } }),
+      await req(app, "POST", "/v1/evaluators", { name: "luna", kind: "decisions", config: { ...CONFIG, apiKeyEnv: "LOOPTRACE_JUDGE_KEY_NOT_SET" } }),
+    ];
+    const created = await req(app, "POST", "/v1/evaluators", { name: "rule-one", kind: "rule", config: { predicate: "" } });
+    const ruleId = ((await created.json()) as { id: string }).id;
+    refusals.push(
+      await req(app, "PUT", `/v1/evaluators/${ruleId}`, { kind: "decisions", config: { ...CONFIG, apiKeyEnv: UNLISTED_KEY_ENV } }),
+    );
+    const bodies: { code: string; message: string }[] = [];
+    for (const r of refusals) {
+      expect(r.status).toBe(400);
+      bodies.push((await r.json()) as { code: string; message: string });
+    }
+    expect(bodies.map((b) => b.code)).toEqual(Array(4).fill("DECISIONS_KEY_NOT_ALLOWED"));
+    // A set key and an unset one are refused in the same words: the answer says nothing of the env.
+    expect(bodies[1]!.message.replace(UNLISTED_KEY_ENV, "X")).toBe(bodies[2]!.message.replace("LOOPTRACE_JUDGE_KEY_NOT_SET", "X"));
+    expect(JSON.stringify(bodies)).not.toMatch(/not set|sk-/);
+    expect((await pool.query("SELECT 1 FROM evaluators WHERE kind = 'decisions'")).rowCount).toBe(0);
+  });
+
+  it("fails each span closed when a stored evaluator names a key its workspace may not use, and calls nothing", async () => {
+    const r = await app.request("http://x/v1/traces", {
+      method: "POST",
+      headers: { authorization: "Bearer other", "content-type": "application/json" },
+      body: otlpTrace("tx", 0.9, "released"),
+    });
+    expect(r.status).toBe(200);
+    // Stored before the allowlist took the key away from this workspace.
+    const stored = await evaluatorRepo.createEvaluator(
+      evaluatorSchema.parse({ name: "luna", kind: "decisions", config: CONFIG }),
+      "ws-other",
+    );
+    const ended = await runToEnd(stored.id, ["tx"], "other");
+    expect(ended.status).toBe("completed");
+    expect(JSON.stringify(ended.errorDetails)).toContain(`DECISIONS_KEY_NOT_ALLOWED: this workspace may not use the key env ${KEY_ENV}`);
+    expect(stub.calls).toEqual([]);
+    expect((await pool.query("SELECT 1 FROM span_evaluations WHERE workspace_id = 'ws-other' AND name = 'luna'")).rowCount).toBe(0);
   });
 });
