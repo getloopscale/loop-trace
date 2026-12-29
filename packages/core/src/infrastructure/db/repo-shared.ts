@@ -23,6 +23,17 @@ export const ERROR_CODES_IN = sql`(${sql.join(
  * A negative duration (clock skew) clamps to 0; nanos → ms via 1e6. One place to change the
  * semantics; embedded into raw `sql` templates via `sql.raw`.
  */
+/**
+ * A trace's bounds over its spans, as aggregates (#111): the earliest start and latest end of its
+ * root spans (`parent_span_id IS NULL`), or of every span while no root is stored. A span sent to
+ * a finished trace later, such as an evaluation timed when it was written, is a child and leaves
+ * the bounds alone. Text, like the columns they fill. The 0048 migration uses the same rule.
+ */
+export const TRACE_START_SQL =
+  "coalesce(min(start_time_unix_nano::numeric) FILTER (WHERE parent_span_id IS NULL), min(start_time_unix_nano::numeric))::text";
+export const TRACE_END_SQL =
+  "coalesce(max(end_time_unix_nano::numeric) FILTER (WHERE parent_span_id IS NULL), max(end_time_unix_nano::numeric))::text";
+
 export const LATENCY_MS_EXPR = "greatest(0, (end_time_unix_nano::numeric - start_time_unix_nano::numeric) / 1e6)";
 
 /**
