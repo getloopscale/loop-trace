@@ -38,6 +38,7 @@ const EXPECTED_PUBLIC_SURFACE = [
   "EvaluatorJudges",
   "parseJudgeEndpointPolicy",
   "EvaluatorDecisions",
+  "decisionsCalibrationLabels",
   "decisionsPromptHash",
   "parseDecisionsServerConfig",
   "parseDecisionsKeyPolicy",

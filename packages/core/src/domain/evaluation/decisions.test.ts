@@ -10,6 +10,7 @@ import {
   EvaluatorDecisions,
   OpenAIDecisionsClient,
   decisionsCostUsd,
+  decisionsCalibrationLabels,
   decisionsInput,
   decisionsPromptHash,
   decisionsRequest,
@@ -39,7 +40,7 @@ const baseConfig = {
     { value: "released", description: "Shipped as it is" },
     { value: "sent_back", description: "Needed rework" },
   ],
-  passChoice: "released",
+  passChoices: ["released"],
   apiKeyEnv: KEY_ENV,
 };
 
@@ -57,7 +58,7 @@ describe("decisions evaluator config", () => {
   it("accepts a choice question and fills the model and the input fields", () => {
     const parsed = evaluatorSchema.parse({ name: "luna", kind: "decisions", config: baseConfig });
     expect(parsed.kind).toBe("decisions");
-    expect(parsed.config).toMatchObject({ model: "gpt-6-luna", inputFields: ["input", "output"], passChoice: "released" });
+    expect(parsed.config).toMatchObject({ model: "gpt-6-luna", inputFields: ["input", "output"], passChoices: ["released"] });
   });
 
   it("refuses a config without instructions", () => {
@@ -78,9 +79,16 @@ describe("decisions evaluator config", () => {
   });
 
   it("refuses a pass choice that is not a choice, a repeated choice and the abstain label as a choice", () => {
-    expect(issuesOf({ ...baseConfig, passChoice: "shipped" })).toContain("config.passChoice");
+    expect(issuesOf({ ...baseConfig, passChoices: ["shipped"] })).toContain("config.passChoices.0");
     expect(issuesOf({ ...baseConfig, choices: [{ value: "released" }, { value: "released" }] })).toContain("config.choices.1.value");
     expect(issuesOf({ ...baseConfig, choices: [{ value: "released" }, { value: "abstain" }] })).toContain("config.choices.1.value");
+  });
+
+  it("refuses an empty list of pass choices, a repeated pass choice and the old single passChoice", () => {
+    expect(issuesOf({ ...baseConfig, passChoices: [] })).toContain("config.passChoices");
+    expect(issuesOf({ ...baseConfig, passChoices: ["released", "released"] })).toContain("config.passChoices.1");
+    const { passChoices: _omit, ...withoutList } = baseConfig;
+    expect(issuesOf({ ...withoutList, passChoice: "released" })).toContain("config");
   });
 
   it("takes the name of the env var that holds the key, never the key", () => {
@@ -94,6 +102,16 @@ describe("decisions evaluator config", () => {
 
   it("refuses an unknown input field", () => {
     expect(issuesOf({ ...baseConfig, inputFields: ["input", "prompt"] })).toContain("config.inputFields.1");
+  });
+});
+
+describe("the default calibration labels of a decisions evaluator", () => {
+  it("counts every pass choice as pass and every other choice as fail", () => {
+    const four = config({
+      choices: [{ value: "efficient" }, { value: "minor_waste" }, { value: "wasteful" }, { value: "runaway" }],
+      passChoices: ["efficient", "minor_waste"],
+    });
+    expect(decisionsCalibrationLabels(four)).toEqual({ pass: ["efficient", "minor_waste"], fail: ["wasteful", "runaway"] });
   });
 });
 
@@ -189,6 +207,36 @@ describe("reading an answer of the Decisions API", () => {
       usage: { input_tokens: 10, output_tokens: 0 },
     };
     expect(decisionsVerdict(config(), answer)).toMatchObject({ label: "sent_back", score: 0.3 });
+  });
+
+  it("scores the sum of the pass choices' probabilities and applies the band to that sum", () => {
+    const fourLabels = {
+      choices: [{ value: "efficient" }, { value: "minor_waste" }, { value: "wasteful" }, { value: "runaway" }],
+      abstainBand: { min: 0.92, max: 0.93999 },
+    };
+    const answer = {
+      answers: [
+        {
+          type: "choice",
+          name: "label",
+          choice: "efficient",
+          probabilities: [
+            { value: "efficient", probability: 0.5 },
+            { value: "minor_waste", probability: 0.45 },
+            { value: "wasteful", probability: 0.03 },
+            { value: "runaway", probability: 0.02 },
+          ],
+        },
+      ],
+      usage: { input_tokens: 10, output_tokens: 0 },
+    };
+    const both = decisionsVerdict(config({ ...fourLabels, passChoices: ["efficient", "minor_waste"] }), answer);
+    expect(both.label).toBe("efficient");
+    expect(both.score).toBeCloseTo(0.95, 10);
+    expect(decisionsVerdict(config({ ...fourLabels, passChoices: ["efficient"] }), answer)).toMatchObject({ label: "efficient", score: 0.5 });
+    const inside = decisionsVerdict(config({ ...fourLabels, abstainBand: { min: 0.9, max: 0.96 }, passChoices: ["efficient", "minor_waste"] }), answer);
+    expect(inside.label).toBe("abstain");
+    expect(inside.score).toBeUndefined();
   });
 
   it("abstains with no score when the passing probability is inside the band", () => {
