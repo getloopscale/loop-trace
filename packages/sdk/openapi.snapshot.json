@@ -4674,8 +4674,11 @@
                       "additionalProperties": false
                     }
                   },
-                  "passChoice": {
-                    "type": "string"
+                  "passChoices": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
                   },
                   "inputFields": {
                     "type": "array",
@@ -4712,7 +4715,7 @@
                   "model",
                   "instructions",
                   "choices",
-                  "passChoice",
+                  "passChoices",
                   "inputFields",
                   "apiKeyEnv"
                 ],
@@ -5087,8 +5090,11 @@
                             "additionalProperties": false
                           }
                         },
-                        "passChoice": {
-                          "type": "string"
+                        "passChoices": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
                         },
                         "inputFields": {
                           "type": "array",
@@ -5125,7 +5131,7 @@
                         "model",
                         "instructions",
                         "choices",
-                        "passChoice",
+                        "passChoices",
                         "inputFields",
                         "apiKeyEnv"
                       ],
@@ -7996,9 +8002,13 @@
                         "minItems": 2,
                         "maxItems": 255
                       },
-                      "passChoice": {
-                        "type": "string",
-                        "minLength": 1
+                      "passChoices": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "minItems": 1
                       },
                       "inputFields": {
                         "type": "array",
@@ -8044,7 +8054,7 @@
                     "required": [
                       "instructions",
                       "choices",
-                      "passChoice",
+                      "passChoices",
                       "apiKeyEnv"
                     ],
                     "additionalProperties": false

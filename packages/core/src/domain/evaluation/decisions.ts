@@ -1,7 +1,7 @@
 /**
  * A `decisions` evaluator asks OpenAI's Decisions API (`POST /v1/decisions`) one choice question
- * about a span and stores the chosen value as the label and the probability of the passing choice as
- * the score. The API answers with calibrated probabilities instead of free text, so the verdict
+ * about a span and stores the chosen value as the label and the summed probability of the pass choices
+ * as the score. The API answers with calibrated probabilities instead of free text, so the verdict
  * carries no reasons of the model's own: its explanation only restates the probabilities.
  *
  * The key is never stored. The evaluator names the server env var that holds it
@@ -158,8 +158,8 @@ function fixed(n: number): string {
 
 /**
  * The verdict an answer of the API gives. The label is the chosen value, or `abstain` on a refusal
- * or a passing probability inside the abstain band; the score is the passing probability and is left
- * out of an abstention. Throws {@link DecisionsError} on an answer it cannot read.
+ * or a passing probability inside the abstain band; the score is the passing probability (the sum of
+ * the probabilities of the pass choices) and is left out of an abstention. Throws {@link DecisionsError} on an answer it cannot read.
  */
 export function decisionsVerdict(config: DecisionsConfig, body: unknown): Verdict {
   const parsed = responseSchema.safeParse(body);
@@ -182,23 +182,35 @@ export function decisionsVerdict(config: DecisionsConfig, body: unknown): Verdic
 
   const values = new Set(config.choices.map((c) => c.value));
   if (!values.has(a.choice)) throw new DecisionsError("decisions answer chose a value that is not one of the choices");
-  const passing = a.probabilities.find((p) => p.value === config.passChoice);
-  if (passing === undefined) throw new DecisionsError("decisions answer gives no probability for the pass choice");
+  const passValues = new Set(config.passChoices);
+  const given = new Set(a.probabilities.map((p) => p.value));
+  const missing = config.passChoices.find((v) => !given.has(v));
+  if (missing !== undefined) throw new DecisionsError(`decisions answer gives no probability for the pass choice ${missing}`);
+  const passingProbability = a.probabilities.filter((p) => passValues.has(p.value)).reduce((sum, p) => sum + p.probability, 0);
 
   const ranked = [...a.probabilities].sort((x, y) => y.probability - x.probability);
   const summary =
     `probabilities: ${ranked.map((p) => `${p.value} ${fixed(p.probability)}`).join(", ")}` +
     (a.confidence !== undefined ? `; confidence ${fixed(a.confidence)}` : "");
   const band = config.abstainBand;
-  if (band !== undefined && passing.probability >= band.min && passing.probability <= band.max) {
+  if (band !== undefined && passingProbability >= band.min && passingProbability <= band.max) {
     return {
       label: ABSTAIN_LABEL,
-      explanation: `passing probability ${fixed(passing.probability)} is inside the abstain band ${fixed(band.min)} to ${fixed(band.max)}; ${summary}`,
+      explanation: `passing probability ${fixed(passingProbability)} is inside the abstain band ${fixed(band.min)} to ${fixed(band.max)}; ${summary}`,
       ...cost,
       promptHash: hash,
     };
   }
-  return { label: a.choice, score: passing.probability, explanation: summary, ...cost, promptHash: hash };
+  return { label: a.choice, score: passingProbability, explanation: summary, ...cost, promptHash: hash };
+}
+
+/**
+ * The verdict labels a calibration of a decisions evaluator reads as pass and fail when the request
+ * names none: every pass choice passes and every other choice fails.
+ */
+export function decisionsCalibrationLabels(config: DecisionsConfig): { pass: string[]; fail: string[] } {
+  const passing = new Set(config.passChoices);
+  return { pass: [...config.passChoices], fail: config.choices.map((c) => c.value).filter((v) => !passing.has(v)) };
 }
 
 /** The seam the engine calls (the real client, or a test stub). */

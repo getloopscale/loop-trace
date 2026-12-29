@@ -121,7 +121,7 @@ const CONFIG = {
     { value: "pass", description: "It did" },
     { value: "fail", description: "It did not" },
   ],
-  passChoice: "pass",
+  passChoices: ["pass"],
   abstainBand: { min: 0.45, max: 0.55 },
   apiKeyEnv: KEY_ENV,
 };

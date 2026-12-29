@@ -3559,7 +3559,7 @@ export interface components {
                     value: string;
                     description?: string;
                 }[];
-                passChoice: string;
+                passChoices: string[];
                 inputFields: ("input" | "output" | "tool_calls")[];
                 abstainBand?: {
                     min: number;
@@ -3654,7 +3654,7 @@ export interface components {
                         value: string;
                         description?: string;
                     }[];
-                    passChoice: string;
+                    passChoices: string[];
                     inputFields: ("input" | "output" | "tool_calls")[];
                     abstainBand?: {
                         min: number;
@@ -4319,7 +4319,7 @@ export interface components {
                     value: string;
                     description?: string;
                 }[];
-                passChoice: string;
+                passChoices: string[];
                 /**
                  * @default [
                  *       "input",

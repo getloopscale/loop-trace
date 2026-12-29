@@ -12,6 +12,7 @@ import {
   calibrationRequestSchema,
   calibrationsListResponseSchema,
   computeCalibration,
+  decisionsCalibrationLabels,
   decisionsPromptHash,
   judgeModelOf,
   metricDefinition,
@@ -43,11 +44,11 @@ function promptHashOf(ev: EvaluatorRecord): string | null {
 
 /**
  * The verdict labels that mean pass and fail when the request names none. A decisions evaluator's
- * labels are its choices: the pass choice passes and every other choice fails.
+ * labels are its choices: every pass choice passes and every other choice fails.
  */
 function defaultJudgeLabels(ev: EvaluatorRecord): { pass: string[]; fail: string[] } {
   if (ev.kind === "decisions") {
-    return { pass: [ev.config.passChoice], fail: ev.config.choices.map((c) => c.value).filter((v) => v !== ev.config.passChoice) };
+    return decisionsCalibrationLabels(ev.config);
   }
   return { pass: [ev.passLabel ?? "pass"], fail: [ev.failLabel ?? "fail"] };
 }

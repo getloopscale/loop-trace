@@ -48,8 +48,11 @@ export const decisionsConfigSchema = z
     /** What the model is asked to decide. The API refuses a question without instructions. */
     instructions: z.string().trim().min(1).max(32_768),
     choices: z.array(choiceSchema).min(2).max(MAX_DECISIONS_CHOICES),
-    /** The choice that passes. The verdict's score is its probability. */
-    passChoice: z.string().min(1),
+    /**
+     * The choices that pass, at least one. The verdict's score is the sum of their probabilities,
+     * and a calibration counts each of them as pass by default.
+     */
+    passChoices: z.array(z.string().min(1)).min(1),
     inputFields: z.array(z.enum(DECISIONS_INPUT_FIELDS)).min(1).default(["input", "output"]),
     abstainBand: abstainBandSchema.optional(),
     /**
@@ -71,9 +74,15 @@ export const decisionsConfigSchema = z
       if (seen.has(v)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["choices", i, "value"], message: `choice ${v} is listed twice` });
       seen.add(v);
     });
-    if (!seen.has(c.passChoice)) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["passChoice"], message: "passChoice must be the value of one of the choices" });
-    }
+    const passing = new Set<string>();
+    c.passChoices.forEach((v, i) => {
+      if (!seen.has(v)) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["passChoices", i], message: `pass choice ${v} is not the value of one of the choices` });
+      } else if (passing.has(v)) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["passChoices", i], message: `pass choice ${v} is listed twice` });
+      }
+      passing.add(v);
+    });
     if (new Set(c.inputFields).size !== c.inputFields.length) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["inputFields"], message: "inputFields lists a field twice" });
     }
@@ -87,7 +96,7 @@ export const decisionsRecordConfigSchema = z
     model: z.string(),
     instructions: z.string(),
     choices: z.array(z.object({ value: z.string(), description: z.string().optional() }).strict()),
-    passChoice: z.string(),
+    passChoices: z.array(z.string()),
     inputFields: z.array(z.enum(DECISIONS_INPUT_FIELDS)),
     abstainBand: z.object({ min: z.number(), max: z.number() }).strict().optional(),
     apiKeyEnv: z.string(),

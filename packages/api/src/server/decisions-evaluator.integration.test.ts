@@ -133,7 +133,7 @@ const CONFIG = {
     { value: "released", description: "Shipped as it is" },
     { value: "sent_back", description: "Needed rework" },
   ],
-  passChoice: "released",
+  passChoices: ["released"],
   abstainBand: { min: 0.45, max: 0.55 },
   apiKeyEnv: KEY_ENV,
 };
@@ -249,6 +249,21 @@ suite("decisions evaluator (integration)", () => {
     const withKey = await req(app, "POST", "/v1/evaluators", { name: "luna", kind: "decisions", config: { ...CONFIG, apiKey: KEY } });
     expect(withKey.status).toBe(400);
     expect(await withKey.text()).not.toContain(KEY);
+  });
+
+  it("refuses pass choices that name no choice, an empty list and a repeated pass choice", async () => {
+    for (const [passChoices, field] of [
+      [["shipped"], "config.passChoices.0"],
+      [[], "config.passChoices"],
+      [["released", "released"], "config.passChoices.1"],
+    ] as const) {
+      const r = await req(app, "POST", "/v1/evaluators", { name: "luna", kind: "decisions", config: { ...CONFIG, passChoices } });
+      expect(r.status).toBe(400);
+      const body = (await r.json()) as { code: string; details?: { field: string }[] };
+      expect(body.code).toBe("INVALID_EVALUATOR");
+      expect(body.details?.map((d) => d.field)).toContain(field);
+    }
+    expect((await pool.query("SELECT 1 FROM evaluators WHERE kind = 'decisions'")).rowCount).toBe(0);
   });
 
   it("refuses, on create and on update, a key the caller's workspace may not use, and a key listed for no workspace", async () => {
