@@ -354,6 +354,57 @@ suite("M36 evaluators routes (integration)", () => {
     expect(((await still.json()) as { name: string }).name).toBe("owned");
   });
 
+  // #109 — posting an existing name is an upsert, and it writes every field the body sets.
+  const autoEvaluator = (overrides: Record<string, unknown>) => ({
+    name: "kept-in-step",
+    kind: "rule",
+    config: { predicate: "" },
+    autoEnabled: true,
+    sampling: 0.1,
+    filter: [{ column: "model", op: "eq", value: "gpt-4" }],
+    ...overrides,
+  });
+
+  it("POST /evaluators with an existing name writes autoEnabled, sampling and filter", async () => {
+    const created = await req("POST", "/v1/evaluators", "rw", autoEvaluator({}));
+    expect(created.status).toBe(200);
+    const id = ((await created.json()) as { id: string }).id;
+
+    const second = autoEvaluator({
+      autoEnabled: false,
+      sampling: 0.5,
+      filter: [{ column: "provider", op: "anyOf", value: ["openai"] }],
+    });
+    const again = await req("POST", "/v1/evaluators", "rw", second);
+    expect(again.status).toBe(200);
+    expect(((await again.json()) as { id: string }).id).toBe(id);
+
+    const read = await req("GET", `/v1/evaluators/${id}`, "rw");
+    const stored = (await read.json()) as { autoEnabled: boolean; sampling: number; filter: unknown[] };
+    expect({ autoEnabled: stored.autoEnabled, sampling: stored.sampling, filter: stored.filter }).toEqual({
+      autoEnabled: false,
+      sampling: 0.5,
+      filter: [{ column: "provider", op: "anyOf", value: ["openai"] }],
+    });
+  });
+
+  it("POST /evaluators with an existing name and an invalid filter is 400 INVALID_FILTER and changes nothing", async () => {
+    const created = await req("POST", "/v1/evaluators", "rw", autoEvaluator({}));
+    const before = (await created.json()) as { id: string };
+
+    const bad = await req(
+      "POST",
+      "/v1/evaluators",
+      "rw",
+      autoEvaluator({ autoEnabled: false, sampling: 0.5, filter: [{ column: "no_such_column", op: "eq", value: "x" }] }),
+    );
+    expect(bad.status).toBe(400);
+    expect(((await bad.json()) as { code: string }).code).toBe("INVALID_FILTER");
+
+    const read = await req("GET", `/v1/evaluators/${before.id}`, "rw");
+    expect(await read.json()).toEqual(before);
+  });
+
   // ── M119 (Phase 2, D2) — guards negatives + cross-tenant isolation ────────────────────────────
   // The guards are the shallowest advanced capability: happy-path only until now. These four assert
   // the malformed-body 400, the cross-workspace 404 SECURITY branch (evaluators.ts:182-187), the

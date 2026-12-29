@@ -15,6 +15,10 @@ project adheres to [Semantic Versioning](https://semver.org/).
 - `GET /v1/evaluators/:id/evaluations` (scope `observability:read`) lists the verdicts an evaluator recorded. `from` and `to` (ISO 8601, required) bound the time each verdict was written, `from` inclusive and `to` exclusive. `label` keeps only verdicts with that label, and `limit` sets the page size (1 to 500, 100 by default). Each entry has `traceId`, `spanId`, `label`, `score`, `explanation`, `judgeModel`, `promptHash`, `costUsd` and `evaluatedAt`. Pages run oldest first. Pass the answer's `nextCursor` as `cursor` to read the next page; it is null on the last one. A verdict written while you page shows up on a later page, and one written again moves to its new time. A missing or reversed period, an unknown parameter, a limit out of range or a cursor the server did not issue answers 400 `INVALID_QUERY`. Another workspace's evaluator answers 404, the same as one that does not exist. `openapi.json` documents the route as `EvaluationsListResponse`, and the LoopFactory contract test lists it. (#105)
 - `span_evaluations.judge_model` (migration 0047) records the model the judge behind a verdict called: the model of a `decisions` evaluator, and for an `llm_judge` or an LLM metric the model the server knows it calls. Rules, deterministic metrics, ingested evals and verdicts written before this version keep null. (#105)
 
+### Fixed
+
+- `POST /v1/evaluators` with the name of an existing evaluator now writes its `autoEnabled`, `sampling` and `filter` too. Before, the post answered 200 and left those three as the first creation set them, so a client that keeps an evaluator in step by posting its body could never change its sampling or filter or turn auto-evaluation off. The post replaces the whole definition: a field the body leaves out takes the same default as on a creation (`autoEnabled` false, `sampling` 1, `filter` empty), and a filter that does not validate answers 400 `INVALID_FILTER` and changes nothing. To change a single field and keep the others, use `PUT /v1/evaluators/:id`. (#109)
+
 ## [0.72.2] - 2026-12-29
 
 ### Changed
