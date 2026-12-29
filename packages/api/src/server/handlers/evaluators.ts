@@ -25,7 +25,7 @@ import {
   type EvaluationRepository,
   type JudgeEndpoint,
   ABSTAIN_LABEL,
-  DECISIONS_KEY_NOT_ALLOWED,
+  JUDGE_KEY_NOT_ALLOWED,
   apiError,
   zodFieldErrors,
   validateFilter,
@@ -93,14 +93,19 @@ export function webhookTargetsFromEnv(env: NodeJS.ProcessEnv = process.env): Web
 }
 
 /**
- * Why an llm_judge config's own endpoint may not be saved, or null. Without per-evaluator judges
- * wired, no endpoint may be saved: it would be refused on every run anyway.
+ * Why an llm_judge or metric config's own endpoint may not be saved, with its error code, or null.
+ * Without per-evaluator judges wired, no endpoint may be saved: it would be refused on every run
+ * anyway. A key the workspace may not use would spend another tenant's key (#104).
  */
-function endpointRefusal(config: unknown, deps: EvaluatorApiDeps): string | null {
+function endpointRefusal(config: unknown, workspaceId: string, deps: EvaluatorApiDeps): { code: string; message: string } | null {
   const endpoint = (config as { endpoint?: JudgeEndpoint } | undefined)?.endpoint;
   if (endpoint === undefined) return null;
-  if (deps.engine.judges === undefined) return "per-evaluator judge endpoints are not enabled on this server";
-  return deps.engine.judges.refusal(endpoint);
+  const judges = deps.engine.judges;
+  if (judges === undefined) return { code: "JUDGE_ENDPOINT_NOT_ALLOWED", message: "per-evaluator judge endpoints are not enabled on this server" };
+  const url = judges.refusal(endpoint);
+  if (url !== null) return { code: "JUDGE_ENDPOINT_NOT_ALLOWED", message: url };
+  const key = judges.keyRefusal(endpoint, workspaceId);
+  return key !== null ? { code: JUDGE_KEY_NOT_ALLOWED, message: key } : null;
 }
 
 /**
@@ -111,7 +116,7 @@ function decisionsRefusal(config: unknown, workspaceId: string, deps: EvaluatorA
   const decisions = deps.engine.decisions;
   if (decisions === undefined) return { code: "DECISIONS_NOT_ENABLED", message: "decisions evaluators are not enabled on this server" };
   const refused = decisions.refusal((config as { apiKeyEnv: string }).apiKeyEnv, workspaceId);
-  return refused !== null ? { code: DECISIONS_KEY_NOT_ALLOWED, message: refused } : null;
+  return refused !== null ? { code: JUDGE_KEY_NOT_ALLOWED, message: refused } : null;
 }
 
 async function readJson(c: Context): Promise<unknown | null> {
@@ -146,8 +151,8 @@ export async function createEvaluatorHandler(c: Context, deps: EvaluatorApiDeps)
     }
   }
   if (ev.kind === "llm_judge" || ev.kind === "metric") {
-    const refused = endpointRefusal(ev.config, deps);
-    if (refused !== null) return c.json(apiError("JUDGE_ENDPOINT_NOT_ALLOWED", refused), 400);
+    const refused = endpointRefusal(ev.config, getPrincipal(c).workspaceId, deps);
+    if (refused !== null) return c.json(apiError(refused.code, refused.message), 400);
   }
   if (ev.kind === "decisions") {
     const refused = decisionsRefusal(ev.config, getPrincipal(c).workspaceId, deps);
@@ -197,8 +202,8 @@ export async function updateEvaluatorHandler(c: Context, deps: EvaluatorApiDeps)
       if (reason !== null) return c.json(apiError("INVALID_PREDICATE", reason), 400);
     }
     if (updates.kind === "llm_judge" || updates.kind === "metric") {
-      const refused = endpointRefusal(updates.config, deps);
-      if (refused !== null) return c.json(apiError("JUDGE_ENDPOINT_NOT_ALLOWED", refused), 400);
+      const refused = endpointRefusal(updates.config, getPrincipal(c).workspaceId, deps);
+      if (refused !== null) return c.json(apiError(refused.code, refused.message), 400);
     }
     if (updates.kind === "decisions") {
       const refused = decisionsRefusal(full.data.config, getPrincipal(c).workspaceId, deps);

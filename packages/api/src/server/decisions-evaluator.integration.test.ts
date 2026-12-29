@@ -14,7 +14,7 @@ import {
   EvaluatorRunJobRegistry,
   decisionsPromptHash,
   evaluatorSchema,
-  parseDecisionsKeyPolicy,
+  parseJudgeKeyPolicy,
   type AuthVerifier,
   type DecisionsConfig,
   type EngineDeps,
@@ -151,7 +151,7 @@ suite("decisions evaluator (integration)", () => {
     pool = made.pool;
     await migrateLatest(pool);
     evaluatorRepo = evaluatorRepoFromPool(pool);
-    const decisions = new EvaluatorDecisions({ baseUrl: stub.url, keyPolicy: parseDecisionsKeyPolicy(SERVER_ENV), env: SERVER_ENV });
+    const decisions = new EvaluatorDecisions({ baseUrl: stub.url, keyPolicy: parseJudgeKeyPolicy(SERVER_ENV), env: SERVER_ENV });
     const engine: EngineDeps = { evaluatorRepo, spanRepo: made.repo, judge: null, decisions, backfillMax: 500 };
     const evaluators = { repo: evaluatorRepo, engine, runJobs: new EvaluatorRunJobRegistry(), calibrations: calibrationRepoFromPool(pool) };
     app = createApp(made.repo, undefined, { verifier, requireCredential: true }, evaluators);
@@ -282,7 +282,7 @@ suite("decisions evaluator (integration)", () => {
       expect(r.status).toBe(400);
       bodies.push((await r.json()) as { code: string; message: string });
     }
-    expect(bodies.map((b) => b.code)).toEqual(Array(4).fill("DECISIONS_KEY_NOT_ALLOWED"));
+    expect(bodies.map((b) => b.code)).toEqual(Array(4).fill("JUDGE_KEY_NOT_ALLOWED"));
     // A set key and an unset one are refused in the same words: the answer says nothing of the env.
     expect(bodies[1]!.message.replace(UNLISTED_KEY_ENV, "X")).toBe(bodies[2]!.message.replace("LOOPTRACE_JUDGE_KEY_NOT_SET", "X"));
     expect(JSON.stringify(bodies)).not.toMatch(/not set|not-a-real/);
@@ -303,7 +303,7 @@ suite("decisions evaluator (integration)", () => {
     );
     const ended = await runToEnd(stored.id, ["tx"], "other");
     expect(ended.status).toBe("completed");
-    expect(JSON.stringify(ended.errorDetails)).toContain(`DECISIONS_KEY_NOT_ALLOWED: this workspace may not use the key env ${KEY_ENV}`);
+    expect(JSON.stringify(ended.errorDetails)).toContain(`JUDGE_KEY_NOT_ALLOWED: this workspace may not use the key env ${KEY_ENV}`);
     expect(stub.calls).toEqual([]);
     expect((await pool.query("SELECT 1 FROM span_evaluations WHERE workspace_id = 'ws-other' AND name = 'luna'")).rowCount).toBe(0);
   });

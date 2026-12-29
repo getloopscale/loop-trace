@@ -254,6 +254,7 @@ export async function createExperimentRunHandler(c: Context, deps: ExperimentApi
         })),
         variant: parsed.variant,
         evaluators,
+        workspaceId: ws,
       },
       { replay: chat, now: clock, judge: deps.judge, ...(deps.judges ? { judges: deps.judges } : {}) },
     );
