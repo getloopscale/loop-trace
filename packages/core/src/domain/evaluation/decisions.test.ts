@@ -29,7 +29,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const CHOICE_ANSWER = JSON.parse(readFileSync(join(here, "__fixtures__", "decisions-choice-answer.json"), "utf8")) as unknown;
 
 const KEY_ENV = "LOOPTRACE_JUDGE_KEY_OPENAI";
-const KEY = "sk-test-decisions-key-0123456789";
+const KEY = "not-a-real-openai-key";
 /** The key may be used by the workspace `ws` only. */
 const POLICY = parseDecisionsKeyPolicy({ [`${KEY_ENV}_WORKSPACES`]: "ws" });
 

@@ -29,7 +29,7 @@ const PG_URI = process.env["LOOPTRACE_PG_URI"];
 const suite = PG_URI ? describe : describe.skip;
 
 const KEY_ENV = "LOOPTRACE_JUDGE_KEY_OPENAI";
-const KEY = "sk-integration-decisions-0123456789";
+const KEY = "not-a-real-openai-key";
 
 const verifier: AuthVerifier = (() => {
   const scopes = ["observability:read", "observability:write", "observability:delete"];
@@ -45,7 +45,7 @@ const UNLISTED_KEY_ENV = "LOOPTRACE_JUDGE_KEY_UNLISTED";
 const SERVER_ENV = {
   [KEY_ENV]: KEY,
   [`${KEY_ENV}_WORKSPACES`]: "ws-dec",
-  [UNLISTED_KEY_ENV]: "sk-unlisted-0123456789",
+  [UNLISTED_KEY_ENV]: "not-a-real-unlisted-key",
 };
 
 interface DecisionCall {
@@ -270,7 +270,7 @@ suite("decisions evaluator (integration)", () => {
     expect(bodies.map((b) => b.code)).toEqual(Array(4).fill("DECISIONS_KEY_NOT_ALLOWED"));
     // A set key and an unset one are refused in the same words: the answer says nothing of the env.
     expect(bodies[1]!.message.replace(UNLISTED_KEY_ENV, "X")).toBe(bodies[2]!.message.replace("LOOPTRACE_JUDGE_KEY_NOT_SET", "X"));
-    expect(JSON.stringify(bodies)).not.toMatch(/not set|sk-/);
+    expect(JSON.stringify(bodies)).not.toMatch(/not set|not-a-real/);
     expect((await pool.query("SELECT 1 FROM evaluators WHERE kind = 'decisions'")).rowCount).toBe(0);
   });
 
