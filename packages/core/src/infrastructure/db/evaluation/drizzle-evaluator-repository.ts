@@ -121,6 +121,12 @@ export class DrizzleEvaluatorRepository implements EvaluatorRepository, MetricRe
           passLabel: values.passLabel,
           failLabel: values.failLabel,
           enabled: values.enabled,
+          // #109: a post of an existing name is the whole definition again, so the
+          // auto-eval fields are written too. An omitted one takes its schema default,
+          // as it would on a first creation.
+          autoEnabled: values.autoEnabled,
+          sampling: values.sampling,
+          filter: values.filter,
         },
       })
       .returning();
