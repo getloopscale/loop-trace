@@ -39,9 +39,6 @@ minimumReleaseAgeExclude:
   - "@getloopscale/*"
   # Ours too, published by the same pipeline, and unscoped on npm. Its dependencies still wait.
   - "loopzero-ui"
-  # Third party: loopzero-ui 0.17 needs this exact version. It completes the seven days on
-  # 2026-12-29 at 18:27 UTC; remove this line after that.
-  - "react-resizable-panels@4.28.0"
 # trustPolicy — refuse an update that DOWNGRADES a package's own security settings. Without it,
 # a malicious release can quietly turn off the protections a previous version had enabled.
 trustPolicy: no-downgrade
