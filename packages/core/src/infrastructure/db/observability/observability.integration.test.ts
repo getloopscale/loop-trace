@@ -183,6 +183,35 @@ suite("aggregateObservability (integration, M11)", () => {
     expect(claude.costUsd).toBeGreaterThan(0);
   });
 
+  it("test_cost_by_model_takes_the_cost_a_span_reported", async () => {
+    // #112: the rows read `traces.cost_usd`, where a reported `gen_ai.usage.cost` wins over the
+    // price table (#75). The cost tile must follow the same rule, also for a model the table
+    // does not price, and price the spans that reported nothing from their tokens.
+    await repo.save([
+      span({ spanId: "rep1", traceId: "t-rep1", model: "unpriced-model-x", inputTokens: 1000, outputTokens: 10, reportedCostUsd: 1.25 }),
+    ]);
+    await repo.save([
+      span({ spanId: "rep2", traceId: "t-rep2", model: "unpriced-model-x", inputTokens: 500, outputTokens: 5, reportedCostUsd: 0.5 }),
+    ]);
+    await repo.save([
+      span({ spanId: "est", traceId: "t-est", model: "claude-3-5-sonnet", inputTokens: 1000, outputTokens: 500 }),
+    ]);
+    await repo.save([
+      span({ spanId: "mix", traceId: "t-mix", model: "claude-3-5-sonnet", inputTokens: 1_000_000, outputTokens: 0, reportedCostUsd: 2 }),
+    ]);
+    const obs = await repo.aggregateObservability("24h");
+    const sum = (model: string, field: "costUsd" | "totalTokens") =>
+      obs.tokensByModel.filter((m) => m.model === model).reduce((a, m) => a + m[field], 0);
+    expect(sum("unpriced-model-x", "costUsd")).toBeCloseTo(1.75, 3);
+    expect(sum("unpriced-model-x", "totalTokens")).toBe(1515);
+    // claude-3-5-sonnet: 0.0105 estimated (1000·3/1e6 + 500·15/1e6) + 2 reported, never the
+    // $3 the reported span's tokens would price at. The series rounds a bucket to 3 decimals.
+    expect(sum("claude-3-5-sonnet", "costUsd")).toBeCloseTo(2.0105, 2);
+    expect(sum("claude-3-5-sonnet", "totalTokens")).toBe(1_001_500);
+    // One row per model and bucket, as before.
+    expect(new Set(obs.tokensByModel.map((m) => `${m.periodStart}|${m.model}`)).size).toBe(obs.tokensByModel.length);
+  });
+
   it("test_aggregate_observability_tokens_by_model_excludes_null_model", async () => {
     await repo.save([span({ spanId: "tool", traceId: "t-only-tool", toolName: "search" })]);
     const obs = await repo.aggregateObservability("24h");

@@ -52,6 +52,8 @@ export const tokensByModelRowSchema = z.object({
   // M52 / looptrace#71 Finding 1 — cache tokens are billable and must feed the cost trend.
   cacheReadTokens: z.number().optional(),
   cacheCreationTokens: z.number().optional(),
+  // #112: the cost the row's spans reported, null for the row of spans that reported none.
+  reportedCostUsd: z.number().nullable(),
 });
 /** M100 (B-L1) — the raw agents-catalog row. */
 export const agentRowSchema = z.object({
@@ -309,9 +311,12 @@ export async function aggregateObservability(
   // Tokens per (model, bucket) from spans (model lives on spans). EC-4: model
   // must be present. The range scan is index-backed by spans_ingested_at_idx (D4);
   // the GROUP BY model + non-selective IS NOT NULL are not served by spans_model_idx.
+  // #112: split by whether the spans reported a cost, as the trace cost recompute does, so the
+  // shaping can let a reported cost win over the price table.
   const modelRes = await db.execute(sql`
     SELECT date_trunc(${trunc}, ingested_at) AS bucket,
            model,
+           sum(reported_cost_usd)::double precision AS "reportedCostUsd",
            coalesce(sum(input_tokens), 0)::double precision AS "inputTokens",
            coalesce(sum(output_tokens), 0)::double precision AS "outputTokens",
            coalesce(sum(cache_read_tokens), 0)::double precision AS "cacheReadTokens",
@@ -319,7 +324,7 @@ export async function aggregateObservability(
     FROM spans
     WHERE ingested_at >= now() - ${sql.raw(`interval '${interval}'`)}
       AND model IS NOT NULL AND workspace_id = ${workspaceId}
-    GROUP BY bucket, model
+    GROUP BY bucket, model, (reported_cost_usd IS NOT NULL)
     ORDER BY bucket ASC
   `);
 
@@ -332,7 +337,9 @@ export async function aggregateObservability(
       p95: r.p95 ?? 0,
       p99: r.p99 ?? 0,
     })),
-    tokensByModel: rowsAs(modelRes, tokensByModelRowSchema, "observability.tokensByModel"),
+    tokensByModel: rowsAs(modelRes, tokensByModelRowSchema, "observability.tokensByModel").map(
+      ({ reportedCostUsd, ...r }) => (reportedCostUsd === null ? r : { ...r, reportedCostUsd }),
+    ),
   };
   return shapeObservability(raw, range, priceTable);
 }

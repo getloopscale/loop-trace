@@ -211,6 +211,72 @@ suite("listTraces filter/sort (integration, M9)", () => {
     expect(traces[0]?.traceId).toBe("t-slow2"); // skew clamped to 0, never leads
   });
 
+  it("test_trace_bounds_are_the_root_span_not_a_later_evaluation_span", async () => {
+    // #111: a producer adds an evaluation span to a finished trace days later (a verdict, a
+    // ground-truth label), timed when it was written. The trace still lasted as long as its root.
+    await repo.save([
+      span({
+        spanId: "root",
+        traceId: "t-evaluated",
+        startTimeUnixNano: "1700000000000000000",
+        endTimeUnixNano: "1700000194000000000",
+      }),
+      span({
+        spanId: "step",
+        traceId: "t-evaluated",
+        parentSpanId: "root",
+        startTimeUnixNano: "1700000001000000000",
+        endTimeUnixNano: "1700000002000000000",
+      }),
+    ]);
+    await repo.save([
+      span({
+        spanId: "verdict",
+        traceId: "t-evaluated",
+        parentSpanId: "root",
+        startTimeUnixNano: "1700500000000000000",
+        endTimeUnixNano: "1700500000000000000",
+      }),
+    ]);
+    const { traces } = await repo.listTraces({});
+    const item = traces.find((t) => t.traceId === "t-evaluated")!;
+    expect(item.startTimeUnixNano).toBe("1700000000000000000");
+    expect(item.endTimeUnixNano).toBe("1700000194000000000");
+    expect(item.durationMs).toBe(194_000);
+  });
+
+  it("test_trace_bounds_before_the_root_arrives_cover_every_span", async () => {
+    // Exporters send children first: until the root is stored, the trace spans its children.
+    await repo.save([
+      span({
+        spanId: "child-a",
+        traceId: "t-rootless",
+        parentSpanId: "root-later",
+        startTimeUnixNano: "1700000001000000000",
+        endTimeUnixNano: "1700000002000000000",
+      }),
+      span({
+        spanId: "child-b",
+        traceId: "t-rootless",
+        parentSpanId: "root-later",
+        startTimeUnixNano: "1700000003000000000",
+        endTimeUnixNano: "1700000005000000000",
+      }),
+    ]);
+    const { traces } = await repo.listTraces({});
+    expect(traces.find((t) => t.traceId === "t-rootless")?.durationMs).toBe(4_000);
+  });
+
+  it("test_trace_bounds_with_several_roots_span_all_roots", async () => {
+    await repo.save([
+      span({ spanId: "r1", traceId: "t-two-roots", startTimeUnixNano: "1700000000000000000", endTimeUnixNano: "1700000001000000000" }),
+      span({ spanId: "r2", traceId: "t-two-roots", startTimeUnixNano: "1700000002000000000", endTimeUnixNano: "1700000003000000000" }),
+      span({ spanId: "late", traceId: "t-two-roots", parentSpanId: "r1", startTimeUnixNano: "1700000900000000000", endTimeUnixNano: "1700000900000000000" }),
+    ]);
+    const { traces } = await repo.listTraces({});
+    expect(traces.find((t) => t.traceId === "t-two-roots")?.durationMs).toBe(3_000);
+  });
+
   it("test_list_traces_sorts_by_latency_asc_inverts_order", async () => {
     // F-test-3: dir=asc must reverse the order (fast before slow).
     await repo.save([

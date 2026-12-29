@@ -15,7 +15,7 @@ import type { ListTracesOptions, TraceListResponse } from "../../../domain/obser
 import type { TraceCost } from "../../../domain/observability/cost.js";
 import type { TraceTreeNode } from "../../../domain/observability/span-repository.js";
 import { spans, traces, traceTags, spanEvaluations } from "../schema.js";
-import { spanClauseSql, toRow, fromRow, traceRowToItem } from "../repo-shared.js";
+import { spanClauseSql, toRow, fromRow, traceRowToItem, TRACE_START_SQL, TRACE_END_SQL } from "../repo-shared.js";
 
 export async function save(
   db: NodePgDatabase,
@@ -110,8 +110,10 @@ export async function save(
           ${workspaceId},
           max(session_id),
           (array_agg(name ORDER BY (parent_span_id IS NOT NULL), start_time_unix_nano::numeric))[1],
-          min(start_time_unix_nano::numeric)::text,
-          max(end_time_unix_nano::numeric)::text,
+          -- #111: a trace lasts as long as its root spans. A span added later (an evaluation
+          -- timed when it was written) must not stretch it. Until a root is stored, every span counts.
+          ${sql.raw(TRACE_START_SQL)},
+          ${sql.raw(TRACE_END_SQL)},
           -- looptrace#136: aqui o teto é a COLUNA (traces.input_tokens é integer), não o cast —
           -- removê-lo não corrigiria nada, e a correção real seria migrar o tipo numa tabela quente.
           -- A exposição também é outra: isto soma os spans de UM trace, e o maior trace medido no
