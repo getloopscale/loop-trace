@@ -22,6 +22,7 @@ import {
   type EngineDeps,
   type RateLimiter,
   type CalibrationRepository,
+  type EvaluationRepository,
   type JudgeEndpoint,
   ABSTAIN_LABEL,
   DECISIONS_KEY_NOT_ALLOWED,
@@ -82,6 +83,8 @@ export interface EvaluatorApiDeps {
   webhookTargets?: WebhookTargetPolicy;
   /** Stored calibration runs (#74). Absent: the calibration routes answer 503. */
   calibrations?: CalibrationRepository;
+  /** The verdicts an evaluator recorded (#105). Absent: the evaluations route answers 503. */
+  evaluations?: EvaluationRepository;
 }
 
 /** The webhook policy of the process: the system DNS and `LOOPTRACE_WEBHOOK_ALLOWED_HOSTS`. */

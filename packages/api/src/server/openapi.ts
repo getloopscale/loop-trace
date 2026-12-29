@@ -40,6 +40,7 @@ import {
   calibrationRequestSchema,
   evaluatorSchema,
   calibrationsListResponseSchema,
+  evaluationsListResponseSchema,
   monitorRecordSchema,
   createdMonitorRecordSchema,
   monitorDeliveriesResponseSchema,
@@ -112,6 +113,7 @@ function namedSchemas(): Record<string, z.ZodTypeAny> {
     RunResultResponse: runResultResponseSchema,
     CalibrationRecord: calibrationRecordSchema,
     CalibrationsListResponse: calibrationsListResponseSchema,
+    EvaluationsListResponse: evaluationsListResponseSchema,
     ExperimentRun: experimentRunSchema,
     ExperimentRunsListResponse: experimentRunsListResponseSchema,
     ExperimentCompareResponse: experimentCompareResponseSchema,
@@ -179,6 +181,7 @@ const RESPONSE_FOR_ROUTE: Record<string, string> = {
   "GET /v1/guards/:id/deliveries": "MonitorDeliveriesResponse",
   "POST /v1/evaluators/:id/calibrations": "CalibrationRecord",
   "GET /v1/evaluators/:id/calibrations": "CalibrationsListResponse",
+  "GET /v1/evaluators/:id/evaluations": "EvaluationsListResponse",
   "GET /v1/guards": "GuardsListResponse",
   "POST /v1/experiment-runs": "ExperimentRun",
   "GET /v1/experiment-runs": "ExperimentRunsListResponse",
@@ -214,6 +217,18 @@ const REQUEST_FOR_ROUTE: Record<string, string> = {
 
 /** Query parameters a route reads, beyond its path parameters. */
 const QUERY_FOR_ROUTE: Record<string, Array<{ name: string; required: boolean; type: "string" | "number"; description: string }>> = {
+  "GET /v1/evaluators/:id/evaluations": [
+    {
+      name: "from",
+      required: true,
+      type: "string",
+      description: "Start of the period over the time each verdict was written (ISO 8601, inclusive).",
+    },
+    { name: "to", required: true, type: "string", description: "End of the period (ISO 8601, exclusive)." },
+    { name: "label", required: false, type: "string", description: "Only verdicts with this label." },
+    { name: "cursor", required: false, type: "string", description: "The nextCursor of the previous page." },
+    { name: "limit", required: false, type: "number", description: "Verdicts per page, 1 to 500 (100 by default)." },
+  ],
   "GET /v1/experiment-runs/paired-comparison": [
     { name: "baseline", required: true, type: "string", description: "The baseline run id." },
     { name: "candidate", required: true, type: "string", description: "The candidate run id." },

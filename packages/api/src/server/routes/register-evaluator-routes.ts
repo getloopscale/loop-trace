@@ -24,6 +24,7 @@ import {
   monitorDeliveriesHandler,
 } from "../handlers/evaluators.js";
 import { createCalibrationHandler, listCalibrationsHandler } from "../handlers/calibrations.js";
+import { listEvaluationsHandler } from "../handlers/evaluations.js";
 // M118 (D1) — pre-parse bodyLimit 413 caps on every buffering write route (reuse each route's cap).
 import { bodyLimit413, EVALUATOR_MAX_BYTES } from "../body-caps.js";
 
@@ -40,6 +41,8 @@ export function registerEvaluatorRoutes(app: Hono, evaluators?: EvaluatorApiDeps
     // #74 — calibrate an evaluator against ground truth (a write: it stores the run) and list its runs.
     app.post("/v1/evaluators/:id/calibrations", bodyLimit413(EVALUATOR_MAX_BYTES), requireScopeOnPrincipal("observability:write"), (c) => createCalibrationHandler(c, ev));
     app.get("/v1/evaluators/:id/calibrations", requireScopeOnPrincipal("observability:read"), (c) => listCalibrationsHandler(c, ev));
+    // #105 — the verdicts the evaluator recorded, by period and label, keyset paged.
+    app.get("/v1/evaluators/:id/evaluations", requireScopeOnPrincipal("observability:read"), (c) => listEvaluationsHandler(c, ev));
     // M133 — poll an async evaluator-run job's status/progress (read scope; the run itself is write).
     app.get("/v1/evaluator-run-jobs/:id", requireScopeOnPrincipal("observability:read"), (c) => getEvaluatorRunJobHandler(c, ev));
     // M136 — /v1/monitors is canonical. "Guard" promised request-path enforcement looptrace does

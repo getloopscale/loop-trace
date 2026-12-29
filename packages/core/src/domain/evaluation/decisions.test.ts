@@ -352,6 +352,7 @@ describe("running a decisions evaluator", () => {
           explanation: "probabilities: released 0.910, sent_back 0.090; confidence 0.800",
           costUsd: expect.closeTo(0.0000274, 15),
           promptHash: decisionsPromptHash(config()),
+          judgeModel: "gpt-6-luna",
         },
       },
     ]);

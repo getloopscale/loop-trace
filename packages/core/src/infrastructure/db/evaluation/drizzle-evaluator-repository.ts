@@ -361,6 +361,7 @@ export class DrizzleEvaluatorRepository implements EvaluatorRepository, MetricRe
         explanation: verdict.explanation ?? null,
         promptHash: verdict.promptHash ?? null,
         costUsd: verdict.costUsd ?? null,
+        judgeModel: verdict.judgeModel ?? null,
       })
       .onConflictDoUpdate({
         target: [
@@ -374,6 +375,7 @@ export class DrizzleEvaluatorRepository implements EvaluatorRepository, MetricRe
           explanation: verdict.explanation ?? null,
           promptHash: verdict.promptHash ?? null,
           costUsd: verdict.costUsd ?? null,
+          judgeModel: verdict.judgeModel ?? null,
           // A verdict written again is a new evaluation: rate monitors and webhooks read this.
           evaluatedAt: sql`now()`,
         },

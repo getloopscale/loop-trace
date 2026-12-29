@@ -141,6 +141,16 @@ export const LOOPFACTORY_ROUTES = {
       ],
     },
   },
+  /** Called with `from`, `to`, `label` and `cursor` (#105); LoopFactory groups a judge's failures from it. */
+  evaluations: {
+    method: "GET",
+    path: "/evaluators/{id}/evaluations",
+    reads: {
+      component: "EvaluationsListResponse",
+      at: ["evaluations"],
+      fields: ["traceId", "spanId", "label", "score", "explanation", "judgeModel", "promptHash", "costUsd", "evaluatedAt"],
+    },
+  },
   createMonitor: {
     method: "POST",
     path: "/monitors",
