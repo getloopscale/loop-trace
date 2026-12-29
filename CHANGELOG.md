@@ -7,6 +7,12 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Evaluators of `kind: "decisions"` ask OpenAI's Decisions API (`POST /v1/decisions`) one choice question about each span, and get calibrated probabilities back instead of a free text verdict. The config holds the question's `instructions`, its `choices` (2 to 255, each a `value` and an optional `description`), the `passChoice`, the span fields the question reads (`inputFields`: `input`, `output` and `tool_calls`, by default the first two), an optional `abstainBand` (`{min, max}` within 0 to 1) and `apiKeyEnv`, the name of a `LOOPTRACE_JUDGE_KEY_<NAME>` env var that holds the OpenAI key. The key is never stored, returned or logged, and an error names only the status and the error code of a refused call. The verdict's label is the chosen value, its score the probability of the pass choice, and its explanation lists the probabilities and the confidence. A refusal, or a pass probability inside the band, gets the `abstain` label and no score. The model defaults to `gpt-6-luna`. The server reaches the API at `LOOPTRACE_DECISIONS_BASE_URL` (set it to `https://api.openai.com/v1`); with it unset, creating such an evaluator answers 400 `DECISIONS_NOT_ENABLED`. A calibration records the model and a hash of the question, and by default counts the pass choice as pass and every other choice as fail. Experiment runs do not score with these evaluators yet.
+- `span_evaluations.cost_usd` (migration 0046) records what the call behind a verdict cost. A `decisions` verdict stores its input tokens at US$0.10 per million, the price on 2026-12-29, which counts cached tokens at the full input price.
+- `openapi.json` documents the body of `POST /v1/evaluators` as `EvaluatorCreateBody`, every kind with its config.
+
 ## [0.72.1] - 2026-12-28
 
 ### Fixed

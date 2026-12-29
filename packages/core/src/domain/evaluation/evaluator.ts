@@ -5,6 +5,7 @@
  *  - `rule` — a deterministic predicate reusing the M30 span-query DSL (no new DSL, D3).
  *  - `llm_judge` — a configurable OpenAI-compatible judge (see `llm-judge.ts`, D4).
  *  - `metric` — a named metric of the built-in catalog (see `metric-catalog.ts`, #77).
+ *  - `decisions`: a choice question for OpenAI's Decisions API (see `decisions.ts`).
  *
  * This module owns the PURE pieces (types, schemas, `evaluateRule`, `evaluateMonitor`,
  * `validatePredicate`); the run engine (`evaluator-engine.ts`) and the judge client
@@ -13,6 +14,7 @@
  */
 import { z } from "zod";
 
+import { decisionsConfigSchema } from "./decisions-config.js";
 import { judgeEndpointSchema } from "./judge-endpoint-schema.js";
 import { metricConfigSchema } from "./metric-catalog.js";
 import { parseSpanQuery, type SpanClause } from "../observability/span-query.js";
@@ -23,8 +25,11 @@ import { ABSTAIN_LABEL, type JudgeClient, type Verdict } from "./verdict.js";
 
 export { ABSTAIN_LABEL, type JudgeClient, type Verdict };
 
-/** The evaluator seam (grill Q1). `metric` names a metric of the built-in catalog (#77). */
-export const EVALUATOR_KINDS = ["rule", "llm_judge", "metric"] as const;
+/**
+ * The evaluator seam (grill Q1). `metric` names a metric of the built-in catalog (#77); `decisions`
+ * asks OpenAI's Decisions API a choice question about the span.
+ */
+export const EVALUATOR_KINDS = ["rule", "llm_judge", "metric", "decisions"] as const;
 export type EvaluatorKind = (typeof EVALUATOR_KINDS)[number];
 
 /** Monitor threshold operators (grill Q4). */
@@ -78,6 +83,7 @@ export const evaluatorSchema = z
       z.object({ kind: z.literal("rule"), config: ruleConfigSchema }),
       z.object({ kind: z.literal("llm_judge"), config: judgeConfigSchema }),
       z.object({ kind: z.literal("metric"), config: metricConfigSchema }),
+      z.object({ kind: z.literal("decisions"), config: decisionsConfigSchema }),
     ]),
   );
 

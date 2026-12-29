@@ -58,7 +58,7 @@ const evaluatorUpdateSchema = z
     sampling: z.number().min(0).max(1).optional(),
     filter: z.array(z.unknown()).optional(),
     // Spelled out, not EVALUATOR_KINDS, for the same reason as ABSTAIN_LABEL above.
-    kind: z.enum(["rule", "llm_judge", "metric"]).optional(),
+    kind: z.enum(["rule", "llm_judge", "metric", "decisions"]).optional(),
     config: z.record(z.string(), z.unknown()).optional(),
   })
   .strict();
@@ -99,6 +99,11 @@ function endpointRefusal(config: unknown, deps: EvaluatorApiDeps): string | null
   return deps.engine.judges.refusal(endpoint);
 }
 
+/** Why a decisions evaluator may not be saved, or null. It would fail on every run without the API. */
+function decisionsRefusal(deps: EvaluatorApiDeps): string | null {
+  return deps.engine.decisions === undefined ? "decisions evaluators are not enabled on this server" : null;
+}
+
 async function readJson(c: Context): Promise<unknown | null> {
   try {
     return await c.req.json();
@@ -133,6 +138,10 @@ export async function createEvaluatorHandler(c: Context, deps: EvaluatorApiDeps)
   if (ev.kind === "llm_judge" || ev.kind === "metric") {
     const refused = endpointRefusal(ev.config, deps);
     if (refused !== null) return c.json(apiError("JUDGE_ENDPOINT_NOT_ALLOWED", refused), 400);
+  }
+  if (ev.kind === "decisions") {
+    const refused = decisionsRefusal(deps);
+    if (refused !== null) return c.json(apiError("DECISIONS_NOT_ENABLED", refused), 400);
   }
   const rec = await deps.repo.createEvaluator(ev, getPrincipal(c).workspaceId);
   evaluatorsCreated.add(1); // observable: evaluator-definition curation volume (pillar c)
@@ -180,6 +189,10 @@ export async function updateEvaluatorHandler(c: Context, deps: EvaluatorApiDeps)
     if (updates.kind === "llm_judge" || updates.kind === "metric") {
       const refused = endpointRefusal(updates.config, deps);
       if (refused !== null) return c.json(apiError("JUDGE_ENDPOINT_NOT_ALLOWED", refused), 400);
+    }
+    if (updates.kind === "decisions") {
+      const refused = decisionsRefusal(deps);
+      if (refused !== null) return c.json(apiError("DECISIONS_NOT_ENABLED", refused), 400);
     }
     // Store the config as the schema reads it: a metric's version is filled in there (#77).
     updates.config = full.data.config as Record<string, unknown>;

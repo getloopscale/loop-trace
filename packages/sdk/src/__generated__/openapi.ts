@@ -3539,6 +3539,34 @@ export interface components {
                     temperature?: number;
                 };
             };
+        } | {
+            id: string;
+            createdAt: string;
+            name: string;
+            target: string;
+            enabled: boolean;
+            passLabel?: string;
+            failLabel?: string;
+            autoEnabled?: boolean;
+            sampling?: number;
+            filter?: unknown[];
+            /** @enum {string} */
+            kind: "decisions";
+            config: {
+                model: string;
+                instructions: string;
+                choices: {
+                    value: string;
+                    description?: string;
+                }[];
+                passChoice: string;
+                inputFields: ("input" | "output" | "tool_calls")[];
+                abstainBand?: {
+                    min: number;
+                    max: number;
+                };
+                apiKeyEnv: string;
+            };
         };
         EvaluatorsListResponse: {
             evaluators: ({
@@ -3605,6 +3633,34 @@ export interface components {
                         apiKeyEnv?: string;
                         temperature?: number;
                     };
+                };
+            } | {
+                id: string;
+                createdAt: string;
+                name: string;
+                target: string;
+                enabled: boolean;
+                passLabel?: string;
+                failLabel?: string;
+                autoEnabled?: boolean;
+                sampling?: number;
+                filter?: unknown[];
+                /** @enum {string} */
+                kind: "decisions";
+                config: {
+                    model: string;
+                    instructions: string;
+                    choices: {
+                        value: string;
+                        description?: string;
+                    }[];
+                    passChoice: string;
+                    inputFields: ("input" | "output" | "tool_calls")[];
+                    abstainBand?: {
+                        min: number;
+                        max: number;
+                    };
+                    apiKeyEnv: string;
                 };
             })[];
         };
@@ -4187,6 +4243,83 @@ export interface components {
              */
             truthResolution: "single" | "latest" | "worst";
         };
+        EvaluatorCreateBody: {
+            name: string;
+            /** @default  */
+            target: string;
+            passLabel?: string;
+            failLabel?: string;
+            /** @default true */
+            enabled: boolean;
+            /** @default false */
+            autoEnabled: boolean;
+            /** @default 1 */
+            sampling: number;
+            /** @default [] */
+            filter: unknown[];
+        } & ({
+            /** @enum {string} */
+            kind: "rule";
+            config: {
+                predicate: string;
+            };
+        } | {
+            /** @enum {string} */
+            kind: "llm_judge";
+            config: {
+                prompt: string;
+                model: string;
+                endpoint?: {
+                    /** Format: uri */
+                    baseUrl: string;
+                    apiKeyEnv?: string;
+                    temperature?: number;
+                };
+            };
+        } | {
+            /** @enum {string} */
+            kind: "metric";
+            config: {
+                /** @enum {string} */
+                metric: "tool_call_accuracy" | "tool_call_f1" | "agent_goal_accuracy" | "faithfulness" | "context_precision" | "context_recall" | "response_relevancy" | "exact_match" | "rouge_l" | "bleu" | "chrf";
+                version?: number;
+                threshold?: number;
+                /** Format: uuid */
+                datasetId?: string;
+                model?: string;
+                endpoint?: {
+                    /** Format: uri */
+                    baseUrl: string;
+                    apiKeyEnv?: string;
+                    temperature?: number;
+                };
+            };
+        } | {
+            /** @enum {string} */
+            kind: "decisions";
+            config: {
+                /** @default gpt-6-luna */
+                model: string;
+                instructions: string;
+                choices: {
+                    value: string;
+                    description?: string;
+                }[];
+                passChoice: string;
+                /**
+                 * @default [
+                 *       "input",
+                 *       "output"
+                 *     ]
+                 */
+                inputFields: ("input" | "output" | "tool_calls")[];
+                abstainBand?: {
+                    min: number;
+                    max: number;
+                };
+                apiKeyEnv: string;
+            };
+        });
         SyntheticCasesRequestBody: {
             /** @description The split the items go to. `fixed` is refused with SPLIT_NOT_ALLOWED. */
             split: string;

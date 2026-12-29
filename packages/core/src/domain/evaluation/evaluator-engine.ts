@@ -16,6 +16,7 @@ import {
 import type { EvaluatorRecord, EvaluatorRepository } from "./evaluator-repository.js";
 import type { JudgeClient } from "./llm-judge.js";
 import { JudgeError } from "./llm-judge.js";
+import { scoreDecision, type EvaluatorDecisions } from "./decisions.js";
 import { resolveJudge, type EvaluatorJudges } from "./judge-endpoint.js";
 import { DEFAULT_METRIC_THRESHOLD, evaluateMetric, metricDefinition, readsReference, type MetricOutcome } from "./metric-catalog.js";
 import { metricInputs } from "./metric-inputs.js";
@@ -39,6 +40,11 @@ export interface EngineDeps {
    * closed per span with the reason, and the others score as usual.
    */
   references?: MetricReferenceSource;
+  /**
+   * The Decisions API clients of `decisions` evaluators. Absent: the server has no Decisions API
+   * configured, and such an evaluator fails closed per span with the reason.
+   */
+  decisions?: EvaluatorDecisions;
   /** Per-backfill trace cap (D7). */
   backfillMax: number;
 }
@@ -178,12 +184,16 @@ export async function runEvaluator(
   result.total = targets.length;
 
   // Phase B — score with bounded concurrency (rule = serial/CPU; llm_judge = pooled I/O).
-  const calls = ev.kind === "llm_judge" || (ev.kind === "metric" && metricDefinition(ev.config.metric)?.method === "llm");
+  const calls =
+    ev.kind === "llm_judge" ||
+    ev.kind === "decisions" ||
+    (ev.kind === "metric" && metricDefinition(ev.config.metric)?.method === "llm");
   const concurrency = calls ? hooks.concurrency ?? RUN_CONCURRENCY : 1;
   await mapPool(targets, concurrency, async ({ span, hasChildren, node }) => {
-    if (ev.kind === "metric") {
+    if (ev.kind === "metric" || ev.kind === "decisions") {
       // A failed reference read is that span's error, like a judge failure: the run goes on.
-      const outcome = await scoreMetric(ev, node, workspaceId, deps).catch(
+      const score = ev.kind === "metric" ? scoreMetric(ev, node, workspaceId, deps) : scoreDecision(ev.config, node, deps.decisions);
+      const outcome = await score.catch(
         (err: unknown): MetricOutcome => ({ kind: "error", reason: err instanceof Error ? err.message : String(err) }),
       );
       if (outcome.kind === "verdict") {

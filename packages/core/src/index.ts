@@ -176,6 +176,12 @@ export {
   type TruthResolution,
 } from "./domain/evaluation/calibration.js";
 export {
+  EvaluatorDecisions,
+  decisionsPromptHash,
+  parseDecisionsServerConfig,
+  type DecisionsConfig,
+} from "./domain/evaluation/decisions.js";
+export {
   EvaluatorJudges,
   parseJudgeEndpointPolicy,
   type JudgeEndpoint,

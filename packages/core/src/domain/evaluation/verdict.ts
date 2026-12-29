@@ -17,6 +17,8 @@ export interface Verdict {
   explanation?: string;
   /** `sha256:<hex>` of the prompt the judge was given, on a verdict a judge wrote (#77). */
   promptHash?: string;
+  /** What the call that produced the verdict cost, in USD, when the provider reported its usage. */
+  costUsd?: number;
 }
 
 /** The seam the engine depends on (DIP — real impl or a test stub). */

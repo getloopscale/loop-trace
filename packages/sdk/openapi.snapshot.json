@@ -4601,6 +4601,134 @@
               "config"
             ],
             "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string",
+                "pattern": "^[a-z0-9_-]{1,64}$"
+              },
+              "target": {
+                "type": "string"
+              },
+              "enabled": {
+                "type": "boolean"
+              },
+              "passLabel": {
+                "type": "string"
+              },
+              "failLabel": {
+                "type": "string"
+              },
+              "autoEnabled": {
+                "type": "boolean"
+              },
+              "sampling": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "filter": {
+                "type": "array",
+                "items": {
+                  "nullable": true
+                }
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "decisions"
+                ]
+              },
+              "config": {
+                "type": "object",
+                "properties": {
+                  "model": {
+                    "type": "string"
+                  },
+                  "instructions": {
+                    "type": "string"
+                  },
+                  "choices": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "value": {
+                          "type": "string"
+                        },
+                        "description": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "value"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "passChoice": {
+                    "type": "string"
+                  },
+                  "inputFields": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "input",
+                        "output",
+                        "tool_calls"
+                      ]
+                    }
+                  },
+                  "abstainBand": {
+                    "type": "object",
+                    "properties": {
+                      "min": {
+                        "type": "number"
+                      },
+                      "max": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "min",
+                      "max"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "apiKeyEnv": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "model",
+                  "instructions",
+                  "choices",
+                  "passChoice",
+                  "inputFields",
+                  "apiKeyEnv"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "id",
+              "createdAt",
+              "name",
+              "target",
+              "enabled",
+              "kind",
+              "config"
+            ],
+            "additionalProperties": false
           }
         ]
       },
@@ -4872,6 +5000,134 @@
                       "required": [
                         "metric",
                         "version"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "createdAt",
+                    "name",
+                    "target",
+                    "enabled",
+                    "kind",
+                    "config"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9_-]{1,64}$"
+                    },
+                    "target": {
+                      "type": "string"
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "passLabel": {
+                      "type": "string"
+                    },
+                    "failLabel": {
+                      "type": "string"
+                    },
+                    "autoEnabled": {
+                      "type": "boolean"
+                    },
+                    "sampling": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1
+                    },
+                    "filter": {
+                      "type": "array",
+                      "items": {
+                        "nullable": true
+                      }
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "decisions"
+                      ]
+                    },
+                    "config": {
+                      "type": "object",
+                      "properties": {
+                        "model": {
+                          "type": "string"
+                        },
+                        "instructions": {
+                          "type": "string"
+                        },
+                        "choices": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "value": {
+                                "type": "string"
+                              },
+                              "description": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "passChoice": {
+                          "type": "string"
+                        },
+                        "inputFields": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "input",
+                              "output",
+                              "tool_calls"
+                            ]
+                          }
+                        },
+                        "abstainBand": {
+                          "type": "object",
+                          "properties": {
+                            "min": {
+                              "type": "number"
+                            },
+                            "max": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "min",
+                            "max"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "apiKeyEnv": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "model",
+                        "instructions",
+                        "choices",
+                        "passChoice",
+                        "inputFields",
+                        "apiKeyEnv"
                       ],
                       "additionalProperties": false
                     }
@@ -7415,6 +7671,326 @@
           "mapping"
         ],
         "additionalProperties": false
+      },
+      "EvaluatorCreateBody": {
+        "allOf": [
+          {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[a-z0-9_-]{1,64}$"
+              },
+              "target": {
+                "type": "string",
+                "default": ""
+              },
+              "passLabel": {
+                "type": "string"
+              },
+              "failLabel": {
+                "type": "string"
+              },
+              "enabled": {
+                "type": "boolean",
+                "default": true
+              },
+              "autoEnabled": {
+                "type": "boolean",
+                "default": false
+              },
+              "sampling": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "default": 1
+              },
+              "filter": {
+                "type": "array",
+                "items": {
+                  "nullable": true
+                },
+                "default": []
+              }
+            },
+            "required": [
+              "name"
+            ]
+          },
+          {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "rule"
+                    ]
+                  },
+                  "config": {
+                    "type": "object",
+                    "properties": {
+                      "predicate": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "predicate"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "kind",
+                  "config"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "llm_judge"
+                    ]
+                  },
+                  "config": {
+                    "type": "object",
+                    "properties": {
+                      "prompt": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "model": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "endpoint": {
+                        "type": "object",
+                        "properties": {
+                          "baseUrl": {
+                            "type": "string",
+                            "maxLength": 2048,
+                            "format": "uri"
+                          },
+                          "apiKeyEnv": {
+                            "type": "string",
+                            "pattern": "^LOOPTRACE_JUDGE_KEY_[A-Z0-9_]{1,64}$"
+                          },
+                          "temperature": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 2
+                          }
+                        },
+                        "required": [
+                          "baseUrl"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "prompt",
+                      "model"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "kind",
+                  "config"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "metric"
+                    ]
+                  },
+                  "config": {
+                    "type": "object",
+                    "properties": {
+                      "metric": {
+                        "type": "string",
+                        "enum": [
+                          "tool_call_accuracy",
+                          "tool_call_f1",
+                          "agent_goal_accuracy",
+                          "faithfulness",
+                          "context_precision",
+                          "context_recall",
+                          "response_relevancy",
+                          "exact_match",
+                          "rouge_l",
+                          "bleu",
+                          "chrf"
+                        ]
+                      },
+                      "version": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "exclusiveMinimum": true
+                      },
+                      "threshold": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "datasetId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "model": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "endpoint": {
+                        "type": "object",
+                        "properties": {
+                          "baseUrl": {
+                            "type": "string",
+                            "maxLength": 2048,
+                            "format": "uri"
+                          },
+                          "apiKeyEnv": {
+                            "type": "string",
+                            "pattern": "^LOOPTRACE_JUDGE_KEY_[A-Z0-9_]{1,64}$"
+                          },
+                          "temperature": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 2
+                          }
+                        },
+                        "required": [
+                          "baseUrl"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "metric"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "kind",
+                  "config"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "decisions"
+                    ]
+                  },
+                  "config": {
+                    "type": "object",
+                    "properties": {
+                      "model": {
+                        "type": "string",
+                        "minLength": 1,
+                        "default": "gpt-6-luna"
+                      },
+                      "instructions": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 32768
+                      },
+                      "choices": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "value": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 256
+                            },
+                            "description": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 4096
+                            }
+                          },
+                          "required": [
+                            "value"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "minItems": 2,
+                        "maxItems": 255
+                      },
+                      "passChoice": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "inputFields": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "input",
+                            "output",
+                            "tool_calls"
+                          ]
+                        },
+                        "minItems": 1,
+                        "default": [
+                          "input",
+                          "output"
+                        ]
+                      },
+                      "abstainBand": {
+                        "type": "object",
+                        "properties": {
+                          "min": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          },
+                          "max": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 1
+                          }
+                        },
+                        "required": [
+                          "min",
+                          "max"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "apiKeyEnv": {
+                        "type": "string",
+                        "pattern": "^LOOPTRACE_JUDGE_KEY_[A-Z0-9_]{1,64}$"
+                      }
+                    },
+                    "required": [
+                      "instructions",
+                      "choices",
+                      "passChoice",
+                      "apiKeyEnv"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "kind",
+                  "config"
+                ]
+              }
+            ]
+          }
+        ]
       },
       "SyntheticCasesRequestBody": {
         "type": "object",
