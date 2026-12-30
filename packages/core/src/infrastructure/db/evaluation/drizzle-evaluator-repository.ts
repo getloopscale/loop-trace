@@ -21,7 +21,11 @@ import type {
   MonitorDeliveryRecord,
   MonitorRecord, MonitorBreachWindow } from "../../../domain/evaluation/evaluator-repository.js";
 import { generateWebhookSecret } from "../../../domain/evaluation/monitor-webhook.js";
+import { traceSatisfiesFilterSql } from "./monitor-filter-sql.js";
 import { datasetItems, evaluatorCalibrations, evaluators, monitors, monitorWebhookDeliveries, spanEvaluations } from "../schema.js";
+
+/** The monitor's filter over the verdict `se`, read from the joined monitor row `g` (#115). */
+const MONITOR_FILTER = traceSatisfiesFilterSql("g.filter");
 
 /** How many deliveries a monitor's history returns. */
 const DELIVERY_HISTORY_LIMIT = 100;
@@ -64,6 +68,7 @@ function toGuardRecord(row: MonitorRow): MonitorRecord {
     ...(row.labelValue != null ? { labelValue: row.labelValue } : {}),
     ...(row.windowSize != null ? { windowSize: row.windowSize } : {}),
     ...(row.rateThreshold != null ? { rateThreshold: row.rateThreshold } : {}),
+    filter: (row.filter ?? []) as MonitorRecord["filter"],
     // The secret is deliberately not read back: it leaves the server only in the create response.
     ...(row.webhookUrl != null ? { webhookUrl: row.webhookUrl } : {}),
   };
@@ -258,6 +263,7 @@ export class DrizzleEvaluatorRepository implements EvaluatorRepository, MetricRe
         operator: guard.operator,
         threshold: guard.threshold ?? null,
         labelValue: guard.labelValue ?? null,
+        filter: guard.filter ?? [],
         ...config,
         webhookArmedAt: webhookUrl === null ? null : sql`now()`,
       })
@@ -268,6 +274,7 @@ export class DrizzleEvaluatorRepository implements EvaluatorRepository, MetricRe
           monitors.operator,
           monitors.threshold,
           monitors.labelValue,
+          monitors.filter,
         ],
         set: {
           ...config,
@@ -439,7 +446,9 @@ export class DrizzleEvaluatorRepository implements EvaluatorRepository, MetricRe
       -- LEFT joins, deliberately: an INNER join makes a guard with no verdicts indistinguishable
       -- from a guard that does not exist, which is the whole distinction this method carries.
       LEFT JOIN evaluators e ON e.id = g.evaluator_id AND e.workspace_id = g.workspace_id
+      -- The monitor's filter is part of the join, not the WHERE, for the same reason.
       LEFT JOIN span_evaluations se ON se.name = e.name AND se.workspace_id = g.workspace_id
+        AND ${sql.raw(MONITOR_FILTER)}
       LEFT JOIN traces t ON t.trace_id = se.trace_id AND t.workspace_id = se.workspace_id
         AND t.updated_at >= now() - (${String(Math.max(0, Math.floor(windowSeconds)))} || ' seconds')::interval
       WHERE g.id = ${monitorId} AND g.workspace_id = ${workspaceId}
@@ -500,6 +509,7 @@ export class DrizzleEvaluatorRepository implements EvaluatorRepository, MetricRe
       JOIN evaluators e ON e.id = g.evaluator_id AND e.workspace_id = g.workspace_id
       JOIN span_evaluations se ON se.name = e.name AND se.workspace_id = g.workspace_id
       WHERE g.id = ${monitorId} AND g.workspace_id = ${workspaceId}
+        AND ${sql.raw(MONITOR_FILTER)}
         AND (
           CASE g.operator
             WHEN 'lt'  THEN se.score IS NOT NULL AND se.score <  g.threshold

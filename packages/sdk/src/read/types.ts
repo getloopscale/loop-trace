@@ -196,6 +196,13 @@ export interface EvaluatorUpdateBody {
 }
 /** The comparison a guard applies to an evaluator's verdict. */
 export type MonitorOperator = "lt" | "lte" | "gt" | "gte" | "eq" | "label_eq";
+/**
+ * One clause of a monitor filter: some span of the trace carries `attribute` with `value` (`eq`)
+ * or with one of the values (`anyOf`, 1 to 50 of them). Values compare as text.
+ */
+export type MonitorFilterClause =
+  | { attribute: string; op: "eq"; value: string }
+  | { attribute: string; op: "anyOf"; value: string[] };
 /** Create a flag-only guard over an evaluator's verdict. */
 export interface MonitorBody {
   evaluatorId: string;
@@ -207,6 +214,11 @@ export interface MonitorBody {
   /** With `rateThreshold`: breach when that share of the last `windowSize` evaluated traces breaches. */
   windowSize?: number;
   rateThreshold?: number;
+  /**
+   * Watch only the traces that satisfy every clause, e.g. one agent version:
+   * `[{ attribute: "agent.version", op: "eq", value: "v2" }]`. Omitted or empty watches every trace.
+   */
+  filter?: MonitorFilterClause[];
   /** Deliver each breach as a Standard Webhooks signed POST to this URL. */
   webhookUrl?: string;
   /** A `whsec_` secret to sign with; generated when omitted and returned only on create. */
@@ -218,6 +230,8 @@ export type MonitorRecord = MonitorBody & {
   createdAt: string;
   enabled: boolean;
   severity: "info" | "warning" | "critical";
+  /** The engine always emits it; `[]` for a monitor of every trace. */
+  filter: MonitorFilterClause[];
 };
 /** Options for {@link LoopTraceReadClient.runEvaluator} — scope the run to specific traces / a limit. */
 export interface RunEvaluatorBody {

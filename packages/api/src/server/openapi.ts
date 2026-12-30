@@ -39,6 +39,7 @@ import {
   calibrationRecordSchema,
   calibrationRequestSchema,
   evaluatorSchema,
+  monitorSchema,
   calibrationsListResponseSchema,
   evaluationsListResponseSchema,
   monitorRecordSchema,
@@ -126,6 +127,8 @@ function namedSchemas(): Record<string, z.ZodTypeAny> {
     CalibrationRequestBody: calibrationRequestSchema,
     // The create body of an evaluator, every kind with its config.
     EvaluatorCreateBody: evaluatorSchema,
+    // The create body of a monitor, with its span attribute filter (#115).
+    MonitorCreateBody: monitorSchema,
     // #78 — synthetic cases from traces: the job request and the job.
     SyntheticCasesRequestBody: syntheticCasesRequestSchema,
     SyntheticCaseJob: syntheticCaseJobResponseSchema,
@@ -208,6 +211,8 @@ const SUCCESS_STATUS_FOR_ROUTE: Record<string, { status: string; description: st
 /** Which named component a route takes as its JSON body (documented where the schema is the boundary's). */
 const REQUEST_FOR_ROUTE: Record<string, string> = {
   "POST /v1/evaluators": "EvaluatorCreateBody",
+  "POST /v1/monitors": "MonitorCreateBody",
+  "POST /v1/guards": "MonitorCreateBody",
   "POST /v1/datasets/:datasetId/items": "DatasetItemCreateBody",
   "POST /v1/experiment-runs": "ExperimentRunCreateBody",
   "POST /v1/experiment-runs/:runId/items": "ExternalItemResultsBody",

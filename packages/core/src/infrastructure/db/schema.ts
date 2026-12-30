@@ -717,14 +717,19 @@ export const monitors = pgTable(
     // is enqueued only on the move from `ok` to `breached`, keyed by the new count.
     alertState: text("alert_state").default("ok").notNull(),
     alertSeq: integer("alert_seq").default(0).notNull(),
+    // #115: the span attribute clauses a trace must satisfy for its verdicts to count
+    // (`monitorFilterClauseSchema`). `[]` watches every trace of the evaluator.
+    filter: jsonb("filter").default([]).notNull(),
   },
   (t) => [
     // M36 (review M36-EVAL-1): NULLS NOT DISTINCT — a numeric monitor has label_value
     // NULL (and a label_eq monitor has threshold NULL); under the PG default
     // (NULLS DISTINCT) two identical monitors never collide → the create upsert never
     // dedupes → duplicate rows. NULLS NOT DISTINCT makes the dedup actually fire.
+    // #115: the filter is part of the key, so the same guard over another agent version
+    // is another monitor.
     unique("monitors_workspace_id_dedup_uq")
-      .on(t.workspaceId, t.evaluatorId, t.operator, t.threshold, t.labelValue)
+      .on(t.workspaceId, t.evaluatorId, t.operator, t.threshold, t.labelValue, t.filter)
       .nullsNotDistinct(),
     index("monitors_workspace_id_idx").on(t.workspaceId),
     index("monitors_evaluator_id_idx").on(t.evaluatorId),

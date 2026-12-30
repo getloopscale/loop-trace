@@ -5204,6 +5204,68 @@
           "rateThreshold": {
             "type": "number"
           },
+          "filter": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "attribute": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_.:-]{1,128}$"
+                    },
+                    "op": {
+                      "type": "string",
+                      "enum": [
+                        "eq"
+                      ]
+                    },
+                    "value": {
+                      "type": "string",
+                      "maxLength": 1024
+                    }
+                  },
+                  "required": [
+                    "attribute",
+                    "op",
+                    "value"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "attribute": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_.:-]{1,128}$"
+                    },
+                    "op": {
+                      "type": "string",
+                      "enum": [
+                        "anyOf"
+                      ]
+                    },
+                    "value": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "maxLength": 1024
+                      },
+                      "minItems": 1,
+                      "maxItems": 50
+                    }
+                  },
+                  "required": [
+                    "attribute",
+                    "op",
+                    "value"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
           "webhookUrl": {
             "type": "string"
           }
@@ -5214,7 +5276,8 @@
           "evaluatorId",
           "operator",
           "enabled",
-          "severity"
+          "severity",
+          "filter"
         ],
         "additionalProperties": false
       },
@@ -5264,6 +5327,68 @@
           "rateThreshold": {
             "type": "number"
           },
+          "filter": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "attribute": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_.:-]{1,128}$"
+                    },
+                    "op": {
+                      "type": "string",
+                      "enum": [
+                        "eq"
+                      ]
+                    },
+                    "value": {
+                      "type": "string",
+                      "maxLength": 1024
+                    }
+                  },
+                  "required": [
+                    "attribute",
+                    "op",
+                    "value"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "attribute": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_.:-]{1,128}$"
+                    },
+                    "op": {
+                      "type": "string",
+                      "enum": [
+                        "anyOf"
+                      ]
+                    },
+                    "value": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "maxLength": 1024
+                      },
+                      "minItems": 1,
+                      "maxItems": 50
+                    }
+                  },
+                  "required": [
+                    "attribute",
+                    "op",
+                    "value"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
           "webhookUrl": {
             "type": "string"
           },
@@ -5277,7 +5402,8 @@
           "evaluatorId",
           "operator",
           "enabled",
-          "severity"
+          "severity",
+          "filter"
         ],
         "additionalProperties": false
       },
@@ -5390,6 +5516,68 @@
                 "rateThreshold": {
                   "type": "number"
                 },
+                "filter": {
+                  "type": "array",
+                  "items": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "attribute": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_.:-]{1,128}$"
+                          },
+                          "op": {
+                            "type": "string",
+                            "enum": [
+                              "eq"
+                            ]
+                          },
+                          "value": {
+                            "type": "string",
+                            "maxLength": 1024
+                          }
+                        },
+                        "required": [
+                          "attribute",
+                          "op",
+                          "value"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "attribute": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_.:-]{1,128}$"
+                          },
+                          "op": {
+                            "type": "string",
+                            "enum": [
+                              "anyOf"
+                            ]
+                          },
+                          "value": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "maxLength": 1024
+                            },
+                            "minItems": 1,
+                            "maxItems": 50
+                          }
+                        },
+                        "required": [
+                          "attribute",
+                          "op",
+                          "value"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                },
                 "webhookUrl": {
                   "type": "string"
                 }
@@ -5400,7 +5588,8 @@
                 "evaluatorId",
                 "operator",
                 "enabled",
-                "severity"
+                "severity",
+                "filter"
               ],
               "additionalProperties": false
             }
@@ -5453,6 +5642,68 @@
                 "rateThreshold": {
                   "type": "number"
                 },
+                "filter": {
+                  "type": "array",
+                  "items": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "attribute": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_.:-]{1,128}$"
+                          },
+                          "op": {
+                            "type": "string",
+                            "enum": [
+                              "eq"
+                            ]
+                          },
+                          "value": {
+                            "type": "string",
+                            "maxLength": 1024
+                          }
+                        },
+                        "required": [
+                          "attribute",
+                          "op",
+                          "value"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "attribute": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_.:-]{1,128}$"
+                          },
+                          "op": {
+                            "type": "string",
+                            "enum": [
+                              "anyOf"
+                            ]
+                          },
+                          "value": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "maxLength": 1024
+                            },
+                            "minItems": 1,
+                            "maxItems": 50
+                          }
+                        },
+                        "required": [
+                          "attribute",
+                          "op",
+                          "value"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                },
                 "webhookUrl": {
                   "type": "string"
                 }
@@ -5463,7 +5714,8 @@
                 "evaluatorId",
                 "operator",
                 "enabled",
-                "severity"
+                "severity",
+                "filter"
               ],
               "additionalProperties": false
             }
@@ -8068,6 +8320,133 @@
             ]
           }
         ]
+      },
+      "MonitorCreateBody": {
+        "type": "object",
+        "properties": {
+          "evaluatorId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "operator": {
+            "type": "string",
+            "enum": [
+              "lt",
+              "lte",
+              "gt",
+              "gte",
+              "eq",
+              "label_eq"
+            ]
+          },
+          "threshold": {
+            "type": "number"
+          },
+          "labelValue": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean",
+            "default": true
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "info",
+              "warning",
+              "critical"
+            ],
+            "default": "warning"
+          },
+          "windowSize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "rateThreshold": {
+            "type": "number",
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "maximum": 1
+          },
+          "filter": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "attribute": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_.:-]{1,128}$"
+                    },
+                    "op": {
+                      "type": "string",
+                      "enum": [
+                        "eq"
+                      ]
+                    },
+                    "value": {
+                      "type": "string",
+                      "maxLength": 1024
+                    }
+                  },
+                  "required": [
+                    "attribute",
+                    "op",
+                    "value"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "attribute": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9_.:-]{1,128}$"
+                    },
+                    "op": {
+                      "type": "string",
+                      "enum": [
+                        "anyOf"
+                      ]
+                    },
+                    "value": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "maxLength": 1024
+                      },
+                      "minItems": 1,
+                      "maxItems": 50
+                    }
+                  },
+                  "required": [
+                    "attribute",
+                    "op",
+                    "value"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "maxItems": 10,
+            "default": []
+          },
+          "webhookUrl": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          },
+          "webhookSecret": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "evaluatorId",
+          "operator"
+        ],
+        "additionalProperties": false
       },
       "SyntheticCasesRequestBody": {
         "type": "object",
