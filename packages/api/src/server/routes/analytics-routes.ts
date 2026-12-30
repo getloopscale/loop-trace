@@ -5,7 +5,6 @@
  * `dataset-routes.ts`: workspace-from-Principal (M22); the repo port is injected by `createApp`.
  */
 import type { Hono } from "hono";
-import { z } from "zod";
 
 import {
   type TraceReadRepository,
@@ -26,31 +25,23 @@ import {
 } from "@looptrace/core";
 
 import { getPrincipal, requireScopeOnPrincipal } from "../auth/middleware.js";
-import { contract } from "../route-contract.js";
 import { usageByUserReports, promptUsageReports } from "../metrics.js";
-
-const usageByUserQuery = z.object({
-  days: z.number().int().positive().optional().describe("Days back."),
-  limit: z.number().int().positive().optional().describe("Users per page."),
-  offset: z.number().int().min(0).optional().describe("Users to skip."),
-  bucket: z.enum(["day"]).optional().describe("day adds a daily series per user."),
-});
 
 // M130 (ISP) — narrowed from the composite `SpanRepository` to the exact roles used:
 // trace-read (listTracesForTool) + aggregates (agents/tool-stats/cost).
 export function registerAnalyticsRoutes(app: Hono, repo: TraceReadRepository & AggregateRepository): void {
-  app.get("/v1/agents", requireScopeOnPrincipal("observability:read"), contract({}), async (c) => {
+  app.get("/v1/agents", requireScopeOnPrincipal("observability:read"), async (c) => {
     // M32: the agents catalog (derived from `agent.*` span attributes), with health.
     const agents = await repo.aggregateAgents(getPrincipal(c).workspaceId);
     return c.json(agentCatalogResponseSchema.parse({ agents }), 200);
   });
 
-  app.get("/v1/analytics/tools", requireScopeOnPrincipal("observability:read"), contract({}), async (c) => {
+  app.get("/v1/analytics/tools", requireScopeOnPrincipal("observability:read"), async (c) => {
     const stats = await repo.aggregateToolStats(getPrincipal(c).workspaceId);
     return c.json(toolStatsResponseSchema.parse(stats), 200);
   });
 
-  app.get("/v1/analytics/tools/:toolName/traces", requireScopeOnPrincipal("observability:read"), contract({}), async (c) => {
+  app.get("/v1/analytics/tools/:toolName/traces", requireScopeOnPrincipal("observability:read"), async (c) => {
     const list = await repo.listTracesForTool(
       c.req.param("toolName"),
       undefined,
@@ -61,7 +52,7 @@ export function registerAnalyticsRoutes(app: Hono, repo: TraceReadRepository & A
 
   // M15 (loopprompt) — uso por REVISÃO de um prompt. O workspace vem do Principal e NUNCA de
   // query param: um `?workspaceId=` aqui seria vazamento cross-tenant por desenho (M22).
-  app.get("/v1/analytics/prompt-usage", requireScopeOnPrincipal("observability:read"), contract({ query: z.object({ prompt: z.string().describe("The prompt name."), windowDays: z.number().int().min(1).optional().describe("Days back (7 by default).") }) }), async (c) => {
+  app.get("/v1/analytics/prompt-usage", requireScopeOnPrincipal("observability:read"), async (c) => {
     const promptName = c.req.query("prompt");
     if (promptName === undefined || promptName.trim() === "") {
       return c.json(apiError("INVALID_QUERY", "prompt is required"), 400);
@@ -87,7 +78,7 @@ export function registerAnalyticsRoutes(app: Hono, repo: TraceReadRepository & A
     return c.json(promptUsageResponseSchema.parse({ promptName, windowDays, rows }), 200);
   });
 
-  app.get("/v1/analytics/cost", requireScopeOnPrincipal("observability:read"), contract({ query: z.object({ period: z.enum(["day", "week"]).optional().describe("day by default.") }) }), async (c) => {
+  app.get("/v1/analytics/cost", requireScopeOnPrincipal("observability:read"), async (c) => {
     // Whitelist the period (fail-fast on anything but day/week, Rule 8); default day.
     const raw = c.req.query("period");
     if (raw !== undefined && raw !== "day" && raw !== "week") {
@@ -103,7 +94,7 @@ export function registerAnalyticsRoutes(app: Hono, repo: TraceReadRepository & A
   // M140 — consumption grouped by END USER. Observability, not billing: looptrace reports what it
   // observed; loopzero-cloud is what charges. The workspace comes from the Principal and never from a
   // query param — a `?workspaceId=` here would be a cross-tenant leak by design (M22).
-  app.get("/v1/analytics/usage-by-user", requireScopeOnPrincipal("observability:read"), contract({ query: usageByUserQuery }), async (c) => {
+  app.get("/v1/analytics/usage-by-user", requireScopeOnPrincipal("observability:read"), async (c) => {
     // Fail-fast on each param (Rule 8): a non-numeric or out-of-range value is rejected rather than
     // silently defaulted, so a caller never receives a window different from the one it asked for.
     const num = (name: string): number | undefined | null => {

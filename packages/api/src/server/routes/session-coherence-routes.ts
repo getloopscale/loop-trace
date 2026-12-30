@@ -22,7 +22,6 @@ import {
 } from "@looptrace/core";
 
 import { getPrincipal, requireScopeOnPrincipal } from "../auth/middleware.js";
-import { contract } from "../route-contract.js";
 
 export interface SessionCoherenceApiDeps {
   /** the pinned judge, or null when unconfigured (route → 503, fail-closed). */
@@ -45,7 +44,7 @@ export interface SessionCoherenceApiDeps {
 
 export function registerSessionCoherenceRoutes(app: Hono, deps: SessionCoherenceApiDeps): void {
   // Read the cached verdict (null when never judged). Cheap — no judge call.
-  app.get("/v1/sessions/:sessionId/coherence", requireScopeOnPrincipal("observability:read"), contract({}), async (c) => {
+  app.get("/v1/sessions/:sessionId/coherence", requireScopeOnPrincipal("observability:read"), async (c) => {
     const ws = getPrincipal(c).workspaceId;
     const v = await deps.getCached(ws, c.req.param("sessionId"), SESSION_COHERENCE_NAME);
     const body = v
@@ -60,7 +59,7 @@ export function registerSessionCoherenceRoutes(app: Hono, deps: SessionCoherence
   });
 
   // Run (or reuse cached) the coherence judge. Billable → rate-limited; write scope.
-  app.post("/v1/sessions/:sessionId/coherence", requireScopeOnPrincipal("observability:write"), contract({ body: { kind: "none" } }), async (c) => {
+  app.post("/v1/sessions/:sessionId/coherence", requireScopeOnPrincipal("observability:write"), async (c) => {
     const ws = getPrincipal(c).workspaceId;
 
     if (deps.limiter) {

@@ -117,23 +117,7 @@
               }
             }
           }
-        },
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "day",
-                "week"
-              ],
-              "description": "day by default."
-            },
-            "required": false,
-            "description": "day by default.",
-            "name": "period",
-            "in": "query"
-          }
-        ]
+        }
       }
     },
     "/v1/analytics/prompt-usage": {
@@ -190,30 +174,7 @@
               }
             }
           }
-        },
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "description": "The prompt name."
-            },
-            "required": true,
-            "description": "The prompt name.",
-            "name": "prompt",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "description": "Days back (7 by default)."
-            },
-            "required": false,
-            "description": "Days back (7 by default).",
-            "name": "windowDays",
-            "in": "query"
-          }
-        ]
+        }
       }
     },
     "/v1/analytics/tools": {
@@ -394,57 +355,7 @@
               }
             }
           }
-        },
-        "parameters": [
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "exclusiveMinimum": true,
-              "description": "Days back."
-            },
-            "required": false,
-            "description": "Days back.",
-            "name": "days",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "exclusiveMinimum": true,
-              "description": "Users per page."
-            },
-            "required": false,
-            "description": "Users per page.",
-            "name": "limit",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "description": "Users to skip."
-            },
-            "required": false,
-            "description": "Users to skip.",
-            "name": "offset",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "day"
-              ],
-              "description": "day adds a daily series per user."
-            },
-            "required": false,
-            "description": "day adds a daily series per user.",
-            "name": "bucket",
-            "in": "query"
-          }
-        ]
+        }
       }
     },
     "/v1/datasets": {
@@ -553,16 +464,6 @@
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 }
-              }
-            }
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DatasetNameBody"
               }
             }
           }
@@ -763,17 +664,7 @@
               "type": "string"
             }
           }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DatasetNameBody"
-              }
-            }
-          }
-        }
+        ]
       }
     },
     "/v1/datasets/{datasetId}/items": {
@@ -1248,41 +1139,7 @@
               }
             }
           }
-        },
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "pending",
-                "resolved"
-              ]
-            },
-            "required": false,
-            "name": "status",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "description": "1 by default."
-            },
-            "required": false,
-            "description": "1 by default.",
-            "name": "page",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "description": "50 by default."
-            },
-            "required": false,
-            "description": "50 by default.",
-            "name": "pageSize",
-            "in": "query"
-          }
-        ]
+        }
       }
     },
     "/v1/labeling-queue/export-as-dataset": {
@@ -1336,16 +1193,6 @@
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 }
-              }
-            }
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LabelingExportBody"
               }
             }
           }
@@ -1483,17 +1330,7 @@
               "type": "string"
             }
           }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LabelResolutionBody"
-              }
-            }
-          }
-        }
+        ]
       }
     },
     "/v1/metrics/catalog": {
@@ -1607,25 +1444,7 @@
               }
             }
           }
-        },
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "1h",
-                "24h",
-                "7d",
-                "30d"
-              ],
-              "description": "The period, 24h by default."
-            },
-            "required": false,
-            "description": "The period, 24h by default.",
-            "name": "range",
-            "in": "query"
-          }
-        ]
+        }
       }
     },
     "/v1/metrics/north-star": {
@@ -1739,25 +1558,7 @@
               }
             }
           }
-        },
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "1h",
-                "24h",
-                "7d",
-                "30d"
-              ],
-              "description": "The period, 24h by default."
-            },
-            "required": false,
-            "description": "The period, 24h by default.",
-            "name": "range",
-            "in": "query"
-          }
-        ]
+        }
       }
     },
     "/v1/metrics/scores": {
@@ -1814,25 +1615,7 @@
               }
             }
           }
-        },
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "1h",
-                "24h",
-                "7d",
-                "30d"
-              ],
-              "description": "The period, 24h by default."
-            },
-            "required": false,
-            "description": "The period, 24h by default.",
-            "name": "range",
-            "in": "query"
-          }
-        ]
+        }
       }
     },
     "/v1/metrics/span-attributes": {
@@ -1889,19 +1672,7 @@
               }
             }
           }
-        },
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "description": "An attribute key: its top values; absent for the top keys."
-            },
-            "required": false,
-            "description": "An attribute key: its top values; absent for the top keys.",
-            "name": "key",
-            "in": "query"
-          }
-        ]
+        }
       }
     },
     "/v1/replay-sessions": {
@@ -1955,16 +1726,6 @@
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 }
-              }
-            }
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ReplaySessionBody"
               }
             }
           }
@@ -2025,16 +1786,6 @@
               }
             }
           }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RunIngestBody"
-              }
-            }
-          }
         }
       }
     },
@@ -2092,25 +1843,7 @@
               }
             }
           }
-        },
-        "parameters": [
-          {
-            "schema": {
-              "type": "integer"
-            },
-            "required": false,
-            "name": "limit",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer"
-            },
-            "required": false,
-            "name": "offset",
-            "in": "query"
-          }
-        ]
+        }
       }
     },
     "/v1/sessions/{sessionId}": {
@@ -2301,195 +2034,7 @@
               }
             }
           }
-        },
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "ok",
-                "error"
-              ],
-              "description": "Only traces with this status."
-            },
-            "required": false,
-            "description": "Only traces with this status.",
-            "name": "status",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "description": "Only traces that called this model."
-            },
-            "required": false,
-            "description": "Only traces that called this model.",
-            "name": "model",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "description": "Start of the period (ISO 8601 with offset)."
-            },
-            "required": false,
-            "description": "Start of the period (ISO 8601 with offset).",
-            "name": "from",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "description": "End of the period (ISO 8601 with offset)."
-            },
-            "required": false,
-            "description": "End of the period (ISO 8601 with offset).",
-            "name": "to",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "recent",
-                "latency",
-                "tokens",
-                "cost"
-              ],
-              "description": "Sort key (recent by default)."
-            },
-            "required": false,
-            "description": "Sort key (recent by default).",
-            "name": "order_by",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "asc",
-                "desc"
-              ],
-              "description": "Sort direction."
-            },
-            "required": false,
-            "description": "Sort direction.",
-            "name": "dir",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "description": "Traces per page."
-            },
-            "required": false,
-            "description": "Traces per page.",
-            "name": "limit",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "description": "Traces to skip."
-            },
-            "required": false,
-            "description": "Traces to skip.",
-            "name": "offset",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "json",
-                "csv"
-              ],
-              "description": "csv answers a CSV export of the same query."
-            },
-            "required": false,
-            "description": "csv answers a CSV export of the same query.",
-            "name": "format",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "description": "Only traces with this tag."
-            },
-            "required": false,
-            "description": "Only traces with this tag.",
-            "name": "tag",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "description": "Full-text search over span input and output."
-            },
-            "required": false,
-            "description": "Full-text search over span input and output.",
-            "name": "q",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "description": "Span query, for example kind:llm status:error."
-            },
-            "required": false,
-            "description": "Span query, for example kind:llm status:error.",
-            "name": "span_query",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "number",
-              "minimum": 0
-            },
-            "required": false,
-            "name": "min_cost_usd",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "number",
-              "minimum": 0
-            },
-            "required": false,
-            "name": "max_cost_usd",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 0
-            },
-            "required": false,
-            "name": "min_tokens",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 0
-            },
-            "required": false,
-            "name": "max_tokens",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "description": "Only traces of this session."
-            },
-            "required": false,
-            "description": "Only traces of this session.",
-            "name": "session_id",
-            "in": "query"
-          }
-        ]
+        }
       },
       "post": {
         "summary": "POST /v1/traces",
@@ -2541,24 +2086,6 @@
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
                 }
-              }
-            }
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "description": "An OTLP ExportTraceServiceRequest, protobuf or JSON, optionally gzip encoded.",
-          "content": {
-            "application/x-protobuf": {
-              "schema": {
-                "type": "string",
-                "format": "binary"
-              }
-            },
-            "application/json": {
-              "schema": {
-                "type": "string",
-                "format": "binary"
               }
             }
           }
@@ -2695,36 +2222,6 @@
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "schema": {
-              "type": "string",
-              "description": "The annotation's name, for example feedback."
-            },
-            "required": true,
-            "description": "The annotation's name, for example feedback.",
-            "name": "name",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "description": "The annotation's kind, as written: HUMAN, LLM or CODE."
-            },
-            "required": true,
-            "description": "The annotation's kind, as written: HUMAN, LLM or CODE.",
-            "name": "annotatorKind",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "description": "The span of the annotation; absent for the trace-level one."
-            },
-            "required": false,
-            "description": "The span of the annotation; absent for the trace-level one.",
-            "name": "spanId",
-            "in": "query"
           }
         ]
       },
@@ -2856,17 +2353,7 @@
               "type": "string"
             }
           }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AnnotationBody"
-              }
-            }
-          }
-        }
+        ]
       }
     },
     "/v1/traces/{traceId}/cost": {
@@ -3000,17 +2487,7 @@
               "type": "string"
             }
           }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/EnqueueForLabelingBody"
-              }
-            }
-          }
-        }
+        ]
       }
     },
     "/v1/traces/{traceId}/tags": {
@@ -3076,16 +2553,6 @@
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "schema": {
-              "type": "string",
-              "description": "The tag to remove (1 to 64 characters)."
-            },
-            "required": true,
-            "description": "The tag to remove (1 to 64 characters).",
-            "name": "tag",
-            "in": "query"
           }
         ]
       },
@@ -3217,17 +2684,7 @@
               "type": "string"
             }
           }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TraceTagBody"
-              }
-            }
-          }
-        }
+        ]
       }
     },
     "/v1/version": {
@@ -8370,6 +7827,36 @@
         ],
         "additionalProperties": false
       },
+      "DatasetItemCreateBody": {
+        "type": "object",
+        "properties": {
+          "traceId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "input": {
+            "type": "string"
+          },
+          "output": {
+            "type": "string"
+          },
+          "split": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+            "description": "Defaults to `fixed`; a run draws held-out items from `held_out`."
+          },
+          "expected": {
+            "nullable": true
+          },
+          "metadata": {
+            "type": "object",
+            "additionalProperties": {
+              "nullable": true
+            }
+          }
+        },
+        "additionalProperties": false
+      },
       "CalibrationRequestBody": {
         "type": "object",
         "properties": {
@@ -8961,6 +8448,75 @@
         ],
         "additionalProperties": false
       },
+      "SyntheticCasesRequestBody": {
+        "type": "object",
+        "properties": {
+          "split": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+            "description": "The split the items go to. `fixed` is refused with SPLIT_NOT_ALLOWED."
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "How many items to write, spread over the seed traces."
+          },
+          "source": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ok",
+                  "error"
+                ]
+              },
+              "model": {
+                "type": "string",
+                "minLength": 1
+              },
+              "tag": {
+                "type": "string",
+                "minLength": 1
+              },
+              "q": {
+                "type": "string",
+                "minLength": 1
+              },
+              "spanQuery": {
+                "type": "string",
+                "minLength": 1
+              },
+              "sessionId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "from": {
+                "type": "string",
+                "format": "date-time",
+                "description": "Start of the period, ISO 8601."
+              },
+              "to": {
+                "type": "string",
+                "format": "date-time",
+                "description": "End of the period, ISO 8601."
+              }
+            },
+            "required": [
+              "from",
+              "to"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "split",
+          "count",
+          "source"
+        ],
+        "additionalProperties": false
+      },
       "SyntheticCaseJob": {
         "type": "object",
         "properties": {
@@ -9127,229 +8683,6 @@
           "model"
         ],
         "additionalProperties": false
-      },
-      "RunIngestBody": {
-        "type": "object",
-        "properties": {
-          "messages": {
-            "type": "array",
-            "items": {
-              "nullable": true
-            },
-            "description": "The run's SDKMessage events, in order."
-          },
-          "result": {
-            "nullable": true,
-            "description": "The run's result message."
-          },
-          "startTimeMs": {
-            "nullable": true,
-            "description": "Epoch ms of the run's start; a number in [0, now + 1 day]."
-          }
-        },
-        "required": [
-          "messages"
-        ]
-      },
-      "TraceTagBody": {
-        "type": "object",
-        "properties": {
-          "tag": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "tag"
-        ]
-      },
-      "AnnotationBody": {
-        "type": "object",
-        "properties": {
-          "label": {
-            "type": "string",
-            "description": "Up to 64 characters, for example thumbs_up."
-          },
-          "note": {
-            "type": "string",
-            "description": "Free text."
-          },
-          "spanId": {
-            "type": "string",
-            "description": "The span annotated; absent for the trace."
-          },
-          "name": {
-            "type": "string",
-            "description": "The annotation's channel (feedback by default)."
-          },
-          "annotatorKind": {
-            "type": "string",
-            "description": "Who annotated: HUMAN (default), LLM or CODE."
-          }
-        }
-      },
-      "ReplaySessionBody": {
-        "type": "object",
-        "properties": {
-          "traceId": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "required": [
-          "traceId"
-        ]
-      },
-      "DatasetNameBody": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "name"
-        ]
-      },
-      "DatasetItemCreateBody": {
-        "type": "object",
-        "properties": {
-          "traceId": {
-            "type": "string",
-            "minLength": 1
-          },
-          "input": {
-            "type": "string"
-          },
-          "output": {
-            "type": "string"
-          },
-          "split": {
-            "type": "string",
-            "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
-            "description": "Defaults to `fixed`; a run draws held-out items from `held_out`."
-          },
-          "expected": {
-            "nullable": true
-          },
-          "metadata": {
-            "type": "object",
-            "additionalProperties": {
-              "nullable": true
-            }
-          }
-        },
-        "additionalProperties": false
-      },
-      "SyntheticCasesRequestBody": {
-        "type": "object",
-        "properties": {
-          "split": {
-            "type": "string",
-            "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
-            "description": "The split the items go to. `fixed` is refused with SPLIT_NOT_ALLOWED."
-          },
-          "count": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 100,
-            "description": "How many items to write, spread over the seed traces."
-          },
-          "source": {
-            "type": "object",
-            "properties": {
-              "status": {
-                "type": "string",
-                "enum": [
-                  "ok",
-                  "error"
-                ]
-              },
-              "model": {
-                "type": "string",
-                "minLength": 1
-              },
-              "tag": {
-                "type": "string",
-                "minLength": 1
-              },
-              "q": {
-                "type": "string",
-                "minLength": 1
-              },
-              "spanQuery": {
-                "type": "string",
-                "minLength": 1
-              },
-              "sessionId": {
-                "type": "string",
-                "minLength": 1
-              },
-              "from": {
-                "type": "string",
-                "format": "date-time",
-                "description": "Start of the period, ISO 8601."
-              },
-              "to": {
-                "type": "string",
-                "format": "date-time",
-                "description": "End of the period, ISO 8601."
-              }
-            },
-            "required": [
-              "from",
-              "to"
-            ],
-            "additionalProperties": false
-          }
-        },
-        "required": [
-          "split",
-          "count",
-          "source"
-        ],
-        "additionalProperties": false
-      },
-      "EnqueueForLabelingBody": {
-        "type": "object",
-        "properties": {
-          "spanId": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 256
-          }
-        },
-        "required": [
-          "spanId"
-        ]
-      },
-      "LabelResolutionBody": {
-        "type": "object",
-        "properties": {
-          "label": {
-            "type": "string"
-          },
-          "score": {
-            "type": "number"
-          },
-          "note": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "label"
-        ]
-      },
-      "LabelingExportBody": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "description": "The dataset name."
-          }
-        },
-        "required": [
-          "name"
-        ]
       }
     },
     "parameters": {}

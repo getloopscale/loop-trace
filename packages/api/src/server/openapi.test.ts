@@ -1,7 +1,6 @@
 import { describe, expect, test } from "vitest";
 
 import { buildOpenApiDocument, type MountedRoute } from "./openapi.js";
-import { buildFullApp } from "./__fixtures__/full-app.js";
 
 /**
  * M126 — the OpenAPI document's `paths` byte-order MUST be deterministic (sorted), NOT a function of
@@ -54,8 +53,10 @@ describe("buildOpenApiDocument — deterministic path ordering (M126, #59)", () 
 });
 
 describe("buildOpenApiDocument — synthetic-case jobs (#78)", () => {
-  // The mounted routes, contracts included: the request body comes from the route's contract (#120).
-  const routes: MountedRoute[] = buildFullApp().routes.filter((r) => r.path.includes("/synthetic-jobs"));
+  const routes: MountedRoute[] = [
+    { method: "POST", path: "/v1/datasets/:datasetId/synthetic-jobs" },
+    { method: "GET", path: "/v1/datasets/:datasetId/synthetic-jobs/:jobId" },
+  ];
 
   test("the start route answers 202 with the job and documents its body", () => {
     const paths = pathsOf(buildOpenApiDocument(routes, "synthetic-jobs"));
@@ -79,8 +80,7 @@ describe("buildOpenApiDocument — synthetic-case jobs (#78)", () => {
 });
 
 describe("buildOpenApiDocument — monitor filter (#115)", () => {
-  // The mounted route, contract included: the request body comes from the route's contract (#120).
-  const routes: MountedRoute[] = buildFullApp().routes.filter((r) => r.path === "/v1/monitors");
+  const routes: MountedRoute[] = [{ method: "POST", path: "/v1/monitors" }];
 
   test("the create route documents its body, and both the body and the record carry the filter", () => {
     const doc = buildOpenApiDocument(routes, "monitor-filter") as {

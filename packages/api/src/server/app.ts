@@ -1,5 +1,4 @@
 import { Hono , type Context } from "hono";
-import { z } from "zod";
 import {
   type SpanRepository,
   type AuthVerifier,
@@ -91,7 +90,6 @@ import {
   autoEvalEnqueueFailures,
 } from "./metrics.js";
 import { mountStatic } from "./static.js";
-import { contract } from "./route-contract.js";
 import { buildOpenApiDocument } from "./openapi.js";
 
 /**
@@ -180,13 +178,6 @@ function partialSuccessBody(
   if (rejected === 0 && messages.length === 0) return { partialSuccess: {} };
   return { partialSuccess: { rejectedSpans: rejected, errorMessage: messages.join("; ") } };
 }
-
-/** `POST /v1/runs`: a Claude Code or loopzero-sdk run, as its SDKMessage events. */
-const runIngestBodySchema = z.object({
-  messages: z.array(z.unknown()).describe("The run's SDKMessage events, in order."),
-  result: z.unknown().optional().describe("The run's result message."),
-  startTimeMs: z.unknown().optional().describe("Epoch ms of the run's start; a number in [0, now + 1 day]."),
-});
 
 export function createApp(
   repo: SpanRepository,
@@ -290,8 +281,8 @@ export function createApp(
     }
   };
 
-  app.get("/v1/health", contract({}), liveness);
-  app.get("/v1/health/ready", contract({}), readiness);
+  app.get("/v1/health", liveness);
+  app.get("/v1/health/ready", readiness);
   app.get("/v1/healthz", liveness);
   app.get("/v1/healthz/ready", readiness);
 
@@ -302,7 +293,7 @@ export function createApp(
   // The build stamp a human reads to answer "what is running right now". The deploy gate itself
   // compares the image's OCI revision label — that proves WHICH IMAGE runs, where this endpoint
   // would only prove the container restarted with the right .env.
-  app.get("/v1/version", contract({}), (c) =>
+  app.get("/v1/version", (c) =>
     c.json(
       {
         name: "looptrace",
@@ -384,13 +375,6 @@ export function createApp(
         c.json(errorBody("PAYLOAD_TOO_LARGE", "OTLP body exceeds the ingest size limit"), 413),
     }),
     requireScopeOnPrincipal("observability:write"),
-    contract({
-      body: {
-        kind: "raw",
-        mediaTypes: ["application/x-protobuf", "application/json"],
-        description: "An OTLP ExportTraceServiceRequest, protobuf or JSON, optionally gzip encoded.",
-      },
-    }),
     async (c) => {
       const contentType = (c.req.header("content-type") ?? "").toLowerCase();
       if (
@@ -461,7 +445,6 @@ export function createApp(
       onError: (c) => c.json(errorBody("PAYLOAD_TOO_LARGE", "run body exceeds the ingest size limit"), 413),
     }),
     requireScopeOnPrincipal("observability:write"),
-    contract({ body: { kind: "json", name: "RunIngestBody", schema: runIngestBodySchema } }),
     async (c) => {
     const contentType = (c.req.header("content-type") ?? "").toLowerCase();
     if (contentType !== "application/json" && !contentType.startsWith("application/json;")) {

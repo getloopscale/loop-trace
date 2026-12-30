@@ -5,7 +5,6 @@
  * Mirrors `dataset-routes.ts`: workspace-from-Principal (M22); the repo port is injected by `createApp`.
  */
 import type { Hono } from "hono";
-import { z } from "zod";
 
 import {
   type SessionRepository,
@@ -15,11 +14,10 @@ import {
 } from "@looptrace/core";
 
 import { getPrincipal, requireScopeOnPrincipal } from "../auth/middleware.js";
-import { contract } from "../route-contract.js";
 
 // M130 (ISP) — narrowed from the composite `SpanRepository` to the single role used: sessions.
 export function registerSessionsRoutes(app: Hono, repo: SessionRepository): void {
-  app.get("/v1/sessions", requireScopeOnPrincipal("observability:read"), contract({ query: z.object({ limit: z.number().int().optional(), offset: z.number().int().optional() }) }), async (c) => {
+  app.get("/v1/sessions", requireScopeOnPrincipal("observability:read"), async (c) => {
     // M81: server-side pagination — parse the (coerced) limit/offset the BFF forwards; the repo clamps
     // and returns a workspace-scoped total. Invalid/absent params fall back to the repo defaults.
     const limitRaw = Number.parseInt(c.req.query("limit") ?? "", 10);
@@ -31,7 +29,7 @@ export function registerSessionsRoutes(app: Hono, repo: SessionRepository): void
     return c.json(sessionListResponseSchema.parse(list), 200);
   });
 
-  app.get("/v1/sessions/:sessionId", requireScopeOnPrincipal("observability:read"), contract({}), async (c) => {
+  app.get("/v1/sessions/:sessionId", requireScopeOnPrincipal("observability:read"), async (c) => {
     const detail = await repo.getSessionDetail(
       c.req.param("sessionId"),
       getPrincipal(c).workspaceId,

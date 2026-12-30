@@ -7,7 +7,6 @@
  * injected by `createApp`.
  */
 import type { Hono } from "hono";
-import { z } from "zod";
 
 import {
   type TraceReadRepository,
@@ -24,57 +23,14 @@ import {
 } from "@looptrace/core";
 
 import { getPrincipal, requireScopeOnPrincipal } from "../auth/middleware.js";
-import { contract } from "../route-contract.js";
 import { bodyLimit413, DEFAULT_ADVANCED_MAX_BYTES } from "../body-caps.js"; // M118 (D1)
 import { tagsAdded, tagsRemoved, annotationsWritten, annotationsRemoved } from "../metrics.js";
 import { tracesToCsv } from "../csv.js";
 
-/** The query of `GET /v1/traces` (#120): the wire names, snake_case; `listTracesOptionsSchema` validates them. */
-const traceListQuery = z.object({
-  status: z.enum(["ok", "error"]).optional().describe("Only traces with this status."),
-  model: z.string().optional().describe("Only traces that called this model."),
-  from: z.string().optional().describe("Start of the period (ISO 8601 with offset)."),
-  to: z.string().optional().describe("End of the period (ISO 8601 with offset)."),
-  order_by: z.enum(["recent", "latency", "tokens", "cost"]).optional().describe("Sort key (recent by default)."),
-  dir: z.enum(["asc", "desc"]).optional().describe("Sort direction."),
-  limit: z.number().int().min(1).optional().describe("Traces per page."),
-  offset: z.number().int().min(0).optional().describe("Traces to skip."),
-  format: z.enum(["json", "csv"]).optional().describe("csv answers a CSV export of the same query."),
-  tag: z.string().optional().describe("Only traces with this tag."),
-  q: z.string().optional().describe("Full-text search over span input and output."),
-  span_query: z.string().optional().describe("Span query, for example kind:llm status:error."),
-  min_cost_usd: z.number().min(0).optional(),
-  max_cost_usd: z.number().min(0).optional(),
-  min_tokens: z.number().int().min(0).optional(),
-  max_tokens: z.number().int().min(0).optional(),
-  session_id: z.string().optional().describe("Only traces of this session."),
-});
-
-/** `POST /v1/traces/:traceId/tags` takes one tag (1 to 64 characters after trimming). */
-const traceTagBodySchema = z.object({ tag: z.string() });
-/** `DELETE /v1/traces/:traceId/tags` names the tag in the query (a tag may hold a slash). */
-const traceTagQuery = z.object({ tag: z.string().describe("The tag to remove (1 to 64 characters).") });
-
-/** An annotation: a label, a note or both, on the trace or on one of its spans (`normalizeAnnotation`). */
-const annotationBodySchema = z.object({
-  label: z.string().optional().describe("Up to 64 characters, for example thumbs_up."),
-  note: z.string().optional().describe("Free text."),
-  spanId: z.string().optional().describe("The span annotated; absent for the trace."),
-  name: z.string().optional().describe("The annotation's channel (feedback by default)."),
-  annotatorKind: z.string().optional().describe("Who annotated: HUMAN (default), LLM or CODE."),
-});
-
-/** `DELETE /v1/traces/:traceId/annotations` names its target in full (#120). */
-const annotationDeleteQuery = z.object({
-  name: z.string().describe("The annotation's name, for example feedback."),
-  annotatorKind: z.string().describe("The annotation's kind, as written: HUMAN, LLM or CODE."),
-  spanId: z.string().optional().describe("The span of the annotation; absent for the trace-level one."),
-});
-
 // M130 (ISP) — narrowed from the composite `SpanRepository` to the exact roles used:
 // trace-read (list/getBySpanId/cost/tree) + annotations (tags + human annotations).
 export function registerTracesRoutes(app: Hono, repo: TraceReadRepository & AnnotationRepository): void {
-  app.get("/v1/traces", requireScopeOnPrincipal("observability:read"), contract({ query: traceListQuery }), async (c) => {
+  app.get("/v1/traces", requireScopeOnPrincipal("observability:read"), async (c) => {
     // M9: whitelisted filter/sort/export. Validate query params at the boundary
     // (fail-fast 400, Rule 8) — a fixed enum whitelist, NOT a DSL (D1).
     const parsed = listTracesOptionsSchema.safeParse({
@@ -126,7 +82,7 @@ export function registerTracesRoutes(app: Hono, repo: TraceReadRepository & Anno
     return c.json(list, 200);
   });
 
-  app.get("/v1/spans/:spanId", requireScopeOnPrincipal("observability:read"), contract({}), async (c) => {
+  app.get("/v1/spans/:spanId", requireScopeOnPrincipal("observability:read"), async (c) => {
     const span = await repo.getBySpanId(
       c.req.param("spanId"),
       getPrincipal(c).workspaceId,
@@ -134,7 +90,7 @@ export function registerTracesRoutes(app: Hono, repo: TraceReadRepository & Anno
     return span ? c.json(span, 200) : c.json(apiError("NOT_FOUND", "not found"), 404);
   });
 
-  app.get("/v1/traces/:traceId/cost", requireScopeOnPrincipal("observability:read"), contract({}), async (c) => {
+  app.get("/v1/traces/:traceId/cost", requireScopeOnPrincipal("observability:read"), async (c) => {
     const cost = await repo.getTraceCost(
       c.req.param("traceId"),
       getPrincipal(c).workspaceId,
@@ -144,7 +100,7 @@ export function registerTracesRoutes(app: Hono, repo: TraceReadRepository & Anno
       : c.json(apiError("NOT_FOUND", "not found"), 404);
   });
 
-  app.get("/v1/traces/:traceId", requireScopeOnPrincipal("observability:read"), contract({}), async (c) => {
+  app.get("/v1/traces/:traceId", requireScopeOnPrincipal("observability:read"), async (c) => {
     const tree = await repo.getTraceTree(
       c.req.param("traceId"),
       getPrincipal(c).workspaceId,
@@ -152,7 +108,7 @@ export function registerTracesRoutes(app: Hono, repo: TraceReadRepository & Anno
     return tree ? c.json(tree, 200) : c.json(apiError("NOT_FOUND", "not found"), 404);
   });
 
-  app.get("/v1/traces/:traceId/tags", requireScopeOnPrincipal("observability:read"), contract({}), async (c) => {
+  app.get("/v1/traces/:traceId/tags", requireScopeOnPrincipal("observability:read"), async (c) => {
     const tags = await repo.listTags(
       c.req.param("traceId"),
       getPrincipal(c).workspaceId,
@@ -160,7 +116,7 @@ export function registerTracesRoutes(app: Hono, repo: TraceReadRepository & Anno
     return c.json(traceTagsResponseSchema.parse({ tags }), 200);
   });
 
-  app.post("/v1/traces/:traceId/tags", bodyLimit413(DEFAULT_ADVANCED_MAX_BYTES), requireScopeOnPrincipal("observability:write"), contract({ body: { kind: "json", name: "TraceTagBody", schema: traceTagBodySchema } }), async (c) => {
+  app.post("/v1/traces/:traceId/tags", bodyLimit413(DEFAULT_ADVANCED_MAX_BYTES), requireScopeOnPrincipal("observability:write"), async (c) => {
     // Add a tag (M14). 400 on an invalid tag (Rule 8), 404 when the trace is
     // absent (D2 — you cannot tag what is not there); idempotent otherwise.
     let body: unknown;
@@ -182,7 +138,7 @@ export function registerTracesRoutes(app: Hono, repo: TraceReadRepository & Anno
     return c.json(traceTagsResponseSchema.parse({ tags }), 200);
   });
 
-  app.delete("/v1/traces/:traceId/tags", requireScopeOnPrincipal("observability:delete"), contract({ body: { kind: "none" }, query: traceTagQuery }), async (c) => {
+  app.delete("/v1/traces/:traceId/tags", requireScopeOnPrincipal("observability:delete"), async (c) => {
     // Remove a tag (M14). The tag travels in a QUERY param (NOT a path segment)
     // so a slash-bearing free-form tag routes safely (EC-1). Idempotent (D2).
     const tag = normalizeTag(c.req.query("tag"));
@@ -197,7 +153,7 @@ export function registerTracesRoutes(app: Hono, repo: TraceReadRepository & Anno
     return c.json(traceTagsResponseSchema.parse({ tags }), 200);
   });
 
-  app.get("/v1/traces/:traceId/annotations", requireScopeOnPrincipal("observability:read"), contract({}), async (c) => {
+  app.get("/v1/traces/:traceId/annotations", requireScopeOnPrincipal("observability:read"), async (c) => {
     // M26b: a trace's annotations (trace-level + all spans'), newest-first.
     const annotations = await repo.listAnnotations(
       c.req.param("traceId"),
@@ -206,7 +162,7 @@ export function registerTracesRoutes(app: Hono, repo: TraceReadRepository & Anno
     return c.json(annotationsResponseSchema.parse({ annotations }), 200);
   });
 
-  app.post("/v1/traces/:traceId/annotations", bodyLimit413(DEFAULT_ADVANCED_MAX_BYTES), requireScopeOnPrincipal("observability:write"), contract({ body: { kind: "json", name: "AnnotationBody", schema: annotationBodySchema } }), async (c) => {
+  app.post("/v1/traces/:traceId/annotations", bodyLimit413(DEFAULT_ADVANCED_MAX_BYTES), requireScopeOnPrincipal("observability:write"), async (c) => {
     // M26b: upsert a human annotation (👍/👎 + note) on a trace or span. 400 on an
     // empty annotation (no label AND no note, Rule 8), 404 when the trace is absent
     // (D2); idempotent upsert otherwise (latest wins). Returns the trace's annotations.
@@ -232,12 +188,18 @@ export function registerTracesRoutes(app: Hono, repo: TraceReadRepository & Anno
     return c.json(annotationsResponseSchema.parse({ annotations }), 200);
   });
 
-  app.delete("/v1/traces/:traceId/annotations", bodyLimit413(DEFAULT_ADVANCED_MAX_BYTES), requireScopeOnPrincipal("observability:delete"), contract({ body: { kind: "none", refuse: true }, query: annotationDeleteQuery }), async (c) => {
+  app.delete("/v1/traces/:traceId/annotations", bodyLimit413(DEFAULT_ADVANCED_MAX_BYTES), requireScopeOnPrincipal("observability:delete"), async (c) => {
     // M26b: clear an annotation by its target+channel key. `spanId`/`name`/`annotatorKind`
     // travel in QUERY params (slash-safe, like the tag DELETE). Idempotent.
-    // #120: the key is never guessed. Its contract refuses a body (a client that put the key there
-    // had the default annotation removed), and `name` and `annotatorKind` are required; `spanId`
-    // absent means the trace-level annotation of that channel.
+    // #120: the key is never guessed. A body is refused (a client that put the key there had the
+    // default annotation removed), and `name` and `annotatorKind` are required; `spanId` absent
+    // means the trace-level annotation of that channel.
+    if ((await c.req.text()).trim().length > 0) {
+      return c.json(
+        apiError("INVALID_BODY", "the annotation key travels in the query (name, annotatorKind, spanId), not in a body"),
+        400,
+      );
+    }
     const name = c.req.query("name");
     const annotatorKind = c.req.query("annotatorKind");
     const missing = [

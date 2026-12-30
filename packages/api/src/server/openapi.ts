@@ -33,14 +33,12 @@ import {
   traceCostSchema,
   traceListResponseSchema,
   traceTagsResponseSchema,
-  calibrationRequestSchema,
-  evaluatorSchema,
-  experimentRunCreateBodySchema,
-  externalItemResultsBodySchema,
   // M118 (D4) — advanced WRITE response components (server-side zod → GENERATED SDK types).
   evaluatorRecordSchema,
   evaluatorsListResponseSchema,
   calibrationRecordSchema,
+  calibrationRequestSchema,
+  evaluatorSchema,
   monitorSchema,
   calibrationsListResponseSchema,
   evaluationsListResponseSchema,
@@ -54,13 +52,14 @@ import {
   experimentCompareResponseSchema,
   experimentRunItemsAcceptedResponseSchema,
   experimentPairedComparisonResponseSchema,
+  experimentRunCreateBodySchema,
+  externalItemResultsBodySchema,
+  datasetItemCreateBodySchema,
   askCopilotResponseSchema,
   copilotFeedbackRecordSchema,
   replayResponseSchema,
 } from "@looptrace/core";
-import { syntheticCaseJobResponseSchema } from "@looptrace/core/evaluation";
-
-import { contractOf, type RouteContractSpec } from "./route-contract.js";
+import { syntheticCaseJobResponseSchema, syntheticCasesRequestSchema } from "@looptrace/core/evaluation";
 
 extendZodWithOpenApi(z);
 
@@ -121,15 +120,17 @@ function namedSchemas(): Record<string, z.ZodTypeAny> {
     ExperimentCompareResponse: experimentCompareResponseSchema,
     ExperimentRunItemsAcceptedResponse: experimentRunItemsAcceptedResponseSchema,
     ExperimentPairedComparisonResponse: experimentPairedComparisonResponseSchema,
-    // Request bodies of routes a bare app does not mount (evaluators, experiments), kept as named
-    // components so the SDK types them. The route contracts name the same schemas (#120).
+    // Request bodies (#72, #73): generated from the same Zod schemas, referenced by REQUEST_FOR_ROUTE.
     ExperimentRunCreateBody: experimentRunCreateBodySchema,
     ExternalItemResultsBody: externalItemResultsBodySchema,
+    DatasetItemCreateBody: datasetItemCreateBodySchema,
     CalibrationRequestBody: calibrationRequestSchema,
+    // The create body of an evaluator, every kind with its config.
     EvaluatorCreateBody: evaluatorSchema,
     // The create body of a monitor, with its span attribute filter (#115).
     MonitorCreateBody: monitorSchema,
-    // #78 — synthetic cases from traces: the job. Other request bodies come from the route contracts.
+    // #78 — synthetic cases from traces: the job request and the job.
+    SyntheticCasesRequestBody: syntheticCasesRequestSchema,
     SyntheticCaseJob: syntheticCaseJobResponseSchema,
     AskCopilotResponse: askCopilotResponseSchema,
     CopilotFeedbackRecord: copilotFeedbackRecordSchema,
@@ -207,6 +208,57 @@ const SUCCESS_STATUS_FOR_ROUTE: Record<string, { status: string; description: st
   },
 };
 
+/** Which named component a route takes as its JSON body (documented where the schema is the boundary's). */
+const REQUEST_FOR_ROUTE: Record<string, string> = {
+  "POST /v1/evaluators": "EvaluatorCreateBody",
+  "POST /v1/monitors": "MonitorCreateBody",
+  "POST /v1/guards": "MonitorCreateBody",
+  "POST /v1/datasets/:datasetId/items": "DatasetItemCreateBody",
+  "POST /v1/experiment-runs": "ExperimentRunCreateBody",
+  "POST /v1/experiment-runs/:runId/items": "ExternalItemResultsBody",
+  "POST /v1/evaluators/:id/calibrations": "CalibrationRequestBody",
+  "POST /v1/datasets/:datasetId/synthetic-jobs": "SyntheticCasesRequestBody",
+};
+
+/** Query parameters a route reads, beyond its path parameters. */
+const QUERY_FOR_ROUTE: Record<string, Array<{ name: string; required: boolean; type: "string" | "number"; description: string }>> = {
+  "GET /v1/evaluators/:id/evaluations": [
+    {
+      name: "from",
+      required: true,
+      type: "string",
+      description: "Start of the period over the time each verdict was written (ISO 8601, inclusive).",
+    },
+    { name: "to", required: true, type: "string", description: "End of the period (ISO 8601, exclusive)." },
+    { name: "label", required: false, type: "string", description: "Only verdicts with this label." },
+    { name: "cursor", required: false, type: "string", description: "The nextCursor of the previous page." },
+    { name: "limit", required: false, type: "number", description: "Verdicts per page, 1 to 500 (100 by default)." },
+  ],
+  "GET /v1/experiment-runs/paired-comparison": [
+    { name: "baseline", required: true, type: "string", description: "The baseline run id." },
+    { name: "candidate", required: true, type: "string", description: "The candidate run id." },
+    {
+      name: "passRateMargin",
+      required: false,
+      type: "number",
+      description: "Non-inferiority margin for the pass rate, as a proportion (0.1 is 10 points).",
+    },
+    { name: "scoreMargin", required: false, type: "number", description: "Non-inferiority margin for the mean score." },
+    {
+      name: "costMargin",
+      required: false,
+      type: "number",
+      description: "Non-inferiority margin for the mean cost per item, in USD (higher cost is worse).",
+    },
+    {
+      name: "latencyMargin",
+      required: false,
+      type: "number",
+      description: "Non-inferiority margin for the mean latency per item, in ms (higher latency is worse).",
+    },
+  ],
+};
+
 const HONO_PARAM = /:([A-Za-z0-9_]+)/g;
 /** `/v1/spans/:id` → `/v1/spans/{id}` + the extracted path-param names. */
 function toOpenApiPath(honoPath: string): { path: string; params: string[] } {
@@ -248,13 +300,6 @@ function isExcluded(path: string): boolean {
 export interface MountedRoute {
   method: string;
   path: string;
-  /** The middleware or handler of this entry; a contract entry carries what the route reads (#120). */
-  handler?: unknown;
-}
-
-/** Whether a mounted path belongs in the public document (the coverage test walks the same set). */
-export function isDocumentedRoute(path: string): boolean {
-  return !isExcluded(path);
 }
 
 /**
@@ -278,41 +323,9 @@ export function buildOpenApiDocument(routes: MountedRoute[], version = "dev"): R
   return doc;
 }
 
-/** The contract of each mounted "METHOD /path", read off the contract entries of `app.routes` (#120). */
-function contractsByRoute(routes: MountedRoute[]): Map<string, RouteContractSpec> {
-  const out = new Map<string, RouteContractSpec>();
-  for (const r of routes) {
-    const spec = contractOf(r.handler);
-    if (spec !== undefined) out.set(`${r.method} ${r.path}`, spec);
-  }
-  return out;
-}
-
-/** The query parameters of a contract, generated from its zod object (type, required, default, description). */
-function queryParameters(query: RouteContractSpec["query"]): unknown[] {
-  if (query === undefined || Object.keys(query.shape).length === 0) return [];
-  const registry = new OpenAPIRegistry();
-  registry.registerPath({ method: "get", path: "/q", request: { query }, responses: {} });
-  const doc = new OpenApiGeneratorV3(registry.definitions).generateDocument({
-    openapi: "3.0.3",
-    info: { title: "q", version: "q" },
-  });
-  return (doc.paths?.["/q"]?.get?.parameters ?? []) as unknown[];
-}
-
 function generateOpenApiDocument(routes: MountedRoute[], version: string): Record<string, unknown> {
-  const contracts = contractsByRoute(routes);
   const registry = new OpenAPIRegistry();
-  const named = new Map<string, z.ZodTypeAny>(Object.entries(namedSchemas()));
-  for (const [key, spec] of contracts) {
-    if (spec.body?.kind !== "json") continue;
-    const known = named.get(spec.body.name);
-    if (known !== undefined && known !== spec.body.schema) {
-      throw new Error(`OpenAPI: ${key} names its body ${spec.body.name}, which another schema already uses`);
-    }
-    named.set(spec.body.name, spec.body.schema);
-  }
-  for (const [name, schema] of named) registry.register(name, schema);
+  for (const [name, schema] of Object.entries(namedSchemas())) registry.register(name, schema);
   const components = new OpenApiGeneratorV3(registry.definitions).generateComponents();
 
   const errorRef = { $ref: "#/components/schemas/ApiError" };
@@ -348,8 +361,7 @@ function generateOpenApiDocument(routes: MountedRoute[], version: string): Recor
         "404": errorResponse("Not found"),
       },
     };
-    const spec = contracts.get(key);
-    const queryParams = queryParameters(spec?.query);
+    const queryParams = QUERY_FOR_ROUTE[key] ?? [];
     if (params.length > 0 || queryParams.length > 0) {
       op["parameters"] = [
         ...params.map((name) => ({
@@ -358,20 +370,20 @@ function generateOpenApiDocument(routes: MountedRoute[], version: string): Recor
           required: true,
           schema: { type: "string" },
         })),
-        ...queryParams,
+        ...queryParams.map((q) => ({
+          name: q.name,
+          in: "query",
+          required: q.required,
+          description: q.description,
+          schema: { type: q.type },
+        })),
       ];
     }
-    const body = spec?.body;
-    if (body?.kind === "json") {
+    const requestSchemaName = REQUEST_FOR_ROUTE[key];
+    if (requestSchemaName) {
       op["requestBody"] = {
         required: true,
-        content: { "application/json": { schema: { $ref: `#/components/schemas/${body.name}` } } },
-      };
-    } else if (body?.kind === "raw") {
-      op["requestBody"] = {
-        required: true,
-        description: body.description,
-        content: Object.fromEntries(body.mediaTypes.map((t) => [t, { schema: { type: "string", format: "binary" } }])),
+        content: { "application/json": { schema: { $ref: `#/components/schemas/${requestSchemaName}` } } },
       };
     }
     (paths[path] ??= {})[r.method.toLowerCase()] = op;
