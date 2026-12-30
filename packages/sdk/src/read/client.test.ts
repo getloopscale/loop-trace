@@ -461,11 +461,13 @@ describe("LoopTraceReadClient — write surface (M107)", () => {
     expect(bodyOf(fetchFn)).toEqual({ label: "good", note: "n" });
   });
 
-  it("deleteAnnotations DELETEs /v1/traces/{id}/annotations", async () => {
+  it("deleteAnnotation DELETEs /v1/traces/{id}/annotations with the whole key in the query", async () => {
     const fetchFn = mockFetch({ annotations: [] });
     const client = new LoopTraceReadClient({ baseUrl: BASE, apiKey: KEY, fetch: fetchFn });
-    const res = await client.deleteAnnotations("tr1");
-    expect(new URL(calledUrl(fetchFn)).pathname).toBe("/v1/traces/tr1/annotations");
+    const res = await client.deleteAnnotation("tr1", { name: "feedback", annotatorKind: "HUMAN", spanId: "s1" });
+    const url = new URL(calledUrl(fetchFn));
+    expect(url.pathname).toBe("/v1/traces/tr1/annotations");
+    expect(Object.fromEntries(url.searchParams)).toEqual({ name: "feedback", annotatorKind: "HUMAN", spanId: "s1" });
     expect(methodOf(fetchFn)).toBe("DELETE");
     expect(Array.isArray(res.annotations)).toBe(true);
   });

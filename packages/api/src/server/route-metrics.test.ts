@@ -100,7 +100,7 @@ const CASES: Case[] = [
   { name: "datasetItemsRemoved", counter: datasetItemsRemoved, drive: (a) => json(a, "DELETE", "/v1/datasets/ds-1/items/t1") },
   { name: "tagsAdded", counter: tagsAdded, drive: (a) => json(a, "POST", "/v1/traces/t1/tags", { tag: "prod" }) },
   { name: "tagsRemoved", counter: tagsRemoved, drive: (a) => json(a, "DELETE", "/v1/traces/t1/tags?tag=prod") },
-  { name: "annotationsRemoved", counter: annotationsRemoved, drive: (a) => json(a, "DELETE", "/v1/traces/t1/annotations?name=feedback") },
+  { name: "annotationsRemoved", counter: annotationsRemoved, drive: (a) => json(a, "DELETE", "/v1/traces/t1/annotations?name=feedback&annotatorKind=HUMAN") },
   { name: "replaySessionsRecorded", counter: replaySessionsRecorded, drive: (a) => json(a, "POST", "/v1/replay-sessions", { traceId: "t1" }) },
 ];
 

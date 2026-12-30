@@ -31,6 +31,7 @@ export type {
   UpdateDatasetBody,
   AddDatasetItemBody,
   AnnotateBody,
+  AnnotationKey,
   TagBody,
   RuleConfig,
   JudgeConfig,

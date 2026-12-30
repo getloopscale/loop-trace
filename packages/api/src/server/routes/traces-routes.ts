@@ -18,8 +18,6 @@ import {
   normalizeTag,
   annotationsResponseSchema,
   normalizeAnnotation,
-  DEFAULT_ANNOTATION_NAME,
-  DEFAULT_ANNOTATOR_KIND,
   apiError,
   zodFieldErrors,
 } from "@looptrace/core";
@@ -190,13 +188,29 @@ export function registerTracesRoutes(app: Hono, repo: TraceReadRepository & Anno
     return c.json(annotationsResponseSchema.parse({ annotations }), 200);
   });
 
-  app.delete("/v1/traces/:traceId/annotations", requireScopeOnPrincipal("observability:delete"), async (c) => {
-    // M26b: clear an annotation by its target+channel key. `spanId`/`name`/`kind`
+  app.delete("/v1/traces/:traceId/annotations", bodyLimit413(DEFAULT_ADVANCED_MAX_BYTES), requireScopeOnPrincipal("observability:delete"), async (c) => {
+    // M26b: clear an annotation by its target+channel key. `spanId`/`name`/`annotatorKind`
     // travel in QUERY params (slash-safe, like the tag DELETE). Idempotent.
-    const name = c.req.query("name") ?? DEFAULT_ANNOTATION_NAME;
+    // #120: the key is never guessed. A body is refused (a client that put the key there had the
+    // default annotation removed), and `name` and `annotatorKind` are required; `spanId` absent
+    // means the trace-level annotation of that channel.
+    if ((await c.req.text()).trim().length > 0) {
+      return c.json(
+        apiError("INVALID_BODY", "the annotation key travels in the query (name, annotatorKind, spanId), not in a body"),
+        400,
+      );
+    }
+    const name = c.req.query("name");
+    const annotatorKind = c.req.query("annotatorKind");
+    const missing = [
+      ...(name ? [] : [{ field: "name", issue: "required: the annotation's name" }]),
+      ...(annotatorKind ? [] : [{ field: "annotatorKind", issue: "required: HUMAN, LLM or CODE, as written" }]),
+    ];
+    if (name === undefined || name === "" || annotatorKind === undefined || annotatorKind === "") {
+      return c.json(apiError("INVALID_QUERY", "name and annotatorKind name the annotation to remove", missing), 400);
+    }
     const traceId = c.req.param("traceId");
     const spanId = c.req.query("spanId");
-    const annotatorKind = c.req.query("annotatorKind") ?? DEFAULT_ANNOTATOR_KIND;
     const ws = getPrincipal(c).workspaceId;
     await repo.removeAnnotation(
       traceId,

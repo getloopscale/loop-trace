@@ -104,7 +104,7 @@ const annotated = await client.annotateTrace("trace-123", { label: "regression",
 | `addDatasetItem(id, { traceId })` or `{ input, output }` | `POST /v1/datasets/{id}/items` | the dataset detail |
 | `removeDatasetItem(id, traceId)` | `DELETE /v1/datasets/{id}/items/{traceId}` | the dataset detail |
 | `annotateTrace(traceId, { label?, note? })` | `POST /v1/traces/{id}/annotations` | the annotations |
-| `deleteAnnotations(traceId)` | `DELETE /v1/traces/{id}/annotations` | the annotations |
+| `deleteAnnotation(traceId, { name, annotatorKind, spanId? })` | `DELETE /v1/traces/{id}/annotations` | the annotations |
 | `tagTrace(traceId, { tag })` | `POST /v1/traces/{id}/tags` | the tags |
 | `untagTrace(traceId, tag)` | `DELETE /v1/traces/{id}/tags` | the tags |
 

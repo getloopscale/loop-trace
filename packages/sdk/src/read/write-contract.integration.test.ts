@@ -94,7 +94,7 @@ suite("LoopTraceReadClient write↔read contract (M109)", () => {
   it("annotate → read → delete round-trips", async () => {
     const added = await client.annotateTrace("sdk-t1", { label: "good", note: "nice" });
     expect(added.annotations.length).toBeGreaterThanOrEqual(1);
-    const cleared = await client.deleteAnnotations("sdk-t1");
+    const cleared = await client.deleteAnnotation("sdk-t1", { name: "feedback", annotatorKind: "HUMAN" });
     expect(cleared.annotations.length).toBe(0);
   });
 

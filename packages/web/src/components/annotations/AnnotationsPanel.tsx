@@ -105,8 +105,8 @@ export function AnnotationsPanel({
                 onClick={() =>
                   remove.mutate(
                     a.spanId !== undefined
-                      ? { spanId: a.spanId, name: a.name }
-                      : { name: a.name },
+                      ? { spanId: a.spanId, name: a.name, annotatorKind: a.annotatorKind }
+                      : { name: a.name, annotatorKind: a.annotatorKind },
                   )
                 }
               >
