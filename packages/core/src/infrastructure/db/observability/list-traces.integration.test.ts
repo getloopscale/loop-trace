@@ -41,7 +41,7 @@ suite("listTraces filter/sort (integration, M9)", () => {
   });
 
   async function seed(): Promise<void> {
-    // error trace (any errored span → trace status 'error')
+    // error trace (an errored root span → trace status 'error', #126)
     await repo.save([span({ spanId: "e1", traceId: "t-err", statusCode: "2" })]);
     // ok trace
     await repo.save([span({ spanId: "o1", traceId: "t-ok", statusCode: "1" })]);

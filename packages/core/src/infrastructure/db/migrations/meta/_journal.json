@@ -337,6 +337,13 @@
       "when": 1798665997419,
       "tag": "0049_monitor_attribute_filter",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1798668916492,
+      "tag": "0050_trace_status_from_root_spans",
+      "breakpoints": true
     }
   ]
 }

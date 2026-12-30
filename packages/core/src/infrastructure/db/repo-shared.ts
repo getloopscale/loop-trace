@@ -34,6 +34,22 @@ export const TRACE_START_SQL =
 export const TRACE_END_SQL =
   "coalesce(max(end_time_unix_nano::numeric) FILTER (WHERE parent_span_id IS NULL), max(end_time_unix_nano::numeric))::text";
 
+/** A span's status is an error (`ERROR_STATUS_CODES`). False, never null, for a span with no status. */
+const SPAN_ERRORED_SQL = `coalesce(status_code IN (${ERROR_STATUS_CODES.map((c) => `'${c}'`).join(", ")}), false)`;
+
+/**
+ * A trace's status over its spans, as an aggregate (#126): `error` when one of its root spans
+ * errored, `ok` otherwise, and while no root is stored, `error` when any span errored. An agent
+ * whose tool call failed and that went on to finish has an OK root, so its run is `ok`; the failed
+ * step shows in `TRACE_ERROR_SPAN_COUNT_SQL`. Same pattern as the bounds; the 0050 migration
+ * applies the same rule.
+ */
+export const TRACE_STATUS_SQL =
+  `CASE WHEN coalesce(bool_or(${SPAN_ERRORED_SQL}) FILTER (WHERE parent_span_id IS NULL), bool_or(${SPAN_ERRORED_SQL})) THEN 'error' ELSE 'ok' END`;
+
+/** How many spans of a trace have an error status, root or not (#126). */
+export const TRACE_ERROR_SPAN_COUNT_SQL = `(count(*) FILTER (WHERE ${SPAN_ERRORED_SQL}))::int`;
+
 export const LATENCY_MS_EXPR = "greatest(0, (end_time_unix_nano::numeric - start_time_unix_nano::numeric) / 1e6)";
 
 /**
@@ -217,6 +233,7 @@ export function traceRowToItem(
     }
   }
   if (row.statusCode != null) item.statusCode = row.statusCode;
+  if (row.errorSpanCount != null) item.errorSpanCount = row.errorSpanCount;
   if (row.totalTokens != null) item.totalTokens = row.totalTokens;
   // M18 — enriched columns (existing traces cols + root-span LATERAL).
   if (row.endTimeUnixNano != null) item.endTimeUnixNano = row.endTimeUnixNano;

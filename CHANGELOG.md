@@ -25,6 +25,7 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- A trace's status in `GET /v1/traces`, the overview's error rate and a session's error rate follows its root spans: a trace is `error` when a root span errored and `ok` otherwise. Before, any errored span made it `error`, so an agent whose tool call failed (a test run that exited 2, a missing file) and that went on to finish counted as a failed run. Until a trace's root span is stored, any errored span still makes it `error`. Trace list entries and the root of `GET /v1/traces/:id` carry `errorSpanCount`, the number of spans of the trace with an error status, so a run that recovered from a failed step stays findable. Migration 0050 adds the count and recomputes the status of every stored trace, so the error rate of an existing workspace drops wherever its agents recovered from failed steps. (#126)
 - The SDK's `deleteAnnotations(traceId)` is now `deleteAnnotation(traceId, { name, annotatorKind, spanId? })`, which sends the whole key in the query. The old method sent no key, so it removed the trace-level `feedback` annotation whatever the caller meant, and the server now refuses it. (#120)
 
 ### Fixed

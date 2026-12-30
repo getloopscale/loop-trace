@@ -3131,6 +3131,7 @@ export interface components {
             costUsd?: number;
             /** @enum {string} */
             costSource?: "reported" | "estimated" | "mixed";
+            errorSpanCount?: number;
             reportedCostUsd?: number;
             events?: {
                 name: string;
@@ -3166,6 +3167,7 @@ export interface components {
                 startTimeUnixNano?: string;
                 durationMs?: number;
                 statusCode?: string;
+                errorSpanCount?: number;
                 totalTokens?: number;
                 model?: string;
                 costUsd?: number;
@@ -3428,6 +3430,7 @@ export interface components {
                 startTimeUnixNano?: string;
                 durationMs?: number;
                 statusCode?: string;
+                errorSpanCount?: number;
                 totalTokens?: number;
                 model?: string;
                 costUsd?: number;
