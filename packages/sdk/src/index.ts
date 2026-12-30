@@ -40,6 +40,7 @@ export type {
   EvaluatorUpdateBody,
   MonitorOperator,
   MonitorBody,
+  MonitorFilterClause,
   MonitorRecord,
   RunEvaluatorBody,
   RunResult,

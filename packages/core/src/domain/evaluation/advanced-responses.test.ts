@@ -30,7 +30,7 @@ describe("M118 advanced response schemas", () => {
   });
 
   it("guard_record_accepts_shape_and_rejects_extra_field", () => {
-    const rec = { id: "g1", createdAt: "2026-07-07T00:00:00Z", evaluatorId: "e1", operator: "lt", threshold: 0.5, enabled: true, severity: "warning" };
+    const rec = { id: "g1", createdAt: "2026-07-07T00:00:00Z", evaluatorId: "e1", operator: "lt", threshold: 0.5, enabled: true, severity: "warning", filter: [] };
     expect(monitorRecordSchema.parse(rec)).toEqual(rec);
     expect(() => monitorRecordSchema.parse({ ...rec, workspace_id: "leak" })).toThrow();
   });

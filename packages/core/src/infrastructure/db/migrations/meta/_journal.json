@@ -330,6 +330,13 @@
       "when": 1798551014349,
       "tag": "0048_trace_bounds_from_root_spans",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1798665997419,
+      "tag": "0049_monitor_attribute_filter",
+      "breakpoints": true
     }
   ]
 }

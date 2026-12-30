@@ -41,6 +41,7 @@ import {
   evaluatorRecordSchema,
   evaluatorsListResponseSchema,
   calibrationRecordSchema,
+  monitorSchema,
   calibrationsListResponseSchema,
   evaluationsListResponseSchema,
   monitorRecordSchema,
@@ -126,6 +127,8 @@ function namedSchemas(): Record<string, z.ZodTypeAny> {
     ExternalItemResultsBody: externalItemResultsBodySchema,
     CalibrationRequestBody: calibrationRequestSchema,
     EvaluatorCreateBody: evaluatorSchema,
+    // The create body of a monitor, with its span attribute filter (#115).
+    MonitorCreateBody: monitorSchema,
     // #78 — synthetic cases from traces: the job. Other request bodies come from the route contracts.
     SyntheticCaseJob: syntheticCaseJobResponseSchema,
     AskCopilotResponse: askCopilotResponseSchema,

@@ -77,3 +77,29 @@ describe("buildOpenApiDocument — synthetic-case jobs (#78)", () => {
     expect(get.responses["200"]!.content["application/json"].schema.$ref).toBe("#/components/schemas/SyntheticCaseJob");
   });
 });
+
+describe("buildOpenApiDocument — monitor filter (#115)", () => {
+  // The mounted route, contract included: the request body comes from the route's contract (#120).
+  const routes: MountedRoute[] = buildFullApp().routes.filter((r) => r.path === "/v1/monitors");
+
+  test("the create route documents its body, and both the body and the record carry the filter", () => {
+    const doc = buildOpenApiDocument(routes, "monitor-filter") as {
+      paths: Record<string, Record<string, { requestBody: { content: { "application/json": { schema: { $ref: string } } } } }>>;
+      components: { schemas: Record<string, { properties: Record<string, unknown>; required?: string[] }> };
+    };
+    const post = doc.paths["/v1/monitors"]!["post"]!;
+    expect(post.requestBody.content["application/json"].schema.$ref).toBe("#/components/schemas/MonitorCreateBody");
+
+    const filter = doc.components.schemas["MonitorCreateBody"]!.properties["filter"] as {
+      type: string;
+      items: { oneOf: { properties: { op: { enum: string[] }; attribute: { pattern: string } } }[] };
+    };
+    expect(filter.type).toBe("array");
+    expect(filter.items.oneOf.map((c) => c.properties.op.enum)).toEqual([["eq"], ["anyOf"]]);
+    expect(filter.items.oneOf[0]!.properties.attribute.pattern).toBe("^[A-Za-z0-9_.:-]{1,128}$");
+
+    const record = doc.components.schemas["MonitorRecord"]!;
+    expect(record.properties).toHaveProperty("filter");
+    expect(record.required).toContain("filter");
+  });
+});

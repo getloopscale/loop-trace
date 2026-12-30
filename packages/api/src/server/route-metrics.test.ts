@@ -52,7 +52,7 @@ const EVAL: EvaluatorRecord = {
   id: "e1", name: "has-good", kind: "rule", config: { predicate: "" }, target: "", enabled: true, createdAt: "2026-07-07T00:00:00Z",
 } as unknown as EvaluatorRecord;
 const GUARD: MonitorRecord = {
-  id: "g1", evaluatorId: "e1", operator: "lt", threshold: 0.5, enabled: true, severity: "warning", createdAt: "2026-07-07T00:00:00Z",
+  id: "g1", evaluatorId: "e1", operator: "lt", threshold: 0.5, enabled: true, severity: "warning", filter: [], createdAt: "2026-07-07T00:00:00Z",
 } as unknown as MonitorRecord;
 
 function evaluatorDeps(): EvaluatorApiDeps {

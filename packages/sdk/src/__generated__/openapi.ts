@@ -3798,6 +3798,17 @@ export interface components {
             severity: "info" | "warning" | "critical";
             windowSize?: number;
             rateThreshold?: number;
+            filter: ({
+                attribute: string;
+                /** @enum {string} */
+                op: "eq";
+                value: string;
+            } | {
+                attribute: string;
+                /** @enum {string} */
+                op: "anyOf";
+                value: string[];
+            })[];
             webhookUrl?: string;
         };
         CreatedMonitorRecord: {
@@ -3813,6 +3824,17 @@ export interface components {
             severity: "info" | "warning" | "critical";
             windowSize?: number;
             rateThreshold?: number;
+            filter: ({
+                attribute: string;
+                /** @enum {string} */
+                op: "eq";
+                value: string;
+            } | {
+                attribute: string;
+                /** @enum {string} */
+                op: "anyOf";
+                value: string[];
+            })[];
             webhookUrl?: string;
             webhookSecret?: string;
         };
@@ -3844,6 +3866,17 @@ export interface components {
                 severity: "info" | "warning" | "critical";
                 windowSize?: number;
                 rateThreshold?: number;
+                filter: ({
+                    attribute: string;
+                    /** @enum {string} */
+                    op: "eq";
+                    value: string;
+                } | {
+                    attribute: string;
+                    /** @enum {string} */
+                    op: "anyOf";
+                    value: string[];
+                })[];
                 webhookUrl?: string;
             }[];
             guards: {
@@ -3859,6 +3892,17 @@ export interface components {
                 severity: "info" | "warning" | "critical";
                 windowSize?: number;
                 rateThreshold?: number;
+                filter: ({
+                    attribute: string;
+                    /** @enum {string} */
+                    op: "eq";
+                    value: string;
+                } | {
+                    attribute: string;
+                    /** @enum {string} */
+                    op: "anyOf";
+                    value: string[];
+                })[];
                 webhookUrl?: string;
             }[];
         };
@@ -4444,6 +4488,36 @@ export interface components {
                 apiKeyEnv: string;
             };
         });
+        MonitorCreateBody: {
+            evaluatorId: string;
+            /** @enum {string} */
+            operator: "lt" | "lte" | "gt" | "gte" | "eq" | "label_eq";
+            threshold?: number;
+            labelValue?: string;
+            /** @default true */
+            enabled: boolean;
+            /**
+             * @default warning
+             * @enum {string}
+             */
+            severity: "info" | "warning" | "critical";
+            windowSize?: number;
+            rateThreshold?: number;
+            /** @default [] */
+            filter: ({
+                attribute: string;
+                /** @enum {string} */
+                op: "eq";
+                value: string;
+            } | {
+                attribute: string;
+                /** @enum {string} */
+                op: "anyOf";
+                value: string[];
+            })[];
+            webhookUrl?: string;
+            webhookSecret?: string;
+        };
         SyntheticCaseJob: {
             id: string;
             datasetId: string;
