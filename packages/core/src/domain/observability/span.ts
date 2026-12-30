@@ -83,3 +83,14 @@ export const spanSchema = z.object({
 });
 
 export type Span = z.infer<typeof spanSchema>;
+
+/** A span and the spans under it, as `GET /v1/traces/:traceId` answers the trace (#120). */
+export type TraceTreeSpan = Span & { children: TraceTreeSpan[] };
+
+/**
+ * The answer of `GET /v1/traces/:traceId`: the trace's root span with every other span under it. The handler
+ * parses the tree with this schema before it sends it.
+ */
+export const traceTreeNodeSchema: z.ZodType<TraceTreeSpan> = spanSchema.extend({
+  children: z.lazy(() => z.array(traceTreeNodeSchema)).describe("The spans whose parent is this span."),
+});

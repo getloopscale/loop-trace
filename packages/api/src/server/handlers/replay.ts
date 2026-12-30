@@ -9,6 +9,7 @@
  * holds a provider key; base_url/apiKey stay server config (no SSRF surface).
  */
 import type { Context } from "hono";
+import { z } from "zod";
 
 import {
   replayResponseSchema,
@@ -44,6 +45,25 @@ const MAX_MESSAGES = 100;
 const MAX_TOTAL_BYTES = 256 * 1024; // 256 KiB across all message content
 const MAX_MODEL_LEN = 256;
 const MAX_SCHEMA_BYTES = 32 * 1024; // 32 KiB for the optional structured-output schema (M62)
+
+/**
+ * The body of `POST /v1/traces/:traceId/replay`, documented for `/openapi.json`. `parseReplayBody` below
+ * checks the same fields by hand, with the limits named here.
+ */
+export const replayRequestBodySchema = z
+  .object({
+    messages: z
+      .array(z.object({ role: z.enum(["system", "user", "assistant"]), content: z.string() }))
+      .min(1)
+      .max(MAX_MESSAGES)
+      .describe(`The edited messages; their content is at most ${MAX_TOTAL_BYTES} bytes of UTF-8 in all.`),
+    model: z.string().max(MAX_MODEL_LEN).optional().describe("Trimmed; blank means the server's model."),
+    responseSchema: z
+      .record(z.string(), z.unknown())
+      .optional()
+      .describe(`A JSON schema for structured output, at most ${MAX_SCHEMA_BYTES} bytes serialized (else INVALID_SCHEMA).`),
+  })
+  .describe("The messages to run again against the provider.");
 
 /** True for a plain JSON object (a valid structured-output schema shape) — not array/null/primitive. */
 function isPlainObject(v: unknown): v is object {

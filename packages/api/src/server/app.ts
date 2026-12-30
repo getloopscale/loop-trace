@@ -7,6 +7,10 @@ import {
   sdkMessagesToOtlp,
   type SDKMessage,
   type LoopZeroRunResult,
+  otlpExportResponseSchema,
+  livenessResponseSchema,
+  readinessResponseSchema,
+  versionResponseSchema,
 } from "@looptrace/core";
 
 import {
@@ -164,7 +168,7 @@ function partialSuccessBody(
   rejected: number,
   firstError: string | undefined,
   ignoredCosts: number,
-): { partialSuccess: { rejectedSpans?: number; errorMessage?: string } } {
+): ReturnType<typeof otlpExportResponseSchema.parse> {
   if (rejected > 0) spansRejected.add(rejected);
   if (ignoredCosts > 0) spanCostsIgnored.add(ignoredCosts);
   const messages = [
@@ -175,8 +179,8 @@ function partialSuccessBody(
         ]
       : []),
   ];
-  if (rejected === 0 && messages.length === 0) return { partialSuccess: {} };
-  return { partialSuccess: { rejectedSpans: rejected, errorMessage: messages.join("; ") } };
+  if (rejected === 0 && messages.length === 0) return otlpExportResponseSchema.parse({ partialSuccess: {} });
+  return otlpExportResponseSchema.parse({ partialSuccess: { rejectedSpans: rejected, errorMessage: messages.join("; ") } });
 }
 
 export function createApp(
@@ -264,7 +268,7 @@ export function createApp(
   // The healthz pair stays: the deploy gate described above points at it today, and the
   // contract's migration is additive — removal is its own item after a deprecation deadline.
   const liveness = (c: Context) =>
-    c.json({ status: "ok", version: health?.version ?? "unknown" }, 200);
+    c.json(livenessResponseSchema.parse({ status: "ok", version: health?.version ?? "unknown" }), 200);
   const readiness = async (c: Context) => {
     try {
       // The timeout wraps the probe so a HUNG database cannot hang the readiness check itself —
@@ -275,9 +279,9 @@ export function createApp(
           setTimeout(() => reject(new Error("db probe timeout")), 2000),
         ),
       ]);
-      return c.json({ status: "ready", checks: { db: health?.pingDb ? "ok" : "skipped" } }, 200);
+      return c.json(readinessResponseSchema.parse({ status: "ready", checks: { db: health?.pingDb ? "ok" : "skipped" } }), 200);
     } catch {
-      return c.json({ status: "not_ready", checks: { db: "fail" } }, 503);
+      return c.json(readinessResponseSchema.parse({ status: "not_ready", checks: { db: "fail" } }), 503);
     }
   };
 
@@ -295,13 +299,13 @@ export function createApp(
   // would only prove the container restarted with the right .env.
   app.get("/v1/version", (c) =>
     c.json(
-      {
+      versionResponseSchema.parse({
         name: "looptrace",
         version: health?.version ?? "unknown",
         git_sha: health?.gitSha ?? "unknown",
         built_at: health?.builtAt ?? "unknown",
         node: process.version,
-      },
+      }),
       200,
     ),
   );

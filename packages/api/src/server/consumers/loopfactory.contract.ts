@@ -11,8 +11,10 @@ export interface ConsumerRoute {
   readonly method: "GET" | "POST";
   /** Under `/v1`, with `{name}` for a path parameter, as LoopFactory writes it. */
   readonly path: string;
-  /** The fields LoopFactory reads from the 200 answer: those of the object at `at` under `component`. */
+  /** The fields LoopFactory reads from the answer: those of the object at `at` under `component`. */
   readonly reads?: {
+    /** The status of the answer read, when the route documents more than one success (the first 2xx otherwise). */
+    readonly status?: string;
     readonly component: string;
     readonly at: readonly string[];
     readonly fields: readonly string[];
@@ -43,15 +45,15 @@ export const LOOPFACTORY_ROUTES = {
       fields: ["traceId", "sessionId", "startTimeUnixNano", "costUsd", "inputPreview", "outputPreview"],
     },
   },
-  /** The route answers a `TraceTreeNode` (a `Span` and its `children`); the document gives it no schema. */
+  /** The span tree of one trace: LoopFactory reads the same fields of the root and of every node under it (#120). */
   detail: {
     method: "GET",
     path: "/traces/{traceId}",
     reads: {
-      component: "Span",
+      component: "TraceTreeNode",
       at: [],
       fields: ["name", "inputValue", "outputValue", "attributes", "children"],
-      undocumented: ["children"],
+      also: [{ at: ["children"], fields: ["name", "inputValue", "outputValue", "attributes", "children"] }],
     },
   },
   datasetEnsure: {
@@ -151,20 +153,29 @@ export const LOOPFACTORY_ROUTES = {
     },
   },
   /**
-   * Runs a native evaluator once over the given traces: `{traceIds, limit?}` in. The document gives this route no
-   * request body. Rate limited per workspace: 429 with `Retry-After`.
+   * Runs a native evaluator once over the given traces: `{traceIds, limit?}` in (`EvaluatorRunRequestBody`). Rate
+   * limited per workspace: 429 with `Retry-After`.
    */
   evaluatorRun: {
     method: "POST",
     path: "/evaluators/{id}/run",
     reads: {
-      component: "RunResultResponse",
+      // The route answers 202 with a job to poll, and no path answers a result directly any more (#120).
+      // LoopFactory takes either (`runAnswerSchema`); of the job it reads `id`, `status` and an optional
+      // `result`, which LoopTrace's job does not carry.
+      status: "202",
+      component: "EvaluatorRunJob",
       at: [],
-      fields: ["evaluator", "total", "written", "skipped", "truncated"],
+      fields: ["id", "status", "result"],
+      undocumented: ["result"],
     },
   },
-  /** A run answered with a job; the document gives the job no schema, so only the route is checked. */
-  evaluatorRunJob: { method: "GET", path: "/evaluator-run-jobs/{id}" },
+  /** The job a run answered with, polled until it ends (`runJobSchema` in LoopFactory). */
+  evaluatorRunJob: {
+    method: "GET",
+    path: "/evaluator-run-jobs/{id}",
+    reads: { component: "EvaluatorRunJob", at: [], fields: ["id", "status", "result"], undocumented: ["result"] },
+  },
   /** Called with `from`, `to`, `label` and `cursor` (#105); LoopFactory groups a judge's failures from it. */
   evaluations: {
     method: "GET",

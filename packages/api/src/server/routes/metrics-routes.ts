@@ -20,6 +20,7 @@ import {
   metricCatalogView,
   isValidAttrKey,
   apiError,
+  replaySessionRecordedSchema,
 } from "@looptrace/core";
 
 import { getPrincipal, requireScopeOnPrincipal } from "../auth/middleware.js";
@@ -45,7 +46,7 @@ export function registerMetricsRoutes(app: Hono, repo: AggregateRepository): voi
     }
     await repo.recordReplaySession(traceId, getPrincipal(c).workspaceId);
     replaySessionsRecorded.add(1); // observable: replay-session north-star write volume (pillar c)
-    return c.json({ recorded: true }, 200);
+    return c.json(replaySessionRecordedSchema.parse({ recorded: true }), 200);
   });
 
   app.get("/v1/metrics/north-star", requireScopeOnPrincipal("observability:read"), async (c) => {
