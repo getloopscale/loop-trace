@@ -175,6 +175,27 @@ export {
   type PairedBy,
   type TruthResolution,
 } from "./domain/evaluation/calibration.js";
+// #105 — the verdicts one evaluator recorded, listed by period and label.
+export {
+  evaluationListQuerySchema,
+  evaluationsListResponseSchema,
+  evaluationsPage,
+  decodeEvaluationCursor,
+  type EvaluationCursor,
+  type EvaluationListQuery,
+  type EvaluationPageRow,
+  type EvaluationRepository,
+  type EvaluationsListResponse,
+  type ListedEvaluation,
+} from "./domain/evaluation/evaluation-list.js";
+export {
+  EvaluatorDecisions,
+  decisionsCalibrationLabels,
+  decisionsPromptHash,
+  parseDecisionsServerConfig,
+  type DecisionsConfig,
+} from "./domain/evaluation/decisions.js";
+export { JUDGE_KEY_NOT_ALLOWED, parseJudgeKeyPolicy, type JudgeKeyPolicy } from "./domain/evaluation/judge-key-policy.js";
 export {
   EvaluatorJudges,
   parseJudgeEndpointPolicy,
@@ -213,6 +234,7 @@ export {
 export {
   runEvaluator,
   runSweep,
+  judgeModelOf,
   mapPool,
   RUN_CONCURRENCY,
   type EngineDeps,

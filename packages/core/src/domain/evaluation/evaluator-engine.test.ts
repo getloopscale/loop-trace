@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 
 import { runEvaluator, type EngineDeps } from "./evaluator-engine.js";
+import { EvaluatorJudges } from "./judge-endpoint.js";
 import { evaluatorSchema } from "./evaluator.js";
 import type { EvaluatorRecord } from "./evaluator-repository.js";
 import type { JudgeClient } from "./llm-judge.js";
@@ -143,5 +144,72 @@ describe("M36 run engine (T5.1)", () => {
     expect((await runEvaluator(rec({}), { limit: 2 }, "ws", listExactly(2))).truncated).toBe(false);
     // 3 traces available, cap 2 → fetch 3, get 3 → truncated
     expect((await runEvaluator(rec({}), { limit: 2 }, "ws", listExactly(3))).truncated).toBe(true);
+  });
+});
+
+describe("the judge model on a verdict (#105)", () => {
+  const judgeEv = (config: Record<string, unknown>) =>
+    ({
+      ...evaluatorSchema.parse({ name: "j", kind: "llm_judge", config: { prompt: "rate", model: "m", ...config }, target: "name:child" }),
+      id: "e2",
+      createdAt: "x",
+    }) as EvaluatorRecord;
+  const okJudge: JudgeClient = { judge: async () => ({ score: 1, label: "pass" }) };
+
+  it("records the server judge's model, as the server knows it", async () => {
+    const judges = new EvaluatorJudges({ policy: { allowedBaseUrls: [] }, keyPolicy: new Map(), defaultModel: "server-model" });
+    const { deps: d, writes } = deps({ judge: okJudge, judges });
+    await runEvaluator(judgeEv({}), {}, "ws", d);
+    expect(writes[0]!.verdict).toMatchObject({ label: "pass", judgeModel: "server-model" });
+  });
+
+  it("records no model when the server does not know which one its judge calls, and none for a rule", async () => {
+    const llm = deps({ judge: okJudge });
+    await runEvaluator(judgeEv({}), {}, "ws", llm.deps);
+    expect(llm.writes[0]!.verdict).not.toHaveProperty("judgeModel");
+
+    const rule = deps({ judges: new EvaluatorJudges({ policy: { allowedBaseUrls: [] }, keyPolicy: new Map(), defaultModel: "server-model" }) });
+    await runEvaluator(rec({}), {}, "ws", rule.deps);
+    expect(rule.writes[0]!.verdict).toEqual({ score: 1, label: "pass" });
+  });
+});
+
+describe("a judge key another workspace's evaluator names (#104)", () => {
+  const KEY_ENV = "LOOPTRACE_JUDGE_KEY_TENANT_A";
+  const endpoint = { baseUrl: "https://judge.example/v1", apiKeyEnv: KEY_ENV };
+  const REFUSAL = `JUDGE_KEY_NOT_ALLOWED: this workspace may not use the key env ${KEY_ENV}`;
+  const judgesFor = (calls: string[]) =>
+    new EvaluatorJudges({
+      policy: { allowedBaseUrls: ["https://judge.example/v1"] },
+      keyPolicy: new Map([[KEY_ENV, new Set(["ws-a"])]]),
+      env: { [KEY_ENV]: "tenant-a-key" },
+      fetchImpl: (async (_url: string, init: RequestInit) => {
+        calls.push(new Headers(init.headers).get("authorization") ?? "");
+        return new Response(JSON.stringify({ choices: [{ message: { content: '{"label":"pass","score":1}' } }] }), { status: 200 });
+      }) as unknown as typeof fetch,
+    });
+  const evaluator = (over: Record<string, unknown>) =>
+    ({ ...evaluatorSchema.parse({ name: "j", target: "name:child", ...over }), id: "e3", createdAt: "x" }) as EvaluatorRecord;
+  const llmJudge = evaluator({ kind: "llm_judge", config: { prompt: "rate", model: "m", endpoint } });
+  const llmMetric = evaluator({ kind: "metric", config: { metric: "response_relevancy", model: "m", endpoint } });
+
+  it("fails each span of an llm_judge and of an LLM metric closed for a workspace the key is not listed for, and calls nothing", async () => {
+    const calls: string[] = [];
+    for (const ev of [llmJudge, llmMetric]) {
+      const { deps: d, writes } = deps({ judges: judgesFor(calls) });
+      const result = await runEvaluator(ev, {}, "ws-b", d);
+      expect(result.errors).toEqual([{ spanId: "c", reason: REFUSAL }]);
+      expect(writes).toEqual([]);
+    }
+    expect(calls).toEqual([]);
+  });
+
+  it("scores with the key for the workspace it is listed for", async () => {
+    const calls: string[] = [];
+    const { deps: d, writes } = deps({ judges: judgesFor(calls) });
+    const result = await runEvaluator(llmJudge, {}, "ws-a", d);
+    expect(result.errors).toEqual([]);
+    expect(writes).toHaveLength(1);
+    expect(calls).toEqual(["Bearer tenant-a-key"]);
   });
 });

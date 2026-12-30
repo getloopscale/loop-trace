@@ -75,11 +75,16 @@ describe("parseJudgeEndpointPolicy", () => {
 
 describe("EvaluatorJudges", () => {
   const policy = { allowedBaseUrls: ["https://a.example/v1", "https://b.example"] };
+  const keyPolicy = new Map([
+    ["LOOPTRACE_JUDGE_KEY_A", new Set(["ws"])],
+    ["LOOPTRACE_JUDGE_KEY_B", new Set(["ws"])],
+  ]);
 
   it("calls the evaluator's own endpoint with its model and the key from the named env var", async () => {
     const { calls, fetchImpl } = recordingFetch('{"label":"pass"}');
     const judges = new EvaluatorJudges({
       policy,
+      keyPolicy,
       env: { LOOPTRACE_JUDGE_KEY_A: "key-a" },
       fetchImpl,
     });
@@ -87,7 +92,7 @@ describe("EvaluatorJudges", () => {
       prompt: "p",
       model: "model-a",
       endpoint: { baseUrl: "https://a.example/v1/", apiKeyEnv: "LOOPTRACE_JUDGE_KEY_A" },
-    });
+    }, "ws");
     expect(await client.judge("p", "io")).toEqual({ label: "pass" });
     expect(calls).toEqual([{ url: "https://a.example/v1/chat/completions", authorization: "Bearer key-a", model: "model-a" }]);
   });
@@ -95,45 +100,92 @@ describe("EvaluatorJudges", () => {
 
   it("refuses an endpoint outside the allowlist, before any call", () => {
     const { calls, fetchImpl } = recordingFetch('{"label":"pass"}');
-    const judges = new EvaluatorJudges({ policy, env: {}, fetchImpl });
+    const judges = new EvaluatorJudges({ policy, keyPolicy, env: {}, fetchImpl });
     const config = { prompt: "p", model: "m", endpoint: { baseUrl: "https://attacker.example/v1" } };
     expect(judges.refusal(config.endpoint)).toMatch(/not in LOOPTRACE_JUDGE_ENDPOINT_ALLOWLIST/);
-    expect(() => judges.judgeFor(config)).toThrow(/not in LOOPTRACE_JUDGE_ENDPOINT_ALLOWLIST/);
+    expect(() => judges.judgeFor(config, "ws")).toThrow(/not in LOOPTRACE_JUDGE_ENDPOINT_ALLOWLIST/);
     expect(calls).toEqual([]);
   });
 
   it("fails closed when the named env var is not set, instead of calling without a key", () => {
-    const judges = new EvaluatorJudges({ policy, env: {} });
+    const judges = new EvaluatorJudges({ policy, keyPolicy, env: {} });
     expect(() =>
-      judges.judgeFor({ prompt: "p", model: "m", endpoint: { baseUrl: "https://b.example", apiKeyEnv: "LOOPTRACE_JUDGE_KEY_B" } }),
+      judges.judgeFor({ prompt: "p", model: "m", endpoint: { baseUrl: "https://b.example", apiKeyEnv: "LOOPTRACE_JUDGE_KEY_B" } }, "ws"),
     ).toThrow(/LOOPTRACE_JUDGE_KEY_B is not set/);
   });
 
   it("names the model each evaluator calls", () => {
-    const judges = new EvaluatorJudges({ defaultModel: "server-model", policy, env: {} });
+    const judges = new EvaluatorJudges({ defaultModel: "server-model", policy, keyPolicy, env: {} });
     expect(judges.modelFor({ prompt: "p", model: "own", endpoint: { baseUrl: "https://b.example" } })).toBe("own");
     expect(judges.modelFor({ prompt: "p", model: "ignored" })).toBe("server-model");
   });
 });
 
+describe("which workspaces may use a judge key (#104)", () => {
+  const policy = { allowedBaseUrls: ["https://a.example/v1"] };
+  const keyPolicy = new Map([["LOOPTRACE_JUDGE_KEY_A", new Set(["ws-a"])]]);
+  const target = (apiKeyEnv: string) => ({ prompt: "p", model: "m", endpoint: { baseUrl: "https://a.example/v1", apiKeyEnv } });
+
+  it("calls the endpoint with the key for a workspace the key is listed for", async () => {
+    const { calls, fetchImpl } = recordingFetch('{"label":"pass"}');
+    const judges = new EvaluatorJudges({ policy, keyPolicy, env: { LOOPTRACE_JUDGE_KEY_A: "key-a" }, fetchImpl });
+    expect(await judges.judgeFor(target("LOOPTRACE_JUDGE_KEY_A"), "ws-a").judge("p", "io")).toEqual({ label: "pass" });
+    expect(calls.map((c) => c.authorization)).toEqual(["Bearer key-a"]);
+  });
+
+  it("refuses another workspace and a key listed for none, before any call", () => {
+    const { calls, fetchImpl } = recordingFetch('{"label":"pass"}');
+    const judges = new EvaluatorJudges({
+      policy,
+      keyPolicy,
+      env: { LOOPTRACE_JUDGE_KEY_A: "key-a", LOOPTRACE_JUDGE_KEY_UNLISTED: "key-u" },
+      fetchImpl,
+    });
+    expect(() => judges.judgeFor(target("LOOPTRACE_JUDGE_KEY_A"), "ws-b")).toThrow(
+      "JUDGE_KEY_NOT_ALLOWED: this workspace may not use the key env LOOPTRACE_JUDGE_KEY_A",
+    );
+    expect(() => judges.judgeFor(target("LOOPTRACE_JUDGE_KEY_UNLISTED"), "ws-a")).toThrow(
+      "JUDGE_KEY_NOT_ALLOWED: this workspace may not use the key env LOOPTRACE_JUDGE_KEY_UNLISTED",
+    );
+    expect(calls).toEqual([]);
+  });
+
+  it("refuses in the same words whether the key env is set or not, and never with the key", () => {
+    const set = new EvaluatorJudges({ policy, keyPolicy, env: { LOOPTRACE_JUDGE_KEY_A: "key-a" } });
+    const unset = new EvaluatorJudges({ policy, keyPolicy, env: {} });
+    const reason = (judges: EvaluatorJudges) => resolveJudge(defaultJudge, judges, target("LOOPTRACE_JUDGE_KEY_A"), "ws-b");
+    expect(reason(set)).toBe("JUDGE_KEY_NOT_ALLOWED: this workspace may not use the key env LOOPTRACE_JUDGE_KEY_A");
+    expect(reason(unset)).toBe(reason(set));
+    expect(String(reason(set))).not.toContain("key-a");
+  });
+
+  it("lets any workspace call an allowed endpoint that names no key", async () => {
+    const { calls, fetchImpl } = recordingFetch('{"label":"pass"}');
+    const judges = new EvaluatorJudges({ policy, keyPolicy, env: {}, fetchImpl });
+    const client = judges.judgeFor({ prompt: "p", model: "m", endpoint: { baseUrl: "https://a.example/v1" } }, "ws-b");
+    expect(await client.judge("p", "io")).toEqual({ label: "pass" });
+    expect(calls.map((c) => c.authorization)).toEqual([null]);
+  });
+});
+
 describe("resolveJudge", () => {
   it("uses the server judge for an evaluator that names no endpoint", async () => {
-    const judges = new EvaluatorJudges({ policy: { allowedBaseUrls: [] }, env: {} });
-    const client = resolveJudge(defaultJudge, judges, { prompt: "p", model: "m" });
+    const judges = new EvaluatorJudges({ policy: { allowedBaseUrls: [] }, keyPolicy: new Map(), env: {} });
+    const client = resolveJudge(defaultJudge, judges, { prompt: "p", model: "m" }, "ws");
     expect(typeof client).not.toBe("string");
     expect(await (client as JudgeClient).judge("p", "io")).toEqual({ label: "from-default" });
   });
 
   it("gives the refusal as the reason, so the run records it per span", () => {
-    const judges = new EvaluatorJudges({ policy: { allowedBaseUrls: [] }, env: {} });
-    expect(resolveJudge(defaultJudge, judges, { prompt: "p", model: "m", endpoint: { baseUrl: "https://a.example" } })).toMatch(
+    const judges = new EvaluatorJudges({ policy: { allowedBaseUrls: [] }, keyPolicy: new Map(), env: {} });
+    expect(resolveJudge(defaultJudge, judges, { prompt: "p", model: "m", endpoint: { baseUrl: "https://a.example" } }, "ws")).toMatch(
       /not in LOOPTRACE_JUDGE_ENDPOINT_ALLOWLIST/,
     );
   });
 
   it("says why when no judge can serve the evaluator", () => {
-    expect(resolveJudge(null, undefined, { prompt: "p", model: "m" })).toBe("judge not configured");
-    expect(resolveJudge(defaultJudge, undefined, { prompt: "p", model: "m", endpoint: { baseUrl: "https://a.example" } })).toBe(
+    expect(resolveJudge(null, undefined, { prompt: "p", model: "m" }, "ws")).toBe("judge not configured");
+    expect(resolveJudge(defaultJudge, undefined, { prompt: "p", model: "m", endpoint: { baseUrl: "https://a.example" } }, "ws")).toBe(
       "per-evaluator judge endpoints are not enabled on this server",
     );
   });

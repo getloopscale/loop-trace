@@ -16,6 +16,7 @@ import {
 import type { EvaluatorRecord, EvaluatorRepository } from "./evaluator-repository.js";
 import type { JudgeClient } from "./llm-judge.js";
 import { JudgeError } from "./llm-judge.js";
+import { scoreDecision, type EvaluatorDecisions } from "./decisions.js";
 import { resolveJudge, type EvaluatorJudges } from "./judge-endpoint.js";
 import { DEFAULT_METRIC_THRESHOLD, evaluateMetric, metricDefinition, readsReference, type MetricOutcome } from "./metric-catalog.js";
 import { metricInputs } from "./metric-inputs.js";
@@ -39,8 +40,32 @@ export interface EngineDeps {
    * closed per span with the reason, and the others score as usual.
    */
   references?: MetricReferenceSource;
+  /**
+   * The Decisions API clients of `decisions` evaluators. Absent: the server has no Decisions API
+   * configured, and such an evaluator fails closed per span with the reason.
+   */
+  decisions?: EvaluatorDecisions;
   /** Per-backfill trace cap (D7). */
   backfillMax: number;
+}
+
+/**
+ * The model an evaluator's judge calls, or null when it calls none or the server does not know it:
+ * a decisions evaluator's model, an `llm_judge` or LLM metric's own model with an endpoint, the
+ * server judge's model otherwise. A verdict and a calibration record it.
+ */
+export function judgeModelOf(ev: Evaluator, judges: EvaluatorJudges | undefined): string | null {
+  if (ev.kind === "decisions") return ev.config.model;
+  if (ev.kind === "rule") return null;
+  if (ev.kind === "metric" && metricDefinition(ev.config.metric)?.method !== "llm") return null;
+  const target = { prompt: "", model: ev.config.model ?? "", endpoint: ev.config.endpoint };
+  if (judges !== undefined) return judges.modelFor(target);
+  return ev.config.endpoint !== undefined ? target.model : null;
+}
+
+/** The verdict as stored: with the judge's model when there is one. */
+function withJudgeModel(verdict: Verdict, model: string | null): Verdict {
+  return model !== null ? { ...verdict, judgeModel: model } : verdict;
 }
 
 /** The reference a metric reads: the `expected` of a dataset item whose source is the trace. */
@@ -178,16 +203,21 @@ export async function runEvaluator(
   result.total = targets.length;
 
   // Phase B — score with bounded concurrency (rule = serial/CPU; llm_judge = pooled I/O).
-  const calls = ev.kind === "llm_judge" || (ev.kind === "metric" && metricDefinition(ev.config.metric)?.method === "llm");
+  const calls =
+    ev.kind === "llm_judge" ||
+    ev.kind === "decisions" ||
+    (ev.kind === "metric" && metricDefinition(ev.config.metric)?.method === "llm");
   const concurrency = calls ? hooks.concurrency ?? RUN_CONCURRENCY : 1;
+  const judgeModel = judgeModelOf(ev, deps.judges);
   await mapPool(targets, concurrency, async ({ span, hasChildren, node }) => {
-    if (ev.kind === "metric") {
+    if (ev.kind === "metric" || ev.kind === "decisions") {
       // A failed reference read is that span's error, like a judge failure: the run goes on.
-      const outcome = await scoreMetric(ev, node, workspaceId, deps).catch(
+      const score = ev.kind === "metric" ? scoreMetric(ev, node, workspaceId, deps) : scoreDecision(ev.config, node, deps.decisions, workspaceId);
+      const outcome = await score.catch(
         (err: unknown): MetricOutcome => ({ kind: "error", reason: err instanceof Error ? err.message : String(err) }),
       );
       if (outcome.kind === "verdict") {
-        await deps.evaluatorRepo.writeVerdict(workspaceId, span, ev.name, outcome.verdict);
+        await deps.evaluatorRepo.writeVerdict(workspaceId, span, ev.name, withJudgeModel(outcome.verdict, judgeModel));
         result.written += 1;
       } else if (outcome.kind === "skipped") {
         result.skipped += 1;
@@ -199,7 +229,7 @@ export async function runEvaluator(
       await deps.evaluatorRepo.writeVerdict(workspaceId, span, ev.name, verdict);
       result.written += 1;
     } else {
-      const judge = resolveJudge(deps.judge, deps.judges, ev.config);
+      const judge = resolveJudge(deps.judge, deps.judges, ev.config, workspaceId);
       const io = spanIO(span);
       if (typeof judge === "string") {
         // Fail closed: no judge for this evaluator (none configured, or its endpoint is refused).
@@ -209,7 +239,7 @@ export async function runEvaluator(
       } else {
         try {
           const judged = await judge.judge(ev.config.prompt, io);
-          const verdict: Verdict = { ...judged, promptHash: promptHash(ev.config.prompt) };
+          const verdict = withJudgeModel({ ...judged, promptHash: promptHash(ev.config.prompt) }, judgeModel);
           await deps.evaluatorRepo.writeVerdict(workspaceId, span, ev.name, verdict);
           result.written += 1;
         } catch (err) {
@@ -257,7 +287,7 @@ async function scoreMetric(
   if ("error" in read) return { kind: "error", reason: read.error };
   const judge =
     def.method === "llm"
-      ? resolveJudge(deps.judge, deps.judges, { prompt: def.prompt ?? "", model: config.model ?? "", endpoint: config.endpoint })
+      ? resolveJudge(deps.judge, deps.judges, { prompt: def.prompt ?? "", model: config.model ?? "", endpoint: config.endpoint }, workspaceId)
       : null;
   return evaluateMetric(def, read.inputs, {
     judge,

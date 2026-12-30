@@ -275,6 +275,13 @@ export const spanEvaluations = pgTable(
     // #77: `sha256:<hex>` of the prompt a judge was given, on a verdict LoopTrace's own judge wrote
     // (an `llm_judge` or an LLM metric). Null for a rule, a deterministic metric or an ingested eval.
     promptHash: text("prompt_hash"),
+    // What the call that wrote the verdict cost, in USD, when its provider reported usage (a
+    // `decisions` evaluator). Null for every other verdict.
+    costUsd: doublePrecision("cost_usd"),
+    // The model the judge behind the verdict called (#105): a `decisions` evaluator's model, an
+    // `llm_judge` or LLM metric's when the server knows it. Null for a rule, a deterministic metric,
+    // an ingested eval and every verdict written before 0047.
+    judgeModel: text("judge_model"),
     // When the verdict was last written. Rate monitors read "the last N evaluated traces"
     // off it, and a monitor notifies only for verdicts written after its webhook was set.
     evaluatedAt: timestamp("evaluated_at", { withTimezone: true }).defaultNow().notNull(),

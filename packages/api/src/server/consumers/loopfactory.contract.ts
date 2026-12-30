@@ -1,6 +1,6 @@
 /**
  * What LoopFactory (getloopscale/loopfactory) calls on LoopTrace, copied from its `TRACE_ROUTES` in
- * `src/server/trace/contract.ts` at loopfactory `1b556561` (#88). LoopFactory reaches LoopTrace through the
+ * `src/server/trace/contract.ts` at loopfactory `deea397e` (#88, #117). LoopFactory reaches LoopTrace through the
  * LoopScale Console, whose edge rewrites `/v1/lens/*` to `/v1/*`, so every path here is under `/v1`.
  *
  * `loopfactory.contract.test.ts` checks each entry against the document `/openapi.json` serves. A change that
@@ -18,6 +18,8 @@ export interface ConsumerRoute {
     readonly fields: readonly string[];
     /** Fields LoopFactory reads that the document does not describe (checked nowhere here). */
     readonly undocumented?: readonly string[];
+    /** Other objects of the same component LoopFactory reads, each at its own path. */
+    readonly also?: readonly { readonly at: readonly string[]; readonly fields: readonly string[] }[];
   };
   /** The fields LoopFactory sends as the JSON body, which the route takes as `component`. */
   readonly sends?: {
@@ -25,6 +27,9 @@ export interface ConsumerRoute {
     readonly fields: readonly string[];
   };
 }
+
+/** What LoopFactory reads of the paired cost and latency of a comparison: printed beside the pass rate. */
+const PAIRED_MEAN_FIELDS = ["baselineMean", "candidateMean", "difference", "ci95"] as const;
 
 export const LOOPFACTORY_ROUTES = {
   /** OTLP JSON in; LoopFactory reads only the status. */
@@ -77,7 +82,7 @@ export const LOOPFACTORY_ROUTES = {
   experimentRunCreate: {
     method: "POST",
     path: "/experiment-runs",
-    reads: { component: "ExperimentRun", at: [], fields: ["id", "status", "datasetVersion"] },
+    reads: { component: "ExperimentRun", at: [], fields: ["id", "status", "datasetVersion", "heldOut"] },
   },
   experimentRunItems: {
     method: "POST",
@@ -106,6 +111,10 @@ export const LOOPFACTORY_ROUTES = {
         "minimumDetectableEffect",
         "margin",
         "verdict",
+      ],
+      also: [
+        { at: ["metrics", "costUsd"], fields: PAIRED_MEAN_FIELDS },
+        { at: ["metrics", "latencyMs"], fields: PAIRED_MEAN_FIELDS },
       ],
     },
   },
@@ -139,6 +148,31 @@ export const LOOPFACTORY_ROUTES = {
         "abstentionRate",
         "truncated",
       ],
+    },
+  },
+  /**
+   * Runs a native evaluator once over the given traces: `{traceIds, limit?}` in. The document gives this route no
+   * request body. Rate limited per workspace: 429 with `Retry-After`.
+   */
+  evaluatorRun: {
+    method: "POST",
+    path: "/evaluators/{id}/run",
+    reads: {
+      component: "RunResultResponse",
+      at: [],
+      fields: ["evaluator", "total", "written", "skipped", "truncated"],
+    },
+  },
+  /** A run answered with a job; the document gives the job no schema, so only the route is checked. */
+  evaluatorRunJob: { method: "GET", path: "/evaluator-run-jobs/{id}" },
+  /** Called with `from`, `to`, `label` and `cursor` (#105); LoopFactory groups a judge's failures from it. */
+  evaluations: {
+    method: "GET",
+    path: "/evaluators/{id}/evaluations",
+    reads: {
+      component: "EvaluationsListResponse",
+      at: ["evaluations"],
+      fields: ["traceId", "spanId", "label", "score", "explanation", "judgeModel", "promptHash", "costUsd", "evaluatedAt"],
     },
   },
   createMonitor: {

@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { round3 } from "./tool-stats.js";
-import { computeTraceCost, type PriceTable } from "./pricing.js";
+import { spanCost, type PriceTable } from "./pricing.js";
 
 /**
  * Time-range presets (M11). Each maps to a Postgres `interval` (the scan window)
@@ -74,6 +74,11 @@ export interface RawObservability {
     outputTokens: number;
     cacheReadTokens?: number | undefined;
     cacheCreationTokens?: number | undefined;
+    /**
+     * Set when every span of the row reported `gen_ai.usage.cost`: their sum. A model's spans
+     * come as one row that reported and one that did not, so `spanCost` prices each row (#112).
+     */
+    reportedCostUsd?: number | undefined;
   }[];
 }
 
@@ -85,8 +90,8 @@ function isoBucket(bucket: Date | string): string {
 
 /**
  * Pure shaping of raw observability rows into the response DTO (M11). error-rate
- * guards divide-by-zero; per-model cost is computed from tokens × the price table
- * (`computeTraceCost`, M5 — an unpriced model contributes $0, real tokens); all
+ * guards divide-by-zero; per-model cost follows `spanCost`, the rule a trace's cost uses: a
+ * reported cost wins, and the rest is priced from tokens (an unpriced model contributes $0); all
  * floats are `round3`-ed for a clean DTO. Deterministic + unit-testable; the SQL
  * is cross-checked against it in integration.
  */
@@ -110,25 +115,38 @@ export function shapeObservability(
       p95Ms: round3(r.p95),
       p99Ms: round3(r.p99),
     })),
-    tokensByModel: raw.tokensByModel.map((r) => ({
-      periodStart: isoBucket(r.bucket),
-      model: r.model,
-      totalTokens: (r.inputTokens || 0) + (r.outputTokens || 0),
-      costUsd: round3(
-        computeTraceCost(
-          [
-            {
-              model: r.model,
-              inputTokens: r.inputTokens || 0,
-              outputTokens: r.outputTokens || 0,
-              // M52 / looptrace#71 Finding 1: cache tokens are billable — include them.
-              cacheReadTokens: r.cacheReadTokens || 0,
-              cacheCreationTokens: r.cacheCreationTokens || 0,
-            },
-          ],
-          priceTable,
-        ),
-      ),
-    })),
+    tokensByModel: costByModel(raw.tokensByModel, priceTable),
   };
+}
+
+/**
+ * One row per bucket and model, its cost decided by `spanCost` for each raw row (#112), so the
+ * cost tile agrees with the trace rows, which read `traces.cost_usd`. Cache tokens are billable
+ * and priced too (M52 / looptrace#71 Finding 1). Rounded once, after the rows are summed.
+ */
+function costByModel(
+  rows: RawObservability["tokensByModel"],
+  priceTable: PriceTable,
+): ObservabilityResponse["tokensByModel"] {
+  const byKey = new Map<string, { periodStart: string; model: string; totalTokens: number; costUsd: number }>();
+  for (const r of rows) {
+    const periodStart = isoBucket(r.bucket);
+    const key = `${periodStart}\u0000${r.model}`;
+    const acc = byKey.get(key) ?? { periodStart, model: r.model, totalTokens: 0, costUsd: 0 };
+    acc.totalTokens += (r.inputTokens || 0) + (r.outputTokens || 0);
+    acc.costUsd +=
+      spanCost(
+        {
+          model: r.model,
+          inputTokens: r.inputTokens || 0,
+          outputTokens: r.outputTokens || 0,
+          cacheReadTokens: r.cacheReadTokens || 0,
+          cacheCreationTokens: r.cacheCreationTokens || 0,
+          ...(r.reportedCostUsd !== undefined ? { reportedCostUsd: r.reportedCostUsd } : {}),
+        },
+        priceTable,
+      )?.costUsd ?? 0;
+    byKey.set(key, acc);
+  }
+  return [...byKey.values()].map((m) => ({ ...m, costUsd: round3(m.costUsd) }));
 }

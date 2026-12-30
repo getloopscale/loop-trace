@@ -8,8 +8,13 @@
  * point a judge anywhere could make this server send requests, and a key, to a host of its choice.
  * The check runs when the evaluator is saved and again before every call, since the allowlist and
  * the env can change after an evaluator was saved.
+ *
+ * The server also decides who may use a key. An endpoint's `apiKeyEnv` is usable only by the
+ * workspaces listed in `LOOPTRACE_JUDGE_KEY_<NAME>_WORKSPACES` (`judge-key-policy.ts`, the same
+ * policy a `decisions` evaluator follows), asked before the env var is read (#104).
  */
 import type { JudgeEndpoint } from "./judge-endpoint-schema.js";
+import { judgeKeyRefusal, type JudgeKeyPolicy } from "./judge-key-policy.js";
 import { JudgeError, OpenAICompatibleJudge, type JudgeClient } from "./llm-judge.js";
 
 export { JUDGE_KEY_ENV_PATTERN, judgeEndpointSchema, type JudgeEndpoint } from "./judge-endpoint-schema.js";
@@ -58,6 +63,8 @@ export interface EvaluatorJudgesOptions {
   /** The server judge's model, reported by calibrations. */
   defaultModel?: string;
   policy: JudgeEndpointPolicy;
+  /** Which workspaces may use each key env var an endpoint names (`parseJudgeKeyPolicy`). */
+  keyPolicy: JudgeKeyPolicy;
   /** Where the named key env vars are read. */
   env?: NodeJS.ProcessEnv;
   fetchImpl?: typeof fetch;
@@ -79,10 +86,22 @@ export class EvaluatorJudges {
     return null;
   }
 
-  /** The judge of an endpoint. Throws {@link JudgeError} when it may not or cannot be called. */
-  judgeFor(target: JudgeTarget & { endpoint: JudgeEndpoint }): JudgeClient {
+  /**
+   * Why a workspace may not use the key an endpoint names, or null when it may or the endpoint
+   * names none. Decided from the key policy alone, so it never tells whether the env var is set.
+   */
+  keyRefusal(endpoint: JudgeEndpoint, workspaceId: string): string | null {
+    if (endpoint.apiKeyEnv === undefined) return null;
+    return judgeKeyRefusal(this.opts.keyPolicy, endpoint.apiKeyEnv, workspaceId);
+  }
+
+  /**
+   * The judge of an endpoint for a workspace. Throws {@link JudgeError} when it may not or cannot
+   * be called; the key env var is read only for a workspace allowed to use it.
+   */
+  judgeFor(target: JudgeTarget & { endpoint: JudgeEndpoint }, workspaceId: string): JudgeClient {
     const endpoint = target.endpoint;
-    const refused = this.refusal(endpoint);
+    const refused = this.refusal(endpoint) ?? this.keyRefusal(endpoint, workspaceId);
     if (refused !== null) throw new JudgeError(refused);
     const baseUrl = normalizeBaseUrl(endpoint.baseUrl);
     let apiKey: string | undefined;
@@ -116,19 +135,20 @@ export class EvaluatorJudges {
 }
 
 /**
- * The judge for an evaluator, or the reason there is none. `judges` absent means the server was
- * built without per-evaluator endpoints (a test app, or an older composition root).
+ * The judge for an evaluator of a workspace, or the reason there is none. `judges` absent means the
+ * server was built without per-evaluator endpoints (a test app, or an older composition root).
  */
 export function resolveJudge(
   defaultJudge: JudgeClient | null,
   judges: EvaluatorJudges | undefined,
   target: JudgeTarget,
+  workspaceId: string,
 ): JudgeClient | string {
   const endpoint = target.endpoint;
   if (endpoint === undefined) return defaultJudge ?? "judge not configured";
   if (judges === undefined) return "per-evaluator judge endpoints are not enabled on this server";
   try {
-    return judges.judgeFor({ ...target, endpoint });
+    return judges.judgeFor({ ...target, endpoint }, workspaceId);
   } catch (err) {
     if (err instanceof JudgeError) return err.message;
     throw err;

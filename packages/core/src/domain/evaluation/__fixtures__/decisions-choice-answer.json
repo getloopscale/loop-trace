@@ -1,0 +1,22 @@
+{
+  "answers": [
+    {
+      "type": "choice",
+      "name": "label",
+      "choice": "released",
+      "probabilities": [
+        { "value": "released", "probability": 0.91 },
+        { "value": "sent_back", "probability": 0.09 }
+      ],
+      "confidence": 0.8
+    }
+  ],
+  "model": "gpt-6-luna",
+  "usage": {
+    "input_tokens": 274,
+    "input_tokens_details": { "cached_tokens": 0, "cache_write_tokens": 0 },
+    "output_tokens": 0,
+    "output_tokens_details": { "reasoning_tokens": 0 },
+    "total_tokens": 274
+  }
+}

@@ -121,6 +121,12 @@ export class DrizzleEvaluatorRepository implements EvaluatorRepository, MetricRe
           passLabel: values.passLabel,
           failLabel: values.failLabel,
           enabled: values.enabled,
+          // #109: a post of an existing name is the whole definition again, so the
+          // auto-eval fields are written too. An omitted one takes its schema default,
+          // as it would on a first creation.
+          autoEnabled: values.autoEnabled,
+          sampling: values.sampling,
+          filter: values.filter,
         },
       })
       .returning();
@@ -360,6 +366,8 @@ export class DrizzleEvaluatorRepository implements EvaluatorRepository, MetricRe
         label: verdict.label ?? null,
         explanation: verdict.explanation ?? null,
         promptHash: verdict.promptHash ?? null,
+        costUsd: verdict.costUsd ?? null,
+        judgeModel: verdict.judgeModel ?? null,
       })
       .onConflictDoUpdate({
         target: [
@@ -372,6 +380,8 @@ export class DrizzleEvaluatorRepository implements EvaluatorRepository, MetricRe
           label: verdict.label ?? null,
           explanation: verdict.explanation ?? null,
           promptHash: verdict.promptHash ?? null,
+          costUsd: verdict.costUsd ?? null,
+          judgeModel: verdict.judgeModel ?? null,
           // A verdict written again is a new evaluation: rate monitors and webhooks read this.
           evaluatedAt: sql`now()`,
         },
