@@ -85,7 +85,10 @@ export interface paths {
         /** GET /v1/analytics/cost */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description day by default. */
+                    period?: "day" | "week";
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -157,7 +160,12 @@ export interface paths {
         /** GET /v1/analytics/prompt-usage */
         get: {
             parameters: {
-                query?: never;
+                query: {
+                    /** @description The prompt name. */
+                    prompt: string;
+                    /** @description Days back (7 by default). */
+                    windowDays?: number;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -375,7 +383,16 @@ export interface paths {
         /** GET /v1/analytics/usage-by-user */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Days back. */
+                    days?: number;
+                    /** @description Users per page. */
+                    limit?: number;
+                    /** @description Users to skip. */
+                    offset?: number;
+                    /** @description day adds a daily series per user. */
+                    bucket?: "day";
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -510,7 +527,11 @@ export interface paths {
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DatasetNameBody"];
+                };
+            };
             responses: {
                 /** @description OK */
                 200: {
@@ -641,7 +662,11 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DatasetNameBody"];
+                };
+            };
             responses: {
                 /** @description OK */
                 200: {
@@ -1215,7 +1240,13 @@ export interface paths {
         /** GET /v1/labeling-queue */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    status?: "pending" | "resolved";
+                    /** @description 1 by default. */
+                    page?: number;
+                    /** @description 50 by default. */
+                    pageSize?: number;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -1294,7 +1325,11 @@ export interface paths {
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LabelingExportBody"];
+                };
+            };
             responses: {
                 /** @description OK */
                 200: {
@@ -1442,7 +1477,11 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LabelResolutionBody"];
+                };
+            };
             responses: {
                 /** @description OK */
                 200: {
@@ -1579,7 +1618,10 @@ export interface paths {
         /** GET /v1/metrics/evaluators */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The period, 24h by default. */
+                    range?: "1h" | "24h" | "7d" | "30d";
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -1723,7 +1765,10 @@ export interface paths {
         /** GET /v1/metrics/observability */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The period, 24h by default. */
+                    range?: "1h" | "24h" | "7d" | "30d";
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -1795,7 +1840,10 @@ export interface paths {
         /** GET /v1/metrics/scores */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The period, 24h by default. */
+                    range?: "1h" | "24h" | "7d" | "30d";
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -1867,7 +1915,10 @@ export interface paths {
         /** GET /v1/metrics/span-attributes */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description An attribute key: its top values; absent for the top keys. */
+                    key?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -1946,7 +1997,11 @@ export interface paths {
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReplaySessionBody"];
+                };
+            };
             responses: {
                 /** @description OK */
                 200: {
@@ -2018,7 +2073,11 @@ export interface paths {
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RunIngestBody"];
+                };
+            };
             responses: {
                 /** @description OK */
                 200: {
@@ -2083,7 +2142,10 @@ export interface paths {
         /** GET /v1/sessions */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    limit?: number;
+                    offset?: number;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -2303,7 +2365,38 @@ export interface paths {
         /** GET /v1/traces */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Only traces with this status. */
+                    status?: "ok" | "error";
+                    /** @description Only traces that called this model. */
+                    model?: string;
+                    /** @description Start of the period (ISO 8601 with offset). */
+                    from?: string;
+                    /** @description End of the period (ISO 8601 with offset). */
+                    to?: string;
+                    /** @description Sort key (recent by default). */
+                    order_by?: "recent" | "latency" | "tokens" | "cost";
+                    /** @description Sort direction. */
+                    dir?: "asc" | "desc";
+                    /** @description Traces per page. */
+                    limit?: number;
+                    /** @description Traces to skip. */
+                    offset?: number;
+                    /** @description csv answers a CSV export of the same query. */
+                    format?: "json" | "csv";
+                    /** @description Only traces with this tag. */
+                    tag?: string;
+                    /** @description Full-text search over span input and output. */
+                    q?: string;
+                    /** @description Span query, for example kind:llm status:error. */
+                    span_query?: string;
+                    min_cost_usd?: number;
+                    max_cost_usd?: number;
+                    min_tokens?: number;
+                    max_tokens?: number;
+                    /** @description Only traces of this session. */
+                    session_id?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -2366,7 +2459,13 @@ export interface paths {
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: never;
+            /** @description An OTLP ExportTraceServiceRequest, protobuf or JSON, optionally gzip encoded. */
+            requestBody: {
+                content: {
+                    "application/x-protobuf": string;
+                    "application/json": string;
+                };
+            };
             responses: {
                 /** @description OK */
                 200: {
@@ -2572,7 +2671,11 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AnnotationBody"];
+                };
+            };
             responses: {
                 /** @description OK */
                 200: {
@@ -2624,7 +2727,14 @@ export interface paths {
         /** DELETE /v1/traces/:traceId/annotations */
         delete: {
             parameters: {
-                query?: never;
+                query: {
+                    /** @description The annotation's name, for example feedback. */
+                    name: string;
+                    /** @description The annotation's kind, as written: HUMAN, LLM or CODE. */
+                    annotatorKind: string;
+                    /** @description The span of the annotation; absent for the trace-level one. */
+                    spanId?: string;
+                };
                 header?: never;
                 path: {
                     traceId: string;
@@ -2778,7 +2888,11 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["EnqueueForLabelingBody"];
+                };
+            };
             responses: {
                 /** @description OK */
                 200: {
@@ -2910,7 +3024,11 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["TraceTagBody"];
+                };
+            };
             responses: {
                 /** @description OK */
                 200: {
@@ -2962,7 +3080,10 @@ export interface paths {
         /** DELETE /v1/traces/:traceId/tags */
         delete: {
             parameters: {
-                query?: never;
+                query: {
+                    /** @description The tag to remove (1 to 64 characters). */
+                    tag: string;
+                };
                 header?: never;
                 path: {
                     traceId: string;
@@ -4217,17 +4338,6 @@ export interface components {
                 error?: string;
             }[];
         };
-        DatasetItemCreateBody: {
-            traceId?: string;
-            input?: string;
-            output?: string;
-            /** @description Defaults to `fixed`; a run draws held-out items from `held_out`. */
-            split?: string;
-            expected?: unknown;
-            metadata?: {
-                [key: string]: unknown;
-            };
-        };
         CalibrationRequestBody: {
             /** Format: date-time */
             from: string;
@@ -4334,31 +4444,6 @@ export interface components {
                 apiKeyEnv: string;
             };
         });
-        SyntheticCasesRequestBody: {
-            /** @description The split the items go to. `fixed` is refused with SPLIT_NOT_ALLOWED. */
-            split: string;
-            /** @description How many items to write, spread over the seed traces. */
-            count: number;
-            source: {
-                /** @enum {string} */
-                status?: "ok" | "error";
-                model?: string;
-                tag?: string;
-                q?: string;
-                spanQuery?: string;
-                sessionId?: string;
-                /**
-                 * Format: date-time
-                 * @description Start of the period, ISO 8601.
-                 */
-                from: string;
-                /**
-                 * Format: date-time
-                 * @description End of the period, ISO 8601.
-                 */
-                to: string;
-            };
-        };
         SyntheticCaseJob: {
             id: string;
             datasetId: string;
@@ -4398,6 +4483,83 @@ export interface components {
             latencyMs: number;
             model: string;
             costUsd?: number;
+        };
+        RunIngestBody: {
+            /** @description The run's SDKMessage events, in order. */
+            messages: unknown[];
+            /** @description The run's result message. */
+            result?: unknown;
+            /** @description Epoch ms of the run's start; a number in [0, now + 1 day]. */
+            startTimeMs?: unknown;
+        };
+        TraceTagBody: {
+            tag: string;
+        };
+        AnnotationBody: {
+            /** @description Up to 64 characters, for example thumbs_up. */
+            label?: string;
+            /** @description Free text. */
+            note?: string;
+            /** @description The span annotated; absent for the trace. */
+            spanId?: string;
+            /** @description The annotation's channel (feedback by default). */
+            name?: string;
+            /** @description Who annotated: HUMAN (default), LLM or CODE. */
+            annotatorKind?: string;
+        };
+        ReplaySessionBody: {
+            traceId: string;
+        };
+        DatasetNameBody: {
+            name: string;
+        };
+        DatasetItemCreateBody: {
+            traceId?: string;
+            input?: string;
+            output?: string;
+            /** @description Defaults to `fixed`; a run draws held-out items from `held_out`. */
+            split?: string;
+            expected?: unknown;
+            metadata?: {
+                [key: string]: unknown;
+            };
+        };
+        SyntheticCasesRequestBody: {
+            /** @description The split the items go to. `fixed` is refused with SPLIT_NOT_ALLOWED. */
+            split: string;
+            /** @description How many items to write, spread over the seed traces. */
+            count: number;
+            source: {
+                /** @enum {string} */
+                status?: "ok" | "error";
+                model?: string;
+                tag?: string;
+                q?: string;
+                spanQuery?: string;
+                sessionId?: string;
+                /**
+                 * Format: date-time
+                 * @description Start of the period, ISO 8601.
+                 */
+                from: string;
+                /**
+                 * Format: date-time
+                 * @description End of the period, ISO 8601.
+                 */
+                to: string;
+            };
+        };
+        EnqueueForLabelingBody: {
+            spanId: string;
+        };
+        LabelResolutionBody: {
+            label: string;
+            score?: number;
+            note?: string;
+        };
+        LabelingExportBody: {
+            /** @description The dataset name. */
+            name: string;
         };
     };
     responses: never;

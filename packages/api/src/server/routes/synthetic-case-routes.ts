@@ -23,6 +23,7 @@ import {
 import type { ChatClient } from "@looptrace/core/provider";
 
 import { getPrincipal, requireScopeOnPrincipal } from "../auth/middleware.js";
+import { contract } from "../route-contract.js";
 import { bodyLimit413, DEFAULT_ADVANCED_MAX_BYTES } from "../body-caps.js";
 import { syntheticJobsRateLimited, syntheticJobsStarted } from "../metrics.js";
 
@@ -45,6 +46,7 @@ export function registerSyntheticCaseRoutes(
     "/v1/datasets/:datasetId/synthetic-jobs",
     bodyLimit413(DEFAULT_ADVANCED_MAX_BYTES),
     requireScopeOnPrincipal("observability:write"),
+    contract({ body: { kind: "json", name: "SyntheticCasesRequestBody", schema: syntheticCasesRequestSchema } }),
     async (c) => {
       const ws = getPrincipal(c).workspaceId;
       let body: unknown;
@@ -89,7 +91,7 @@ export function registerSyntheticCaseRoutes(
     },
   );
 
-  app.get("/v1/datasets/:datasetId/synthetic-jobs/:jobId", requireScopeOnPrincipal("observability:read"), (c) => {
+  app.get("/v1/datasets/:datasetId/synthetic-jobs/:jobId", requireScopeOnPrincipal("observability:read"), contract({}), (c) => {
     const job = deps.registry.get(getPrincipal(c).workspaceId, c.req.param("jobId"));
     if (job === null || job.datasetId !== c.req.param("datasetId")) {
       return c.json(apiError("SYNTHETIC_JOB_NOT_FOUND", "not found"), 404);

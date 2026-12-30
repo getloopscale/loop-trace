@@ -46,7 +46,7 @@ import { evaluatorRunRateLimited, evaluatorRunsStarted, evaluatorsCreated, monit
  * M82 — a partial evaluator edit. `name` follows the same rule as create; `kind`+`config`, when present,
  * must satisfy the create discriminated union (never a half-typed config). A bare `{name}` renames.
  */
-const evaluatorUpdateSchema = z
+export const evaluatorUpdateSchema = z
   .object({
     name: z.string().regex(/^[a-z0-9_-]{1,64}$/, "name must match ^[a-z0-9_-]{1,64}$").optional(),
     target: z.string().optional(),

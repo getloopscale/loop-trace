@@ -4,6 +4,7 @@
  * workspace-from-Principal (M22) are unchanged. The repo port is injected by `createApp`.
  */
 import type { Hono } from "hono";
+import { z } from "zod";
 
 import {
   type DatasetRepository,
@@ -15,9 +16,11 @@ import {
   NameConflictError,
   apiError,
   zodFieldErrors,
+  datasetItemCreateBodySchema,
 } from "@looptrace/core";
 
 import { getPrincipal, requireScopeOnPrincipal } from "../auth/middleware.js";
+import { contract } from "../route-contract.js";
 import {
   datasetItemsAdded,
   datasetsCreated,
@@ -27,15 +30,18 @@ import {
 } from "../metrics.js";
 import { bodyLimit413, DATASET_ITEM_MAX_BYTES, DATASET_NAME_MAX_BYTES } from "../body-caps.js"; // M118 (D1)
 
+/** The body of a dataset create or rename: its name, 1 to 120 characters after trimming. */
+const datasetNameBodySchema = z.object({ name: z.string() });
+
 // M130 (ISP) — narrowed from the composite `SpanRepository` to the single role used: datasets.
 export function registerDatasetRoutes(app: Hono, repo: DatasetRepository): void {
-  app.get("/v1/datasets", requireScopeOnPrincipal("observability:read"), async (c) => {
+  app.get("/v1/datasets", requireScopeOnPrincipal("observability:read"), contract({}), async (c) => {
     // M26d: all datasets with their item counts, newest-first.
     const datasets = await repo.listDatasets(getPrincipal(c).workspaceId);
     return c.json(datasetsResponseSchema.parse({ datasets }), 200);
   });
 
-  app.post("/v1/datasets", bodyLimit413(DATASET_NAME_MAX_BYTES), requireScopeOnPrincipal("observability:write"), async (c) => {
+  app.post("/v1/datasets", bodyLimit413(DATASET_NAME_MAX_BYTES), requireScopeOnPrincipal("observability:write"), contract({ body: { kind: "json", name: "DatasetNameBody", schema: datasetNameBodySchema } }), async (c) => {
     // M26d: create-or-get a dataset by name (D1, idempotent). 400 on a blank name.
     let body: unknown;
     try {
@@ -52,7 +58,7 @@ export function registerDatasetRoutes(app: Hono, repo: DatasetRepository): void 
     return c.json(datasetSchema.parse(dataset), 200);
   });
 
-  app.get("/v1/datasets/:datasetId", requireScopeOnPrincipal("observability:read"), async (c) => {
+  app.get("/v1/datasets/:datasetId", requireScopeOnPrincipal("observability:read"), contract({}), async (c) => {
     // M26d: a dataset + its items (snapshot input/output), or 404 if absent.
     const detail = await repo.getDataset(
       c.req.param("datasetId"),
@@ -63,7 +69,7 @@ export function registerDatasetRoutes(app: Hono, repo: DatasetRepository): void 
       : c.json(apiError("NOT_FOUND", "not found"), 404);
   });
 
-  app.post("/v1/datasets/:datasetId/items", bodyLimit413(DATASET_ITEM_MAX_BYTES), requireScopeOnPrincipal("observability:write"), async (c) => {
+  app.post("/v1/datasets/:datasetId/items", bodyLimit413(DATASET_ITEM_MAX_BYTES), requireScopeOnPrincipal("observability:write"), contract({ body: { kind: "json", name: "DatasetItemCreateBody", schema: datasetItemCreateBodySchema } }), async (c) => {
     // M26d: add a trace to a dataset (snapshot at add-time, D2). 400 on a missing
     // traceId, 404 when the dataset OR the trace is absent (D3); idempotent otherwise.
     let body: unknown;
@@ -107,7 +113,7 @@ export function registerDatasetRoutes(app: Hono, repo: DatasetRepository): void 
     return c.json(datasetDetailSchema.parse(detail), 200);
   });
 
-  app.put("/v1/datasets/:datasetId", bodyLimit413(DATASET_NAME_MAX_BYTES), requireScopeOnPrincipal("observability:write"), async (c) => {
+  app.put("/v1/datasets/:datasetId", bodyLimit413(DATASET_NAME_MAX_BYTES), requireScopeOnPrincipal("observability:write"), contract({ body: { kind: "json", name: "DatasetNameBody", schema: datasetNameBodySchema } }), async (c) => {
     // M82: rename a dataset. 400 on a blank name, 404 absent, 409 on a duplicate name (ADR-1).
     let body: unknown;
     try {
@@ -130,7 +136,7 @@ export function registerDatasetRoutes(app: Hono, repo: DatasetRepository): void 
     }
   });
 
-  app.delete("/v1/datasets/:datasetId", requireScopeOnPrincipal("observability:delete"), async (c) => {
+  app.delete("/v1/datasets/:datasetId", requireScopeOnPrincipal("observability:delete"), contract({ body: { kind: "none" } }), async (c) => {
     // M82: delete a dataset + cascade its items and experiment runs (ADR-2). Idempotent: absent → 404.
     const ok = await repo.deleteDataset(c.req.param("datasetId"), getPrincipal(c).workspaceId);
     if (!ok) return c.json(apiError("NOT_FOUND", "not found"), 404);
@@ -138,7 +144,7 @@ export function registerDatasetRoutes(app: Hono, repo: DatasetRepository): void 
     return c.body(null, 204);
   });
 
-  app.delete("/v1/datasets/:datasetId/items/:traceId", requireScopeOnPrincipal("observability:delete"), async (c) => {
+  app.delete("/v1/datasets/:datasetId/items/:traceId", requireScopeOnPrincipal("observability:delete"), contract({ body: { kind: "none" } }), async (c) => {
     // M26d: remove an item by (dataset, trace). Idempotent. Returns the dataset (404
     // only if the dataset itself is absent — a missing item is a no-op).
     const datasetId = c.req.param("datasetId");

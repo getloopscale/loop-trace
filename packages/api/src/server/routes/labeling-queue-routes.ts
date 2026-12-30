@@ -5,6 +5,7 @@
  * enqueue/resolve/export); the workspace is ALWAYS the resolved Principal's, never the body/params.
  */
 import type { Hono } from "hono";
+import { z } from "zod";
 
 import {
   type LabelingQueueRepository,
@@ -16,14 +17,28 @@ import {
 } from "@looptrace/core";
 
 import { getPrincipal, requireScopeOnPrincipal } from "../auth/middleware.js";
+import { contract } from "../route-contract.js";
 import { labelingItemsEnqueued, labelingItemsResolved, labelingQueueExports } from "../metrics.js";
 import { bodyLimit413, DEFAULT_ADVANCED_MAX_BYTES } from "../body-caps.js"; // M118 (D1) — small-body 64 KiB cap
 
 const EXPORT_NAME_MAX = 120;
 
 // M130 (ISP) — narrowed from the composite `SpanRepository` to the single role used: labeling queue.
+const labelingQueueQuery = z.object({
+  status: z.enum(["pending", "resolved"]).optional(),
+  page: z.number().int().optional().describe("1 by default."),
+  pageSize: z.number().int().optional().describe("50 by default."),
+});
+
+/** A review of a queued span (`normalizeLabelResolution`: the label is required, the score is clamped to 0..1). */
+const labelResolutionBodySchema = z.object({
+  label: z.string(),
+  score: z.number().optional(),
+  note: z.string().optional(),
+});
+
 export function registerLabelingQueueRoutes(app: Hono, repo: LabelingQueueRepository): void {
-  app.get("/v1/labeling-queue", requireScopeOnPrincipal("observability:read"), async (c) => {
+  app.get("/v1/labeling-queue", requireScopeOnPrincipal("observability:read"), contract({ query: labelingQueueQuery }), async (c) => {
     // Server-paginated, optionally status-filtered. Params whitelisted; always workspace-scoped.
     const statusRaw = c.req.query("status");
     const status: LabelingQueueStatus | undefined =
@@ -41,12 +56,12 @@ export function registerLabelingQueueRoutes(app: Hono, repo: LabelingQueueReposi
     return c.json(labelingQueuePageSchema.parse(result), 200);
   });
 
-  app.get("/v1/labeling-queue/:itemId", requireScopeOnPrincipal("observability:read"), async (c) => {
+  app.get("/v1/labeling-queue/:itemId", requireScopeOnPrincipal("observability:read"), contract({}), async (c) => {
     const item = await repo.getLabelingQueueItem(c.req.param("itemId"), getPrincipal(c).workspaceId);
     return item ? c.json(labelingQueueItemSchema.parse(item), 200) : c.json(apiError("NOT_FOUND", "not found"), 404);
   });
 
-  app.post("/v1/traces/:traceId/enqueue-for-labeling", bodyLimit413(DEFAULT_ADVANCED_MAX_BYTES), requireScopeOnPrincipal("observability:write"), async (c) => {
+  app.post("/v1/traces/:traceId/enqueue-for-labeling", bodyLimit413(DEFAULT_ADVANCED_MAX_BYTES), requireScopeOnPrincipal("observability:write"), contract({ body: { kind: "json", name: "EnqueueForLabelingBody", schema: z.object({ spanId: z.string().min(1).max(256) }) } }), async (c) => {
     // Enqueue a span for review. 400 on a missing spanId; idempotent on (workspace, trace, span).
     let body: unknown;
     try {
@@ -64,7 +79,7 @@ export function registerLabelingQueueRoutes(app: Hono, repo: LabelingQueueReposi
     return c.json(labelingQueueItemSchema.parse(item), 200);
   });
 
-  app.post("/v1/labeling-queue/:itemId/resolve", bodyLimit413(DEFAULT_ADVANCED_MAX_BYTES), requireScopeOnPrincipal("observability:write"), async (c) => {
+  app.post("/v1/labeling-queue/:itemId/resolve", bodyLimit413(DEFAULT_ADVANCED_MAX_BYTES), requireScopeOnPrincipal("observability:write"), contract({ body: { kind: "json", name: "LabelResolutionBody", schema: labelResolutionBodySchema } }), async (c) => {
     // Resolve with a label/score/note. 400 on a blank label (an empty resolution is not a review),
     // 404 when the item is absent / another workspace.
     let body: unknown;
@@ -85,7 +100,7 @@ export function registerLabelingQueueRoutes(app: Hono, repo: LabelingQueueReposi
     return c.json(labelingQueueItemSchema.parse(item), 200);
   });
 
-  app.post("/v1/labeling-queue/export-as-dataset", bodyLimit413(DEFAULT_ADVANCED_MAX_BYTES), requireScopeOnPrincipal("observability:write"), async (c) => {
+  app.post("/v1/labeling-queue/export-as-dataset", bodyLimit413(DEFAULT_ADVANCED_MAX_BYTES), requireScopeOnPrincipal("observability:write"), contract({ body: { kind: "json", name: "LabelingExportBody", schema: z.object({ name: z.string().describe("The dataset name.") }) } }), async (c) => {
     // Export the workspace's RESOLVED items as a golden dataset (reuses M44). 400 on a blank name.
     let body: unknown;
     try {
