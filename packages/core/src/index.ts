@@ -87,6 +87,7 @@ export {
   deriveKind,
   type EvaluatorKind,
   type MonitorOperator,
+  type MonitorFilterClause,
   type Evaluator,
   type Monitor,
   type Verdict,

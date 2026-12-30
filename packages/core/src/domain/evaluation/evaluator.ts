@@ -92,6 +92,34 @@ export type Evaluator = z.infer<typeof evaluatorSchema>;
 /** The most traces a rate monitor may look back over. */
 export const MAX_MONITOR_WINDOW = 1000;
 
+/** The most clauses a monitor filter may hold, and the most values one `anyOf` clause may list. */
+export const MAX_MONITOR_FILTER_CLAUSES = 10;
+export const MAX_MONITOR_FILTER_VALUES = 50;
+
+/** A span attribute key as OpenTelemetry names them: `agent.version`, `gen_ai.request.model`. */
+const attributeKey = z
+  .string()
+  .regex(/^[A-Za-z0-9_.:-]{1,128}$/, "attribute must be 1 to 128 characters of [A-Za-z0-9_.:-]");
+const attributeValue = z.string().max(1024);
+
+/**
+ * One clause of a monitor filter. A trace satisfies it when some span of the trace, in the same
+ * workspace, carries the attribute with the value (`eq`) or with one of the values (`anyOf`).
+ * Values are compared as text, as `attributes ->> key` reads them.
+ */
+export const monitorFilterClauseSchema = z.discriminatedUnion("op", [
+  z.object({ attribute: attributeKey, op: z.literal("eq"), value: attributeValue }).strict(),
+  z
+    .object({
+      attribute: attributeKey,
+      op: z.literal("anyOf"),
+      value: z.array(attributeValue).min(1).max(MAX_MONITOR_FILTER_VALUES),
+    })
+    .strict(),
+]);
+
+export type MonitorFilterClause = z.infer<typeof monitorFilterClauseSchema>;
+
 /**
  * A flag-only guard over an evaluator's verdict.
  *
@@ -99,6 +127,11 @@ export const MAX_MONITOR_WINDOW = 1000;
  * window the monitor breaches on every such trace. With `windowSize` and `rateThreshold` it is
  * a rate monitor: it breaches when the share of breaching traces among the last `windowSize`
  * evaluated traces reaches `rateThreshold`, and only once the window is full.
+ *
+ * `filter` limits the monitor to the traces that satisfy every clause, so a monitor can watch
+ * one agent version (`agent.version = v2`) instead of every verdict of the evaluator in the
+ * workspace. An empty filter watches every trace. Two monitors that differ only by their filter
+ * are two monitors.
  *
  * `webhookUrl` turns on delivery of each breach as a signed POST. `webhookSecret` is the
  * Standard Webhooks `whsec_` secret that signs it; when omitted the server generates one, and
@@ -114,6 +147,7 @@ export const monitorSchema = z
     severity: z.enum(MONITOR_SEVERITIES).default("warning"),
     windowSize: z.number().int().min(1).max(MAX_MONITOR_WINDOW).optional(),
     rateThreshold: z.number().gt(0).max(1).optional(),
+    filter: z.array(monitorFilterClauseSchema).max(MAX_MONITOR_FILTER_CLAUSES).default([]),
     webhookUrl: z.string().min(1).max(2048).optional(),
     webhookSecret: z
       .string()

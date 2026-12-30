@@ -8,11 +8,13 @@
  *
  * The per-trace breach predicate mirrors `evaluateMonitor` (domain/evaluation/evaluator.ts)
  * and the CASE of `DrizzleEvaluatorRepository.listBreachingTraces`, with the monitor's
- * operator, threshold and label passed as parameters.
+ * operator, threshold and label passed as parameters. Both reads count only the verdicts of the
+ * traces the monitor's filter selects (`traceSatisfiesFilterSql`, passed as a jsonb parameter).
  */
 import type { Queryable } from "../../../domain/evaluation/eval-job-claim.js";
 import { seesEveryWorkspace } from "../worker-policies.js";
-import type { MonitorOperator } from "../../../domain/evaluation/evaluator.js";
+import type { MonitorFilterClause, MonitorOperator } from "../../../domain/evaluation/evaluator.js";
+import { traceSatisfiesFilterSql } from "./monitor-filter-sql.js";
 import type { MonitorSeverity } from "../../../domain/evaluation/monitor-webhook.js";
 
 /** A monitor with a webhook, as the daemon evaluates it. */
@@ -27,6 +29,8 @@ export interface ArmedMonitor {
   severity: MonitorSeverity;
   windowSize: number | null;
   rateThreshold: number | null;
+  /** The traces whose verdicts count; empty for every trace. */
+  filter: MonitorFilterClause[];
   armedAt: Date;
   alertState: "ok" | "breached";
 }
@@ -53,7 +57,7 @@ const breachParams = (m: ArmedMonitor): unknown[] => [m.operator, m.threshold, m
 export async function listArmedMonitors(q: Queryable): Promise<ArmedMonitor[]> {
   const res = await q.query(
     `SELECT m.id, m.workspace_id, m.evaluator_id, e.name AS evaluator_name, m.operator, m.threshold,
-            m.label_value, m.severity, m.window_size, m.rate_threshold, m.webhook_armed_at, m.alert_state
+            m.label_value, m.severity, m.window_size, m.rate_threshold, m.filter, m.webhook_armed_at, m.alert_state
        FROM monitors m
        JOIN evaluators e ON e.id = m.evaluator_id AND e.workspace_id = m.workspace_id
       WHERE m.enabled = 1 AND m.webhook_url IS NOT NULL AND m.webhook_armed_at IS NOT NULL
@@ -70,6 +74,7 @@ export async function listArmedMonitors(q: Queryable): Promise<ArmedMonitor[]> {
     severity: r["severity"] as MonitorSeverity,
     windowSize: r["window_size"] == null ? null : Number(r["window_size"]),
     rateThreshold: r["rate_threshold"] == null ? null : Number(r["rate_threshold"]),
+    filter: (r["filter"] ?? []) as MonitorFilterClause[],
     armedAt: r["webhook_armed_at"] as Date,
     alertState: r["alert_state"] === "breached" ? "breached" : "ok",
   }));
@@ -94,6 +99,7 @@ export async function newBreachingTraces(q: Queryable, m: ArmedMonitor, limit: n
        FROM span_evaluations se
       WHERE se.workspace_id = $1 AND se.name = $2 AND se.evaluated_at >= $3
         AND ${breachCase(6)}
+        AND ${traceSatisfiesFilterSql("$9::jsonb")}
         AND NOT EXISTS (
           SELECT 1 FROM monitor_webhook_deliveries d
            WHERE d.workspace_id = $1 AND d.monitor_id = $4 AND d.dedup_key = 'trace:' || se.trace_id
@@ -101,7 +107,7 @@ export async function newBreachingTraces(q: Queryable, m: ArmedMonitor, limit: n
       GROUP BY se.trace_id
       ORDER BY max(se.evaluated_at), se.trace_id
       LIMIT $5`,
-    [m.workspaceId, m.evaluatorName, m.armedAt, m.id, limit, ...breachParams(m)],
+    [m.workspaceId, m.evaluatorName, m.armedAt, m.id, limit, ...breachParams(m), JSON.stringify(m.filter)],
   );
   return res.rows.map((r) => ({
     traceId: String(r["trace_id"]),
@@ -118,7 +124,8 @@ export interface RateWindowReading {
 }
 
 /**
- * Reads the window. A trace is evaluated when it has a verdict with the monitor's name, placed
+ * Reads the window. A trace is evaluated when it has a verdict with the monitor's name and the
+ * monitor's filter selects it, placed
  * at its latest one, and breaches when any of its verdicts does.
  */
 export async function readRateWindow(q: Queryable, m: ArmedMonitor): Promise<RateWindowReading> {
@@ -127,6 +134,7 @@ export async function readRateWindow(q: Queryable, m: ArmedMonitor): Promise<Rat
        SELECT se.trace_id, bool_or(${breachCase(4)}) AS breached
          FROM span_evaluations se
         WHERE se.workspace_id = $1 AND se.name = $2
+          AND ${traceSatisfiesFilterSql("$7::jsonb")}
         GROUP BY se.trace_id
         ORDER BY max(se.evaluated_at) DESC, se.trace_id DESC
         LIMIT $3
@@ -135,7 +143,7 @@ export async function readRateWindow(q: Queryable, m: ArmedMonitor): Promise<Rat
             (count(*) FILTER (WHERE breached))::int AS breaching,
             coalesce(array_agg(trace_id ORDER BY trace_id) FILTER (WHERE breached), '{}') AS trace_ids
        FROM last_traces`,
-    [m.workspaceId, m.evaluatorName, m.windowSize ?? 0, ...breachParams(m)],
+    [m.workspaceId, m.evaluatorName, m.windowSize ?? 0, ...breachParams(m), JSON.stringify(m.filter)],
   );
   const row = res.rows[0] ?? {};
   return {

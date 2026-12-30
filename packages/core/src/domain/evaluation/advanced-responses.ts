@@ -11,7 +11,7 @@
  */
 import { z } from "zod";
 
-import { EVALUATOR_KINDS, MONITOR_OPERATORS, ruleConfigSchema, judgeConfigSchema } from "./evaluator.js";
+import { EVALUATOR_KINDS, MONITOR_OPERATORS, monitorFilterClauseSchema, ruleConfigSchema, judgeConfigSchema } from "./evaluator.js";
 import { decisionsRecordConfigSchema } from "./decisions-config.js";
 import { metricRecordConfigSchema } from "./metric-catalog.js";
 import { experimentRunSchema } from "./experiment.js";
@@ -110,6 +110,8 @@ export const monitorRecordSchema = z
     severity: z.enum(MONITOR_SEVERITIES),
     windowSize: z.number().int().optional(),
     rateThreshold: z.number().optional(),
+    /** The traces the monitor watches: every clause must hold on some span of the trace. Empty watches all. */
+    filter: z.array(monitorFilterClauseSchema),
     webhookUrl: z.string().optional(),
   })
   .strict();
