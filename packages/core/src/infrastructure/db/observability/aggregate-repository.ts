@@ -272,7 +272,7 @@ export async function aggregateObservability(
   const { interval, trunc } = RANGE_BUCKETS[range];
 
   // Traffic: trace count + error count per bucket. traces.status_code is the M9
-  // recompute ('error' when any span errored, else 'ok') — NOT a raw OTLP code,
+  // recompute ('error' when a root span errored, else 'ok', #126) — NOT a raw OTLP code,
   // so the FILTER matches the literal 'error', not ERROR_STATUS_CODES.
   const trafficRes = await db.execute(sql`
     SELECT date_trunc(${trunc}, updated_at) AS bucket,

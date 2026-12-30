@@ -35,7 +35,7 @@ export class InvalidFeedbackError extends Error {
   }
 }
 
-const TURN_ID_MAX = 128;
+export const TURN_ID_MAX = 128;
 
 /**
  * Validate + normalize a raw feedback body at the boundary. Throws InvalidFeedbackError (→ 400) on a

@@ -7,7 +7,6 @@
 import { and, asc, desc, eq, getTableColumns, gte, inArray, isNull, lte, or, notInArray, sql, type SQL } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { DEFAULT_WORKSPACE_ID } from "../../../domain/principal.js";
-import { ERROR_STATUS_CODES } from "../../../domain/observability/tool-stats.js";
 import { isCostSource, traceCost, type PriceTable } from "../../../domain/observability/pricing.js";
 import { parseSpanQuery } from "../../../domain/observability/span-query.js";
 import type { Span } from "../../../domain/observability/span.js";
@@ -15,7 +14,7 @@ import type { ListTracesOptions, TraceListResponse } from "../../../domain/obser
 import type { TraceCost } from "../../../domain/observability/cost.js";
 import type { TraceTreeNode } from "../../../domain/observability/span-repository.js";
 import { spans, traces, traceTags, spanEvaluations } from "../schema.js";
-import { spanClauseSql, toRow, fromRow, traceRowToItem, TRACE_START_SQL, TRACE_END_SQL } from "../repo-shared.js";
+import { spanClauseSql, toRow, fromRow, traceRowToItem, TRACE_START_SQL, TRACE_END_SQL, TRACE_STATUS_SQL, TRACE_ERROR_SPAN_COUNT_SQL } from "../repo-shared.js";
 
 export async function save(
   db: NodePgDatabase,
@@ -98,13 +97,12 @@ export async function save(
       // The lock taken at the top of this transaction also serializes concurrent
       // ingests of the SAME trace here, so each recompute sees all prior-committed
       // spans (READ COMMITTED recompute alone undercounts under interleaving).
-      // Trace-level status = 'error' if ANY span errored (error propagates from
-      // child to parent — the common error-propagation convention), else 'ok'. This populates the
-      // previously-unset traces.status_code so the list can surface + filter it
-      // (M9); error tokens are the same constant the UI/tool-stats use.
-      const errorList = ERROR_STATUS_CODES.map((c) => `'${c}'`).join(", ");
+      // Trace-level status (#126): the status of its root spans, or of any span until a root is
+      // stored, normalized to 'ok'/'error' so the list can surface + filter it (M9). The count of
+      // errored spans keeps a recovered failure findable. Error tokens are the same constant the
+      // UI/tool-stats use.
       await tx.execute(sql`
-        INSERT INTO traces (trace_id, workspace_id, session_id, name, start_time_unix_nano, end_time_unix_nano, input_tokens, output_tokens, total_tokens, cost_usd, status_code, updated_at)
+        INSERT INTO traces (trace_id, workspace_id, session_id, name, start_time_unix_nano, end_time_unix_nano, input_tokens, output_tokens, total_tokens, cost_usd, status_code, error_span_count, updated_at)
         SELECT
           ${traceId},
           ${workspaceId},
@@ -122,7 +120,8 @@ export async function save(
           sum(output_tokens)::int, -- int4-alvo-ok
           (coalesce(sum(input_tokens),0) + coalesce(sum(output_tokens),0))::int, -- int4-alvo-ok
           NULL,
-          CASE WHEN bool_or(status_code IN (${sql.raw(errorList)})) THEN 'error' ELSE 'ok' END,
+          ${sql.raw(TRACE_STATUS_SQL)},
+          ${sql.raw(TRACE_ERROR_SPAN_COUNT_SQL)},
           now()
         FROM spans WHERE trace_id = ${traceId} AND workspace_id = ${workspaceId}
         -- #52: guard against a phantom rollup. When the span INSERT above was skipped because
@@ -139,6 +138,7 @@ export async function save(
           output_tokens = excluded.output_tokens,
           total_tokens = excluded.total_tokens,
           status_code = excluded.status_code,
+          error_span_count = excluded.error_span_count,
           updated_at = now()
       `);
 
@@ -249,6 +249,7 @@ export async function getTraceTree(
       name: t.name ?? traceId,
       startTimeUnixNano: t.startTimeUnixNano ?? "0",
       endTimeUnixNano: t.endTimeUnixNano ?? "0",
+      ...(t.errorSpanCount != null ? { errorSpanCount: t.errorSpanCount } : {}),
       children: [],
     } as TraceTreeNode;
   }
@@ -321,7 +322,7 @@ export async function getTraceTree(
   // since a measured 0 is a real number and not a missing price. `primary.costUsd` is never set by
   // `fromRow` (a span's own measured cost is `reportedCostUsd`), so the root always reads the trace.
   const costRows = await db
-    .select({ costUsd: traces.costUsd, costSource: traces.costSource })
+    .select({ costUsd: traces.costUsd, costSource: traces.costSource, errorSpanCount: traces.errorSpanCount })
     .from(traces)
     .where(and(eq(traces.traceId, traceId), eq(traces.workspaceId, workspaceId)));
   const storedCost = costRows[0]?.costUsd;
@@ -331,6 +332,9 @@ export async function getTraceTree(
     primary.costUsd = storedCost;
   }
   if (source !== undefined) primary.costSource = source;
+  // #126: the trace's count of errored spans, so the detail can say a run recovered from a failed step.
+  const errorSpanCount = costRows[0]?.errorSpanCount;
+  if (errorSpanCount != null) primary.errorSpanCount = errorSpanCount;
 
   return primary;
 }

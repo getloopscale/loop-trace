@@ -39,6 +39,9 @@ export const spanSchema = z.object({
   // #75: on the same tree root, whether that cost was reported by the spans (`gen_ai.usage.cost`),
   // estimated from the price table, or both. Set only by `getTraceTree`.
   costSource: z.enum(COST_SOURCES).optional(),
+  // #126: on the same tree root, how many spans of the trace have an error status, root or not
+  // (the trace's `errorSpanCount`). Set only by `getTraceTree`.
+  errorSpanCount: z.number().int().nonnegative().optional(),
   // #75: the cost this span's caller measured (`gen_ai.usage.cost`, USD). Wins over the price
   // table's estimate for this span (`spanCost` in pricing.ts). Only a finite non-negative value
   // is ever stored; ingest drops any other and counts it.
@@ -80,3 +83,14 @@ export const spanSchema = z.object({
 });
 
 export type Span = z.infer<typeof spanSchema>;
+
+/** A span and the spans under it, as `GET /v1/traces/:traceId` answers the trace (#120). */
+export type TraceTreeSpan = Span & { children: TraceTreeSpan[] };
+
+/**
+ * The answer of `GET /v1/traces/:traceId`: the trace's root span with every other span under it. The handler
+ * parses the tree with this schema before it sends it.
+ */
+export const traceTreeNodeSchema: z.ZodType<TraceTreeSpan> = spanSchema.extend({
+  children: z.lazy(() => z.array(traceTreeNodeSchema)).describe("The spans whose parent is this span."),
+});

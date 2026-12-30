@@ -36,6 +36,8 @@ import {
   monitorDeliveriesResponseSchema,
   monitorsListResponseSchema,
   evaluatorRunJobResponseSchema,
+  monitorBreachWindowResponseSchema,
+  monitorBreachesResponseSchema,
 } from "@looptrace/core";
 
 import { getPrincipal } from "../auth/middleware.js";
@@ -46,7 +48,7 @@ import { evaluatorRunRateLimited, evaluatorRunsStarted, evaluatorsCreated, monit
  * M82 — a partial evaluator edit. `name` follows the same rule as create; `kind`+`config`, when present,
  * must satisfy the create discriminated union (never a half-typed config). A bare `{name}` renames.
  */
-const evaluatorUpdateSchema = z
+export const evaluatorUpdateSchema = z
   .object({
     name: z.string().regex(/^[a-z0-9_-]{1,64}$/, "name must match ^[a-z0-9_-]{1,64}$").optional(),
     target: z.string().optional(),
@@ -64,6 +66,18 @@ const evaluatorUpdateSchema = z
     config: z.record(z.string(), z.unknown()).optional(),
   })
   .strict();
+
+/**
+ * The body of `POST /v1/evaluators/:id/run`, documented for `/openapi.json`. The handler checks the same two
+ * fields by hand (its errors are `INVALID_RUN_OPTS`); the body is optional, and a body that is not JSON runs
+ * with neither.
+ */
+export const evaluatorRunRequestSchema = z
+  .object({
+    traceIds: z.array(z.string()).optional().describe("Only the spans of these traces; every span the evaluator targets when absent."),
+    limit: z.number().int().positive().optional().describe("At most this many spans."),
+  })
+  .describe("What to score; send no body to score with the defaults.");
 
 /** Deps the evaluator routes need (wired by the composition root). */
 export interface EvaluatorApiDeps {
@@ -353,7 +367,10 @@ export async function monitorBreachWindowHandler(c: Context, deps: EvaluatorApiD
   // M136: `monitorExists` is canonical; `guardExists` is the deprecated twin kept for one release.
   // loopzero-cloud shipped a consumer of `guardExists` in v0.61.0 — dropping it here would break that
   // consumer through the compatibility alias itself, which is the one thing an alias must not do.
-  return c.json({ ...summary, monitorExists: summary.guardExists, windowSeconds }, 200);
+  return c.json(
+    monitorBreachWindowResponseSchema.parse({ ...summary, monitorExists: summary.guardExists, windowSeconds }),
+    200,
+  );
 }
 
 export async function monitorBreachesHandler(c: Context, deps: EvaluatorApiDeps): Promise<Response> {
@@ -361,5 +378,5 @@ export async function monitorBreachesHandler(c: Context, deps: EvaluatorApiDeps)
     c.req.param("id") ?? "",
     getPrincipal(c).workspaceId,
   );
-  return c.json({ traceIds }, 200);
+  return c.json(monitorBreachesResponseSchema.parse({ traceIds }), 200);
 }
