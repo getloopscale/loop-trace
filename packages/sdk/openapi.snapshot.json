@@ -2858,6 +2858,10 @@
               "mixed"
             ]
           },
+          "errorSpanCount": {
+            "type": "integer",
+            "minimum": 0
+          },
           "reportedCostUsd": {
             "type": "number",
             "minimum": 0
@@ -2982,6 +2986,10 @@
                 },
                 "statusCode": {
                   "type": "string"
+                },
+                "errorSpanCount": {
+                  "type": "integer",
+                  "minimum": 0
                 },
                 "totalTokens": {
                   "type": "integer"
@@ -4138,6 +4146,10 @@
                 },
                 "statusCode": {
                   "type": "string"
+                },
+                "errorSpanCount": {
+                  "type": "integer",
+                  "minimum": 0
                 },
                 "totalTokens": {
                   "type": "integer"

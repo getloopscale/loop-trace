@@ -14,7 +14,11 @@ export const traceListItemSchema = z
     name: z.string().optional(),
     startTimeUnixNano: z.string().regex(/^\d+$/).optional(),
     durationMs: z.number().nonnegative().optional(),
+    // #126: `error` when a root span errored, `ok` otherwise (any span, until a root is stored).
     statusCode: z.string().optional(),
+    // #126: how many spans of the trace have an error status, root or not, so a run that recovered
+    // from a failed step stays findable. Omitted for a trace not recomputed since the column exists.
+    errorSpanCount: z.number().int().nonnegative().optional(),
     totalTokens: z.number().int().optional(),
     // M18 — enriched columns for the dense executions table. costUsd +
     // endTimeUnixNano come from existing `traces` columns; model + the root span's

@@ -159,7 +159,11 @@ export const traces = pgTable(
     name: text("name"),
     startTimeUnixNano: text("start_time_unix_nano"),
     endTimeUnixNano: text("end_time_unix_nano"),
+    // #126: `error` when a root span errored, `ok` otherwise; until a root span is stored, when any span did.
     statusCode: text("status_code"),
+    // #126: how many spans of the trace have an error status, root or not. Null for a trace last
+    // recomputed before this column existed and that migration 0050 did not reach.
+    errorSpanCount: integer("error_span_count"),
     inputTokens: integer("input_tokens"),
     outputTokens: integer("output_tokens"),
     totalTokens: integer("total_tokens"),
