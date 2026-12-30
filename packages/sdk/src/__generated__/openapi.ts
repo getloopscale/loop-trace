@@ -85,7 +85,10 @@ export interface paths {
         /** GET /v1/analytics/cost */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The bucket of each point. */
+                    period?: "day" | "week";
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -157,7 +160,12 @@ export interface paths {
         /** GET /v1/analytics/prompt-usage */
         get: {
             parameters: {
-                query?: never;
+                query: {
+                    /** @description The prompt's name. */
+                    prompt: string;
+                    /** @description Days before now the report covers. */
+                    windowDays?: number;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -170,7 +178,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": Record<string, never>;
+                        "application/json": components["schemas"]["PromptUsageResponse"];
                     };
                 };
                 /** @description Validation failure — see details[] */
@@ -375,7 +383,16 @@ export interface paths {
         /** GET /v1/analytics/usage-by-user */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Days before now the report covers. */
+                    days?: number;
+                    /** @description Users per page. */
+                    limit?: number;
+                    /** @description Users to skip. */
+                    offset?: number;
+                    /** @description `day` adds each user's consumption per day. */
+                    bucket?: "day";
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -510,7 +527,11 @@ export interface paths {
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DatasetNameBody"];
+                };
+            };
             responses: {
                 /** @description OK */
                 200: {
@@ -641,7 +662,11 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DatasetNameBody"];
+                };
+            };
             responses: {
                 /** @description OK */
                 200: {
@@ -703,14 +728,12 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description OK */
-                200: {
+                /** @description No Content */
+                204: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content: {
-                        "application/json": Record<string, never>;
-                    };
+                    content?: never;
                 };
                 /** @description Validation failure — see details[] */
                 400: {
@@ -1084,7 +1107,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": Record<string, never>;
+                        "application/json": components["schemas"]["LivenessResponse"];
                     };
                 };
                 /** @description Validation failure — see details[] */
@@ -1156,7 +1179,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": Record<string, never>;
+                        "application/json": components["schemas"]["ReadinessResponse"];
                     };
                 };
                 /** @description Validation failure — see details[] */
@@ -1215,7 +1238,12 @@ export interface paths {
         /** GET /v1/labeling-queue */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Only items in this state; any other value lists every item. */
+                    status?: "pending" | "resolved";
+                    page?: number;
+                    pageSize?: number;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -1294,7 +1322,11 @@ export interface paths {
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LabelingExportBody"];
+                };
+            };
             responses: {
                 /** @description OK */
                 200: {
@@ -1302,7 +1334,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": Record<string, never>;
+                        "application/json": components["schemas"]["Dataset"];
                     };
                 };
                 /** @description Validation failure — see details[] */
@@ -1442,7 +1474,11 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LabelResolutionBody"];
+                };
+            };
             responses: {
                 /** @description OK */
                 200: {
@@ -1450,7 +1486,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": Record<string, never>;
+                        "application/json": components["schemas"]["LabelingQueueItem"];
                     };
                 };
                 /** @description Validation failure — see details[] */
@@ -1579,7 +1615,10 @@ export interface paths {
         /** GET /v1/metrics/evaluators */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The period the figures cover. */
+                    range?: "1h" | "24h" | "7d" | "30d";
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -1723,7 +1762,10 @@ export interface paths {
         /** GET /v1/metrics/observability */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The period the figures cover. */
+                    range?: "1h" | "24h" | "7d" | "30d";
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -1795,7 +1837,10 @@ export interface paths {
         /** GET /v1/metrics/scores */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The period the figures cover. */
+                    range?: "1h" | "24h" | "7d" | "30d";
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -1867,7 +1912,10 @@ export interface paths {
         /** GET /v1/metrics/span-attributes */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description An attribute key: its values are listed. Without it, the attribute keys are listed. */
+                    key?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -1946,7 +1994,11 @@ export interface paths {
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReplaySessionBody"];
+                };
+            };
             responses: {
                 /** @description OK */
                 200: {
@@ -1954,7 +2006,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": Record<string, never>;
+                        "application/json": components["schemas"]["ReplaySessionRecorded"];
                     };
                 };
                 /** @description Validation failure — see details[] */
@@ -2018,7 +2070,11 @@ export interface paths {
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RunIngestBody"];
+                };
+            };
             responses: {
                 /** @description OK */
                 200: {
@@ -2026,7 +2082,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": Record<string, never>;
+                        "application/json": components["schemas"]["OtlpExportResponse"];
                     };
                 };
                 /** @description Validation failure — see details[] */
@@ -2083,7 +2139,12 @@ export interface paths {
         /** GET /v1/sessions */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description Sessions per page. */
+                    limit?: number;
+                    /** @description Sessions to skip. */
+                    offset?: number;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -2303,7 +2364,31 @@ export interface paths {
         /** GET /v1/traces */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    status?: "ok" | "error";
+                    model?: string;
+                    /** @description Only traces updated at or after this time (ISO 8601). */
+                    from?: string;
+                    /** @description Only traces updated before this time (ISO 8601). */
+                    to?: string;
+                    order_by?: "recent" | "latency" | "tokens" | "cost";
+                    dir?: "asc" | "desc";
+                    limit?: number;
+                    offset?: number;
+                    /** @description `csv` answers the same page as a CSV attachment. */
+                    format?: "json" | "csv";
+                    /** @description Only traces carrying this tag. */
+                    tag?: string;
+                    /** @description Full-text search over span input and output; empty means no filter. */
+                    q?: string;
+                    /** @description A span query (`kind:llm status:error model:...`); empty means no filter. */
+                    span_query?: string;
+                    min_cost_usd?: number;
+                    max_cost_usd?: number;
+                    min_tokens?: number;
+                    max_tokens?: number;
+                    session_id?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -2366,7 +2451,12 @@ export interface paths {
                 path?: never;
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OtlpTraceRequest"];
+                    "application/x-protobuf": components["schemas"]["OtlpTraceRequestProtobuf"];
+                };
+            };
             responses: {
                 /** @description OK */
                 200: {
@@ -2374,7 +2464,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": Record<string, never>;
+                        "application/json": components["schemas"]["OtlpExportResponse"];
                     };
                 };
                 /** @description Validation failure — see details[] */
@@ -2572,7 +2662,11 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AnnotationBody"];
+                };
+            };
             responses: {
                 /** @description OK */
                 200: {
@@ -2624,7 +2718,14 @@ export interface paths {
         /** DELETE /v1/traces/:traceId/annotations */
         delete: {
             parameters: {
-                query?: never;
+                query: {
+                    /** @description The name of the annotation to remove (400 INVALID_QUERY without it). */
+                    name: string;
+                    /** @description The annotator of the annotation to remove: HUMAN, LLM or CODE, as written (400 INVALID_QUERY without it). */
+                    annotatorKind: string;
+                    /** @description The annotated span; absent removes the trace-level annotation. */
+                    spanId?: string;
+                };
                 header?: never;
                 path: {
                     traceId: string;
@@ -2778,7 +2879,11 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["EnqueueForLabelingBody"];
+                };
+            };
             responses: {
                 /** @description OK */
                 200: {
@@ -2786,7 +2891,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": Record<string, never>;
+                        "application/json": components["schemas"]["LabelingQueueItem"];
                     };
                 };
                 /** @description Validation failure — see details[] */
@@ -2910,7 +3015,11 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["TraceTagBody"];
+                };
+            };
             responses: {
                 /** @description OK */
                 200: {
@@ -2962,7 +3071,10 @@ export interface paths {
         /** DELETE /v1/traces/:traceId/tags */
         delete: {
             parameters: {
-                query?: never;
+                query: {
+                    /** @description The tag to remove (1 to 64 characters after trim). */
+                    tag: string;
+                };
                 header?: never;
                 path: {
                     traceId: string;
@@ -3046,7 +3158,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": Record<string, never>;
+                        "application/json": components["schemas"]["VersionResponse"];
                     };
                 };
                 /** @description Validation failure — see details[] */
@@ -4475,6 +4587,226 @@ export interface components {
             latencyMs: number;
             model: string;
             costUsd?: number;
+        };
+        EvaluatorUpdateBody: {
+            name?: string;
+            target?: string;
+            passLabel?: string;
+            failLabel?: string;
+            enabled?: boolean;
+            autoEnabled?: boolean;
+            sampling?: number;
+            filter?: unknown[];
+            /** @enum {string} */
+            kind?: "rule" | "llm_judge" | "metric" | "decisions";
+            config?: {
+                [key: string]: unknown;
+            };
+        };
+        /** @description What to score; send no body to score with the defaults. */
+        EvaluatorRunRequestBody: {
+            /** @description Only the spans of these traces; every span the evaluator targets when absent. */
+            traceIds?: string[];
+            /** @description At most this many spans. */
+            limit?: number;
+        };
+        /** @description The messages to run again against the provider. */
+        ReplayRequestBody: {
+            /** @description The edited messages; their content is at most 262144 bytes of UTF-8 in all. */
+            messages: {
+                /** @enum {string} */
+                role: "system" | "user" | "assistant";
+                content: string;
+            }[];
+            /** @description Trimmed; blank means the server's model. */
+            model?: string;
+            /** @description A JSON schema for structured output, at most 32768 bytes serialized (else INVALID_SCHEMA). */
+            responseSchema?: {
+                [key: string]: unknown;
+            };
+        };
+        /** @description The tag to add. */
+        TraceTagBody: {
+            /** @description Trimmed first; 1 to 64 characters after trim. Case is kept. */
+            tag: string;
+        };
+        /** @description The dataset's name. */
+        DatasetNameBody: {
+            /** @description Trimmed first; must not be blank. A longer name is cut to 120 characters. */
+            name: string;
+        };
+        /** @description An annotation needs a label or a note (400 when both are blank). Strings are trimmed; an annotation with the same spanId, name and annotatorKind is replaced. */
+        AnnotationBody: {
+            /** @description The annotated span; absent for an annotation of the whole trace. */
+            spanId?: string;
+            /**
+             * @description The annotation's name, cut to 64 characters.
+             * @default feedback
+             */
+            name: string;
+            /**
+             * @description Who wrote it: HUMAN, LLM or CODE, cut to 32 characters.
+             * @default HUMAN
+             */
+            annotatorKind: string;
+            /** @description Cut to 64 characters. */
+            label?: string;
+            /** @description Cut to 2000 characters. */
+            note?: string;
+        };
+        /** @description The span of the trace to put in the labeling queue. */
+        EnqueueForLabelingBody: {
+            /** @description The span to label. */
+            spanId: string;
+        };
+        /** @description The reviewer's verdict on the item. */
+        LabelResolutionBody: {
+            /** @description Required; trimmed, then cut to 64 characters. */
+            label: string;
+            /** @description Clamped to 0..1; anything but a finite number is dropped. */
+            score?: number;
+            /** @description Trimmed, then cut to 2000 characters. */
+            note?: string;
+        };
+        /** @description Export the resolved items of the queue as a dataset. */
+        LabelingExportBody: {
+            /** @description The new dataset's name: 1 to 120 characters after trim. */
+            name: string;
+        };
+        /** @description A question about one trace. */
+        AskCopilotBody: {
+            /** @description Not blank, at most 4096 bytes of UTF-8. */
+            question: string;
+            /** @description The span the question is about; absent for the whole trace. */
+            spanId?: string;
+        };
+        /** @description A thumbs up or down on one copilot answer. */
+        AskFeedbackBody: {
+            /** @description The answer the feedback is about; trimmed. */
+            turnId: string;
+            /** @enum {string} */
+            label: "up" | "down";
+            spanId?: string;
+            /** @description Cut to 2000 characters. */
+            question?: string;
+        };
+        /** @description The trace a replay was opened on. */
+        ReplaySessionBody: {
+            traceId: string;
+        };
+        /** @description A run to ingest as spans. */
+        RunIngestBody: {
+            /** @description The run's SDKMessage events, in order. */
+            messages: {
+                [key: string]: unknown;
+            }[];
+            /** @description The run's result message. */
+            result?: {
+                [key: string]: unknown;
+            };
+            /** @description Epoch milliseconds the first span starts at, in [0, now + 1 day]. Another type is ignored. */
+            startTimeMs?: number;
+        };
+        /** @description An OTLP/HTTP ExportTraceServiceRequest. Send it as OTLP/JSON or as protobuf (`application/x-protobuf`), optionally with `content-encoding: gzip`. */
+        OtlpTraceRequest: {
+            /** @description OTLP ResourceSpans, as OTLP/JSON writes them. */
+            resourceSpans: {
+                [key: string]: unknown;
+            }[];
+        };
+        /**
+         * Format: binary
+         * @description An OTLP ExportTraceServiceRequest, protobuf encoded.
+         */
+        OtlpTraceRequestProtobuf: string;
+        OtlpExportResponse: {
+            /** @description Empty when every span was saved. */
+            partialSuccess: {
+                /** @description Spans dropped for failing validation. */
+                rejectedSpans?: number;
+                errorMessage?: string;
+            };
+        };
+        ReplaySessionRecorded: {
+            /** @enum {boolean} */
+            recorded: true;
+        };
+        MonitorBreachWindowResponse: {
+            /** @description Distinct traces in the window that breached the monitor. */
+            breachCount: number;
+            /** @description Distinct traces in the window with a verdict of its evaluator. */
+            evaluatedCount: number;
+            /** @description False when the window held nothing to evaluate: absence, not a zero. */
+            hasData: boolean;
+            /** @description False when no monitor with this id exists in the workspace. */
+            monitorExists: boolean;
+            /** @description Deprecated: the same as monitorExists. */
+            guardExists: boolean;
+            /** @description The window the counts cover, as asked. */
+            windowSeconds: number;
+        };
+        MonitorBreachesResponse: {
+            /** @description Traces whose verdict breaches the monitor's threshold. */
+            traceIds: string[];
+        };
+        EvaluatorRunJob: {
+            id: string;
+            evaluatorId: string;
+            evaluatorName: string;
+            /** @enum {string} */
+            status: "queued" | "running" | "completed" | "failed";
+            total: number;
+            scored: number;
+            skipped: number;
+            errors: number;
+            /** @default [] */
+            errorDetails: {
+                spanId: string;
+                reason: string;
+            }[];
+            truncated: boolean;
+            errorMessage?: string;
+            createdAt: string;
+            updatedAt: string;
+        };
+        PromptUsageResponse: {
+            promptName: string;
+            windowDays: number;
+            rows: {
+                revision: number;
+                resolutions: number;
+                totalTokens: number;
+                costUsd: number | null;
+                p50LatencyMs: number | null;
+            }[];
+        };
+        SessionCoherenceResponse: {
+            /** @enum {string|null} */
+            verdict: "coherent" | "incoherent" | null;
+            score?: number;
+            reasoning?: string;
+            cached?: boolean;
+        };
+        LivenessResponse: {
+            /** @enum {string} */
+            status: "ok";
+            version: string;
+        };
+        ReadinessResponse: {
+            /** @enum {string} */
+            status: "ready" | "not_ready";
+            checks: {
+                /** @enum {string} */
+                db: "ok" | "skipped" | "fail";
+            };
+        };
+        VersionResponse: {
+            /** @enum {string} */
+            name: "looptrace";
+            version: string;
+            git_sha: string;
+            built_at: string;
+            node: string;
         };
     };
     responses: never;

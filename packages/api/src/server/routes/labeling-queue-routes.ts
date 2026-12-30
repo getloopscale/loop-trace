@@ -13,13 +13,13 @@ import {
   normalizeLabelResolution,
   type LabelingQueueStatus,
   apiError,
+  datasetSchema,
+  LABELING_EXPORT_NAME_MAX,
 } from "@looptrace/core";
 
 import { getPrincipal, requireScopeOnPrincipal } from "../auth/middleware.js";
 import { labelingItemsEnqueued, labelingItemsResolved, labelingQueueExports } from "../metrics.js";
 import { bodyLimit413, DEFAULT_ADVANCED_MAX_BYTES } from "../body-caps.js"; // M118 (D1) — small-body 64 KiB cap
-
-const EXPORT_NAME_MAX = 120;
 
 // M130 (ISP) — narrowed from the composite `SpanRepository` to the single role used: labeling queue.
 export function registerLabelingQueueRoutes(app: Hono, repo: LabelingQueueRepository): void {
@@ -95,11 +95,11 @@ export function registerLabelingQueueRoutes(app: Hono, repo: LabelingQueueReposi
     }
     const nameRaw = (body as { name?: unknown })?.name;
     const name = typeof nameRaw === "string" ? nameRaw.trim() : "";
-    if (name.length === 0 || name.length > EXPORT_NAME_MAX) {
-      return c.json(apiError("INVALID_BODY", `dataset name is required (1-${EXPORT_NAME_MAX} chars after trim)`), 400);
+    if (name.length === 0 || name.length > LABELING_EXPORT_NAME_MAX) {
+      return c.json(apiError("INVALID_BODY", `dataset name is required (1-${LABELING_EXPORT_NAME_MAX} chars after trim)`), 400);
     }
     const dataset = await repo.exportResolvedAsDataset(name, getPrincipal(c).workspaceId);
     labelingQueueExports.add(1);
-    return c.json(dataset, 200);
+    return c.json(datasetSchema.parse(dataset), 200);
   });
 }

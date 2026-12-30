@@ -20,7 +20,7 @@ export class CopilotError extends Error {
 
 const MAX_FIELD_BYTES = 8 * 1024; // per-field prompt bound (reuse the M36 budget)
 const MAX_CHILDREN = 20; // cap the children summary
-const MAX_QUESTION_BYTES = 4 * 1024; // EC-1 request bound
+export const MAX_QUESTION_BYTES = 4 * 1024; // EC-1 request bound
 /** Cap the answer returned to the client so a runaway model can't flood it (EC-6). */
 export const MAX_ANSWER_BYTES = 32 * 1024;
 

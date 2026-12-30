@@ -50,5 +50,7 @@ export default defineConfig({
       "packages/web/**",
     ],
     globals: false,
+    // #120 — every request a test drives is checked against what /openapi.json declares for its route.
+    setupFiles: ["./packages/api/src/test-support/request-shape-guard.setup.ts"],
   },
 });

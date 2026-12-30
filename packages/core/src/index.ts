@@ -483,6 +483,28 @@ export {
   type SessionCoherenceResponse,
   type RawSessionDetail,
 } from "./domain/observability/session.js";
+// #120 — request bodies and answers of the routes that check by hand or answered without a schema.
+export {
+  traceTagBodySchema,
+  datasetNameBodySchema,
+  annotationBodySchema,
+  enqueueForLabelingBodySchema,
+  labelResolutionBodySchema,
+  labelingExportBodySchema,
+  LABELING_EXPORT_NAME_MAX,
+  askCopilotBodySchema,
+  askFeedbackBodySchema,
+  replaySessionBodySchema,
+  replaySessionRecordedSchema,
+  runIngestBodySchema,
+  otlpTraceRequestSchema,
+  otlpExportResponseSchema,
+  monitorBreachWindowResponseSchema,
+  monitorBreachesResponseSchema,
+  livenessResponseSchema,
+  readinessResponseSchema,
+  versionResponseSchema,
+} from "./domain/http-shapes.js";
 export {
   traceTagsResponseSchema,
   normalizeTag,

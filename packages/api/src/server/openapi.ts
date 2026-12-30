@@ -58,8 +58,40 @@ import {
   askCopilotResponseSchema,
   copilotFeedbackRecordSchema,
   replayResponseSchema,
+  // #120 — the bodies and answers of the routes that check by hand or answered without a schema.
+  traceTagBodySchema,
+  datasetNameBodySchema,
+  annotationBodySchema,
+  enqueueForLabelingBodySchema,
+  labelResolutionBodySchema,
+  labelingExportBodySchema,
+  askCopilotBodySchema,
+  askFeedbackBodySchema,
+  replaySessionBodySchema,
+  replaySessionRecordedSchema,
+  runIngestBodySchema,
+  otlpTraceRequestSchema,
+  otlpExportResponseSchema,
+  monitorBreachWindowResponseSchema,
+  monitorBreachesResponseSchema,
+  livenessResponseSchema,
+  readinessResponseSchema,
+  versionResponseSchema,
+  evaluatorRunJobResponseSchema,
+  promptUsageResponseSchema,
+  sessionCoherenceResponseSchema,
+  listTracesOptionsSchema,
+  evaluationListQuerySchema,
+  observabilityRangeSchema,
+  MAX_PROMPT_USAGE_WINDOW_DAYS,
+  MAX_WINDOW_DAYS,
+  MAX_LIMIT,
+  MAX_OFFSET,
 } from "@looptrace/core";
 import { syntheticCaseJobResponseSchema, syntheticCasesRequestSchema } from "@looptrace/core/evaluation";
+
+import { evaluatorRunRequestSchema, evaluatorUpdateSchema } from "./handlers/evaluators.js";
+import { replayRequestBodySchema } from "./handlers/replay.js";
 
 extendZodWithOpenApi(z);
 
@@ -135,7 +167,46 @@ function namedSchemas(): Record<string, z.ZodTypeAny> {
     AskCopilotResponse: askCopilotResponseSchema,
     CopilotFeedbackRecord: copilotFeedbackRecordSchema,
     ReplayResponse: replayResponseSchema,
+    // #120 — every body a handler reads, from the schema it is checked against.
+    EvaluatorUpdateBody: evaluatorUpdateSchema,
+    EvaluatorRunRequestBody: evaluatorRunRequestSchema,
+    ReplayRequestBody: replayRequestBodySchema,
+    TraceTagBody: traceTagBodySchema,
+    DatasetNameBody: datasetNameBodySchema,
+    AnnotationBody: annotationBodySchema,
+    EnqueueForLabelingBody: enqueueForLabelingBodySchema,
+    LabelResolutionBody: labelResolutionBodySchema,
+    LabelingExportBody: labelingExportBodySchema,
+    AskCopilotBody: askCopilotBodySchema,
+    AskFeedbackBody: askFeedbackBodySchema,
+    ReplaySessionBody: replaySessionBodySchema,
+    RunIngestBody: runIngestBodySchema,
+    OtlpTraceRequest: otlpTraceRequestSchema,
+    OtlpTraceRequestProtobuf: z
+      .string()
+      .openapi({ format: "binary", description: "An OTLP ExportTraceServiceRequest, protobuf encoded." }),
+    // #120 — answers the handlers now parse before they send them.
+    OtlpExportResponse: otlpExportResponseSchema,
+    ReplaySessionRecorded: replaySessionRecordedSchema,
+    MonitorBreachWindowResponse: monitorBreachWindowResponseSchema,
+    MonitorBreachesResponse: monitorBreachesResponseSchema,
+    EvaluatorRunJob: evaluatorRunJobResponseSchema,
+    PromptUsageResponse: promptUsageResponseSchema,
+    SessionCoherenceResponse: sessionCoherenceResponseSchema,
+    LivenessResponse: livenessResponseSchema,
+    ReadinessResponse: readinessResponseSchema,
+    VersionResponse: versionResponseSchema,
   };
+}
+
+/** The same entry under `/v1/monitors` and its deprecated alias `/v1/guards`, which mount one table. */
+function monitorRoutes<T>(entries: Record<string, T>): Record<string, T> {
+  const out: Record<string, T> = {};
+  for (const [key, value] of Object.entries(entries)) {
+    const [method, suffix] = key.split(" ") as [string, string];
+    for (const prefix of ["/v1/monitors", "/v1/guards"]) out[`${method} ${prefix}${suffix}`] = value;
+  }
+  return out;
 }
 
 /** Which named response component a mounted route returns on 200 (best-effort, extend as routes grow). */
@@ -177,15 +248,20 @@ const RESPONSE_FOR_ROUTE: Record<string, string> = {
   "GET /v1/evaluators": "EvaluatorsListResponse",
   "GET /v1/evaluators/:id": "EvaluatorRecord",
   "PUT /v1/evaluators/:id": "EvaluatorRecord",
+  // The handler answers 202 with an EvaluatorRunJob; LoopFactory's contract still reads this route as a
+  // RunResultResponse (loopfactory.contract.ts), so the document moves only after LoopFactory does.
   "POST /v1/evaluators/:id/run": "RunResultResponse",
-  "POST /v1/guards": "CreatedMonitorRecord",
-  "POST /v1/monitors": "CreatedMonitorRecord",
-  "GET /v1/monitors/:id/deliveries": "MonitorDeliveriesResponse",
-  "GET /v1/guards/:id/deliveries": "MonitorDeliveriesResponse",
+  ...monitorRoutes({
+    "POST ": "CreatedMonitorRecord",
+    "GET ": "GuardsListResponse",
+    "GET /:id/deliveries": "MonitorDeliveriesResponse",
+    "GET /:id/breaches": "MonitorBreachesResponse",
+    "GET /:id/breach-window": "MonitorBreachWindowResponse",
+  }),
+  "GET /v1/evaluator-run-jobs/:id": "EvaluatorRunJob",
   "POST /v1/evaluators/:id/calibrations": "CalibrationRecord",
   "GET /v1/evaluators/:id/calibrations": "CalibrationsListResponse",
   "GET /v1/evaluators/:id/evaluations": "EvaluationsListResponse",
-  "GET /v1/guards": "GuardsListResponse",
   "POST /v1/experiment-runs": "ExperimentRun",
   "GET /v1/experiment-runs": "ExperimentRunsListResponse",
   "GET /v1/experiment-runs/:runId": "ExperimentRun",
@@ -198,66 +274,214 @@ const RESPONSE_FOR_ROUTE: Record<string, string> = {
   "POST /v1/traces/:traceId/replay": "ReplayResponse",
   "POST /v1/datasets/:datasetId/synthetic-jobs": "SyntheticCaseJob",
   "GET /v1/datasets/:datasetId/synthetic-jobs/:jobId": "SyntheticCaseJob",
+  // #120 — answers the document had no schema for.
+  "POST /v1/traces": "OtlpExportResponse",
+  "POST /v1/runs": "OtlpExportResponse",
+  "POST /v1/replay-sessions": "ReplaySessionRecorded",
+  "GET /v1/analytics/prompt-usage": "PromptUsageResponse",
+  "POST /v1/traces/:traceId/enqueue-for-labeling": "LabelingQueueItem",
+  "POST /v1/labeling-queue/:itemId/resolve": "LabelingQueueItem",
+  "POST /v1/labeling-queue/export-as-dataset": "Dataset",
+  "GET /v1/sessions/:sessionId/coherence": "SessionCoherenceResponse",
+  "POST /v1/sessions/:sessionId/coherence": "SessionCoherenceResponse",
+  "GET /v1/health": "LivenessResponse",
+  "GET /v1/health/ready": "ReadinessResponse",
+  "GET /v1/version": "VersionResponse",
 };
 
-/** Routes whose success status is not 200 (an async job answers 202 Accepted). */
-const SUCCESS_STATUS_FOR_ROUTE: Record<string, { status: string; description: string }> = {
+/** A 204 answer: the route sends no body. */
+const NO_CONTENT = { status: "204", description: "No Content", noBody: true } as const;
+
+/** Routes whose success status is not 200 (an async job answers 202 Accepted, a delete 204 No Content). */
+const SUCCESS_STATUS_FOR_ROUTE: Record<string, { status: string; description: string; noBody?: boolean }> = {
   "POST /v1/datasets/:datasetId/synthetic-jobs": {
     status: "202",
     description: "Accepted: the job is queued. Poll GET /v1/datasets/{datasetId}/synthetic-jobs/{jobId}.",
   },
+  "DELETE /v1/datasets/:datasetId": NO_CONTENT,
+  "DELETE /v1/evaluators/:id": NO_CONTENT,
+  "DELETE /v1/traces/:traceId/ask/feedback": NO_CONTENT,
+  ...monitorRoutes({ "DELETE /:id": NO_CONTENT }),
 };
 
-/** Which named component a route takes as its JSON body (documented where the schema is the boundary's). */
-const REQUEST_FOR_ROUTE: Record<string, string> = {
-  "POST /v1/evaluators": "EvaluatorCreateBody",
-  "POST /v1/monitors": "MonitorCreateBody",
-  "POST /v1/guards": "MonitorCreateBody",
-  "POST /v1/datasets/:datasetId/items": "DatasetItemCreateBody",
-  "POST /v1/experiment-runs": "ExperimentRunCreateBody",
-  "POST /v1/experiment-runs/:runId/items": "ExternalItemResultsBody",
-  "POST /v1/evaluators/:id/calibrations": "CalibrationRequestBody",
-  "POST /v1/datasets/:datasetId/synthetic-jobs": "SyntheticCasesRequestBody",
+/**
+ * The body a route reads: the named component of its JSON body, whether the route requires one, and any
+ * other media type it takes. Every route whose handler reads a body has an entry (#120); the test
+ * `openapi-request-shapes.test.ts` and the guard every suite runs with fail on a body read with none.
+ */
+interface RequestBody {
+  readonly component: string;
+  /** False when the handler runs without a body too. */
+  readonly required?: boolean;
+  /** Other media types the route takes, each with its own component. */
+  readonly also?: Readonly<Record<string, string>>;
+}
+
+const REQUEST_FOR_ROUTE: Record<string, RequestBody> = {
+  "POST /v1/traces": {
+    component: "OtlpTraceRequest",
+    also: { "application/x-protobuf": "OtlpTraceRequestProtobuf" },
+  },
+  "POST /v1/runs": { component: "RunIngestBody" },
+  "POST /v1/evaluators": { component: "EvaluatorCreateBody" },
+  "PUT /v1/evaluators/:id": { component: "EvaluatorUpdateBody" },
+  "POST /v1/evaluators/:id/run": { component: "EvaluatorRunRequestBody", required: false },
+  ...monitorRoutes({ "POST ": { component: "MonitorCreateBody" } }),
+  "POST /v1/datasets": { component: "DatasetNameBody" },
+  "PUT /v1/datasets/:datasetId": { component: "DatasetNameBody" },
+  "POST /v1/datasets/:datasetId/items": { component: "DatasetItemCreateBody" },
+  "POST /v1/experiment-runs": { component: "ExperimentRunCreateBody" },
+  "POST /v1/experiment-runs/:runId/items": { component: "ExternalItemResultsBody" },
+  "POST /v1/evaluators/:id/calibrations": { component: "CalibrationRequestBody" },
+  "POST /v1/datasets/:datasetId/synthetic-jobs": { component: "SyntheticCasesRequestBody" },
+  "POST /v1/traces/:traceId/tags": { component: "TraceTagBody" },
+  "POST /v1/traces/:traceId/annotations": { component: "AnnotationBody" },
+  "POST /v1/traces/:traceId/enqueue-for-labeling": { component: "EnqueueForLabelingBody" },
+  "POST /v1/labeling-queue/:itemId/resolve": { component: "LabelResolutionBody" },
+  "POST /v1/labeling-queue/export-as-dataset": { component: "LabelingExportBody" },
+  "POST /v1/traces/:traceId/ask": { component: "AskCopilotBody" },
+  "POST /v1/traces/:traceId/ask/feedback": { component: "AskFeedbackBody" },
+  "POST /v1/traces/:traceId/replay": { component: "ReplayRequestBody" },
+  "POST /v1/replay-sessions": { component: "ReplaySessionBody" },
 };
 
-/** Query parameters a route reads, beyond its path parameters. */
-const QUERY_FOR_ROUTE: Record<string, Array<{ name: string; required: boolean; type: "string" | "number"; description: string }>> = {
-  "GET /v1/evaluators/:id/evaluations": [
-    {
-      name: "from",
-      required: true,
-      type: "string",
-      description: "Start of the period over the time each verdict was written (ISO 8601, inclusive).",
+/**
+ * The query parameters each route reads, beyond its path parameters, as the Zod schema of each value:
+ * optional or with a default when the handler runs without it. Where the handler parses the query with a
+ * schema, the entry takes that schema's fields. Built lazily, for the same reason as `namedSchemas`.
+ *
+ * Every parameter a handler reads has an entry (#120); `openapi-request-shapes.test.ts` and the guard
+ * every suite runs with fail on a parameter read that is not here.
+ */
+function queryForRoute(): Record<string, Record<string, z.ZodTypeAny>> {
+  const traces = listTracesOptionsSchema.shape;
+  const evaluations = evaluationListQuerySchema.innerType().shape;
+  const range = observabilityRangeSchema.default("24h").describe("The period the figures cover.");
+  const positiveInt = z.coerce.number().int().positive();
+  const breachWindow = {
+    window: positiveInt.describe("The window, in whole seconds before now (400 INVALID_WINDOW without it)."),
+  };
+  return {
+    "GET /v1/traces": {
+      status: traces.status,
+      model: traces.model,
+      from: traces.from.describe("Only traces updated at or after this time (ISO 8601)."),
+      to: traces.to.describe("Only traces updated before this time (ISO 8601)."),
+      order_by: traces.orderBy,
+      dir: traces.dir,
+      limit: traces.limit,
+      offset: traces.offset,
+      format: traces.format.describe("`csv` answers the same page as a CSV attachment."),
+      tag: traces.tag.describe("Only traces carrying this tag."),
+      q: traces.q.describe("Full-text search over span input and output; empty means no filter."),
+      span_query: traces.spanQuery.describe("A span query (`kind:llm status:error model:...`); empty means no filter."),
+      min_cost_usd: traces.minCostUsd,
+      max_cost_usd: traces.maxCostUsd,
+      min_tokens: traces.minTokens,
+      max_tokens: traces.maxTokens,
+      session_id: traces.sessionId,
     },
-    { name: "to", required: true, type: "string", description: "End of the period (ISO 8601, exclusive)." },
-    { name: "label", required: false, type: "string", description: "Only verdicts with this label." },
-    { name: "cursor", required: false, type: "string", description: "The nextCursor of the previous page." },
-    { name: "limit", required: false, type: "number", description: "Verdicts per page, 1 to 500 (100 by default)." },
-  ],
-  "GET /v1/experiment-runs/paired-comparison": [
-    { name: "baseline", required: true, type: "string", description: "The baseline run id." },
-    { name: "candidate", required: true, type: "string", description: "The candidate run id." },
-    {
-      name: "passRateMargin",
-      required: false,
-      type: "number",
-      description: "Non-inferiority margin for the pass rate, as a proportion (0.1 is 10 points).",
+    "DELETE /v1/traces/:traceId/tags": {
+      tag: z.string().min(1).max(64).describe("The tag to remove (1 to 64 characters after trim)."),
     },
-    { name: "scoreMargin", required: false, type: "number", description: "Non-inferiority margin for the mean score." },
-    {
-      name: "costMargin",
-      required: false,
-      type: "number",
-      description: "Non-inferiority margin for the mean cost per item, in USD (higher cost is worse).",
+    "DELETE /v1/traces/:traceId/annotations": {
+      name: z.string().min(1).describe("The name of the annotation to remove (400 INVALID_QUERY without it)."),
+      annotatorKind: z
+        .string()
+        .min(1)
+        .describe("The annotator of the annotation to remove: HUMAN, LLM or CODE, as written (400 INVALID_QUERY without it)."),
+      spanId: z.string().optional().describe("The annotated span; absent removes the trace-level annotation."),
     },
-    {
-      name: "latencyMargin",
-      required: false,
-      type: "number",
-      description: "Non-inferiority margin for the mean latency per item, in ms (higher latency is worse).",
+    "DELETE /v1/traces/:traceId/ask/feedback": {
+      turnId: z.string().min(1).describe("The answer whose feedback to remove."),
     },
-  ],
-};
+    "GET /v1/sessions": {
+      limit: z.coerce.number().int().optional().describe("Sessions per page."),
+      offset: z.coerce.number().int().optional().describe("Sessions to skip."),
+    },
+    "GET /v1/metrics/observability": { range },
+    "GET /v1/metrics/evaluators": { range },
+    "GET /v1/metrics/scores": { range },
+    "GET /v1/metrics/span-attributes": {
+      key: z
+        .string()
+        .optional()
+        .describe("An attribute key: its values are listed. Without it, the attribute keys are listed."),
+    },
+    "GET /v1/analytics/prompt-usage": {
+      prompt: z.string().min(1).describe("The prompt's name."),
+      windowDays: positiveInt.max(MAX_PROMPT_USAGE_WINDOW_DAYS).default(7).describe("Days before now the report covers."),
+    },
+    "GET /v1/analytics/cost": {
+      period: z.enum(["day", "week"]).default("day").describe("The bucket of each point."),
+    },
+    "GET /v1/analytics/usage-by-user": {
+      days: positiveInt.max(MAX_WINDOW_DAYS).default(30).describe("Days before now the report covers."),
+      limit: positiveInt.max(MAX_LIMIT).default(50).describe("Users per page."),
+      offset: z.coerce.number().int().nonnegative().max(MAX_OFFSET).default(0).describe("Users to skip."),
+      bucket: z.enum(["day"]).optional().describe("`day` adds each user's consumption per day."),
+    },
+    "GET /v1/labeling-queue": {
+      status: z.enum(["pending", "resolved"]).optional().describe("Only items in this state; any other value lists every item."),
+      page: z.coerce.number().int().default(1),
+      pageSize: z.coerce.number().int().default(50),
+    },
+    "GET /v1/evaluators/:id/evaluations": {
+      from: evaluations.from.describe("Start of the period over the time each verdict was written (ISO 8601, inclusive)."),
+      to: evaluations.to.describe("End of the period (ISO 8601, exclusive)."),
+      label: evaluations.label.describe("Only verdicts with this label."),
+      cursor: evaluations.cursor.describe("The nextCursor of the previous page."),
+      limit: evaluations.limit.describe("Verdicts per page."),
+    },
+    ...monitorRoutes({ "GET /:id/breach-window": breachWindow }),
+    "GET /v1/experiment-runs": {
+      datasetId: z.string().optional().describe("Only the runs of this dataset."),
+    },
+    "GET /v1/experiment-runs/compare": {
+      ids: z.string().min(1).describe("Comma-separated run ids, at least 2; the first 5 are compared."),
+    },
+    "GET /v1/experiment-runs/paired-comparison": {
+      baseline: z.string().min(1).describe("The baseline run id."),
+      candidate: z.string().min(1).describe("The candidate run id."),
+      passRateMargin: z.coerce
+        .number()
+        .nonnegative()
+        .optional()
+        .describe("Non-inferiority margin for the pass rate, as a proportion (0.1 is 10 points)."),
+      scoreMargin: z.coerce.number().nonnegative().optional().describe("Non-inferiority margin for the mean score."),
+      costMargin: z.coerce
+        .number()
+        .nonnegative()
+        .optional()
+        .describe("Non-inferiority margin for the mean cost per item, in USD (higher cost is worse)."),
+      latencyMargin: z.coerce
+        .number()
+        .nonnegative()
+        .optional()
+        .describe("Non-inferiority margin for the mean latency per item, in ms (higher latency is worse)."),
+    },
+  };
+}
+
+/** The OpenAPI parameter objects of one route's query, generated from the Zod schema of each value. */
+function queryParameters(shape: Record<string, z.ZodTypeAny>): Record<string, unknown>[] {
+  const registry = new OpenAPIRegistry();
+  registry.register("Query", z.object(shape));
+  const generated = new OpenApiGeneratorV3(registry.definitions).generateComponents().components?.schemas?.[
+    "Query"
+  ] as { properties: Record<string, Record<string, unknown>>; required?: string[] };
+  return Object.keys(shape).map((name) => {
+    // A query value is a string or absent, never null, whatever the generator infers for a coerced default.
+    const { description, nullable: _nullable, ...schema } = generated.properties[name]!;
+    return {
+      name,
+      in: "query",
+      required: generated.required?.includes(name) ?? false,
+      ...(description !== undefined ? { description } : {}),
+      schema,
+    };
+  });
+}
 
 const HONO_PARAM = /:([A-Za-z0-9_]+)/g;
 /** `/v1/spans/:id` → `/v1/spans/{id}` + the extracted path-param names. */
@@ -334,6 +558,8 @@ function generateOpenApiDocument(routes: MountedRoute[], version: string): Recor
     content: { "application/json": { schema: errorRef } },
   });
 
+  const queryRoutes = queryForRoute();
+
   // De-dup by "METHOD /path"; skip Hono's ALL/HEAD duplicates and excluded infra routes.
   const seen = new Set<string>();
   const paths: Record<string, Record<string, unknown>> = {};
@@ -354,14 +580,17 @@ function generateOpenApiDocument(routes: MountedRoute[], version: string): Recor
     const op: Record<string, unknown> = {
       summary: key,
       responses: {
-        [success.status]: { description: success.description, content: okContent },
+        [success.status]: success.noBody
+          ? { description: success.description }
+          : { description: success.description, content: okContent },
         "400": errorResponse("Validation failure — see details[]"),
         "401": errorResponse("Missing or invalid credential"),
         "403": errorResponse("Scope not permitted"),
         "404": errorResponse("Not found"),
       },
     };
-    const queryParams = QUERY_FOR_ROUTE[key] ?? [];
+    const queryShape = queryRoutes[key];
+    const queryParams = queryShape !== undefined ? queryParameters(queryShape) : [];
     if (params.length > 0 || queryParams.length > 0) {
       op["parameters"] = [
         ...params.map((name) => ({
@@ -370,20 +599,18 @@ function generateOpenApiDocument(routes: MountedRoute[], version: string): Recor
           required: true,
           schema: { type: "string" },
         })),
-        ...queryParams.map((q) => ({
-          name: q.name,
-          in: "query",
-          required: q.required,
-          description: q.description,
-          schema: { type: q.type },
-        })),
+        ...queryParams,
       ];
     }
-    const requestSchemaName = REQUEST_FOR_ROUTE[key];
-    if (requestSchemaName) {
+    const body = REQUEST_FOR_ROUTE[key];
+    if (body) {
+      const ref = (component: string) => ({ schema: { $ref: `#/components/schemas/${component}` } });
       op["requestBody"] = {
-        required: true,
-        content: { "application/json": { schema: { $ref: `#/components/schemas/${requestSchemaName}` } } },
+        required: body.required ?? true,
+        content: {
+          "application/json": ref(body.component),
+          ...Object.fromEntries(Object.entries(body.also ?? {}).map(([type, component]) => [type, ref(component)])),
+        },
       };
     }
     (paths[path] ??= {})[r.method.toLowerCase()] = op;
