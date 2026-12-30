@@ -149,6 +149,13 @@ describe("the routes LoopFactory calls are in the served OpenAPI document (#88)"
           `${label(r)}: ${where} has no ${field}, and LoopFactory depends on it`,
         ).toBe(true);
       }
+      for (const other of reads.also ?? []) {
+        const at = propertiesAt(reads.component, other.at, label(r));
+        const path = [reads.component, ...other.at].join(".");
+        for (const field of other.fields) {
+          expect(at.has(field), `${label(r)}: ${path} has no ${field}, and LoopFactory depends on it`).toBe(true);
+        }
+      }
     },
   );
 
