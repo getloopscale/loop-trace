@@ -37,7 +37,7 @@ export function useAnnotations(traceId: string) {
   });
 
   const remove = useMutation({
-    mutationFn: (k: { spanId?: string; name?: string }) =>
+    mutationFn: (k: { spanId?: string; name: string; annotatorKind: string }) =>
       removeAnnotation(traceId, k),
     onSuccess: (data) => qc.setQueryData(key, data),
   });

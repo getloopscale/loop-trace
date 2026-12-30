@@ -260,15 +260,13 @@ export function addAnnotation(
   );
 }
 
-/** Clear an annotation by its target+channel key (M26b, idempotent). */
+/** Clear an annotation by its target+channel key (M26b, idempotent). The server needs the whole key (#120). */
 export function removeAnnotation(
   traceId: string,
-  key: { spanId?: string; name?: string; annotatorKind?: string },
+  key: { spanId?: string; name: string; annotatorKind: string },
 ): Promise<AnnotationsResponse> {
-  const p = new URLSearchParams();
-  if (key.name) p.set("name", key.name);
+  const p = new URLSearchParams({ name: key.name, annotatorKind: key.annotatorKind });
   if (key.spanId) p.set("spanId", key.spanId);
-  if (key.annotatorKind) p.set("annotatorKind", key.annotatorKind);
   return mutateAnnotations(
     `/v1/traces/${encodeURIComponent(traceId)}/annotations?${p.toString()}`,
     "DELETE",

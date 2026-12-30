@@ -145,6 +145,12 @@ export interface AnnotateBody {
   label?: string;
   note?: string;
 }
+/** The key of one annotation: its channel (`name`, `annotatorKind`) and its target (`spanId`, absent for the trace). */
+export interface AnnotationKey {
+  name: string;
+  annotatorKind: string;
+  spanId?: string;
+}
 /** Tag a trace with a single tag (1-64 chars). */
 export interface TagBody {
   tag: string;

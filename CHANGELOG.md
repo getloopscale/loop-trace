@@ -9,6 +9,8 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `DELETE /v1/traces/:traceId/annotations` removes only the annotation its query names in full. Without `name` or `annotatorKind` it answers 400 `INVALID_QUERY`, with each missing field in `details`, and a delete that carries a body answers 400 `INVALID_BODY`. Neither removes anything. Before, a missing field took its default (`feedback` and `HUMAN`) and a key sent as a JSON body was ignored, so such a call removed the trace-level `feedback` annotation and answered 200. `spanId` still names a span's annotation, and its absence the trace's. The dashboard's clear button now sends the annotation's own `annotatorKind`, so it no longer removes the `HUMAN` annotation of the same name instead of an `LLM` or `CODE` one. (#120)
+
 - A trace's start, end and latency in `GET /v1/traces` are those of its root spans. Before, they covered every span the trace received, so an evaluation span added to a finished trace days later (a verdict or a ground truth label, timed when it was written) made a three minute run read as six days and moved its end to the time of that span. A trace whose root span has not arrived yet still spans all its spans. Migration 0048 recomputes the stored bounds of every trace that has a root span. (#111)
 - The cost in `GET /v1/metrics/observability` (`tokensByModel[].costUsd`, which the "Cost" tile of the executions list sums) takes the cost a span reported in `gen_ai.usage.cost` over the price table, as a trace's own cost does. Before, it priced every span from its tokens alone, so a workspace whose spans report their cost and whose models the price table does not know saw $0.00 in the tile while every row showed a cost. (#112)
 
@@ -19,6 +21,10 @@ project adheres to [Semantic Versioning](https://semver.org/).
 - `openapi.json` documents the body of `POST /v1/evaluators` as `EvaluatorCreateBody`, every kind with its config.
 - `GET /v1/evaluators/:id/evaluations` (scope `observability:read`) lists the verdicts an evaluator recorded. `from` and `to` (ISO 8601, required) bound the time each verdict was written, `from` inclusive and `to` exclusive. `label` keeps only verdicts with that label, and `limit` sets the page size (1 to 500, 100 by default). Each entry has `traceId`, `spanId`, `label`, `score`, `explanation`, `judgeModel`, `promptHash`, `costUsd` and `evaluatedAt`. Pages run oldest first. Pass the answer's `nextCursor` as `cursor` to read the next page; it is null on the last one. A verdict written while you page shows up on a later page, and one written again moves to its new time. A missing or reversed period, an unknown parameter, a limit out of range or a cursor the server did not issue answers 400 `INVALID_QUERY`. Another workspace's evaluator answers 404, the same as one that does not exist. `openapi.json` documents the route as `EvaluationsListResponse`, and the LoopFactory contract test lists it. (#105)
 - `span_evaluations.judge_model` (migration 0047) records the model the judge behind a verdict called: the model of a `decisions` evaluator, and for an `llm_judge` or an LLM metric the model the server knows it calls. Rules, deterministic metrics, ingested evals and verdicts written before this version keep null. (#105)
+
+### Changed
+
+- The SDK's `deleteAnnotations(traceId)` is now `deleteAnnotation(traceId, { name, annotatorKind, spanId? })`, which sends the whole key in the query. The old method sent no key, so it removed the trace-level `feedback` annotation whatever the caller meant, and the server now refuses it. (#120)
 
 ### Fixed
 

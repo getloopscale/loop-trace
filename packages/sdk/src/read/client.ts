@@ -17,6 +17,7 @@ import type {
   AddDatasetItemBody,
   AgentCatalogResponse,
   AnnotateBody,
+  AnnotationKey,
   AnnotationsResponse,
   AskCopilotBody,
   AskCopilotResponse,
@@ -221,11 +222,17 @@ export class LoopTraceReadClient extends LoopTraceReadTransport {
     );
   }
 
-  /** `DELETE /v1/traces/{traceId}/annotations` — clear a trace's annotations. */
-  deleteAnnotations(traceId: string): Promise<AnnotationsResponse> {
+  /**
+   * `DELETE /v1/traces/{traceId}/annotations` — remove the one annotation the key names: its `name`
+   * and `annotatorKind`, and its `spanId` (absent for the trace-level one). The key travels in the
+   * query; the server refuses a delete without `name` or `annotatorKind` (#120).
+   */
+  deleteAnnotation(traceId: string, key: AnnotationKey): Promise<AnnotationsResponse> {
+    const query = new URLSearchParams({ name: key.name, annotatorKind: key.annotatorKind });
+    if (key.spanId !== undefined) query.set("spanId", key.spanId);
     return this.send<AnnotationsResponse>(
       "DELETE",
-      `/v1/traces/${encodeURIComponent(traceId)}/annotations`,
+      `/v1/traces/${encodeURIComponent(traceId)}/annotations?${query.toString()}`,
       { retryNetwork: true },
     );
   }

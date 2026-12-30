@@ -1211,12 +1211,43 @@ describe("createApp (contract, stub repo)", () => {
 
   it("test_delete_annotation_idempotent", async () => {
     await postAnnotation("t1", { label: "thumbs_up" });
-    const res = await app.request("/v1/traces/t1/annotations?name=feedback", { method: "DELETE" });
+    const res = await app.request("/v1/traces/t1/annotations?name=feedback&annotatorKind=HUMAN", { method: "DELETE" });
     expect(res.status).toBe(200);
     expect((await res.json() as { annotations: Annotation[] }).annotations).toHaveLength(0);
     // deleting again → still 200, still empty (idempotent)
-    const again = await app.request("/v1/traces/t1/annotations?name=feedback", { method: "DELETE" });
+    const again = await app.request("/v1/traces/t1/annotations?name=feedback&annotatorKind=HUMAN", { method: "DELETE" });
     expect(again.status).toBe(200);
+  });
+
+  // #120 — a client that sent the key as a JSON body got the default trace-level `feedback`
+  // annotation removed and a 200. The delete names its target in full or removes nothing.
+  it.each([
+    ["no key at all", ""],
+    ["no annotatorKind", "?name=feedback"],
+    ["no name", "?annotatorKind=HUMAN"],
+    ["an empty name", "?name=&annotatorKind=HUMAN"],
+  ])("test_delete_annotation_with_%s_400_removes_nothing", async (_case, query) => {
+    await postAnnotation("t1", { label: "thumbs_up" });
+    const res = await app.request(`/v1/traces/t1/annotations${query}`, { method: "DELETE" });
+    expect(res.status).toBe(400);
+    const body = (await res.json()) as { code: string; details?: Array<{ field: string }> };
+    expect(body.code).toBe("INVALID_QUERY");
+    expect(body.details?.map((d) => d.field).sort()).toEqual(
+      ["annotatorKind", "name"].filter((f) => !new URLSearchParams(query).get(f)),
+    );
+    expect(await repo.listAnnotations("t1")).toHaveLength(1);
+  });
+
+  it("test_delete_annotation_with_a_json_body_400_removes_nothing", async () => {
+    await postAnnotation("t1", { label: "thumbs_up" });
+    const res = await app.request("/v1/traces/t1/annotations?name=feedback&annotatorKind=HUMAN", {
+      method: "DELETE",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name: "other", annotatorKind: "HUMAN" }),
+    });
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { code: string }).code).toBe("INVALID_BODY");
+    expect(await repo.listAnnotations("t1")).toHaveLength(1);
   });
 
   it("test_annotations_route_rejects_leaked_column_at_boundary_with_5xx", async () => {

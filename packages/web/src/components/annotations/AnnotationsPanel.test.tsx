@@ -69,10 +69,12 @@ describe("AnnotationsPanel (M26b)", () => {
     expect(screen.getByLabelText("thumbs down")).toBeInTheDocument();
   });
 
-  it("test_annotations_panel_clear", async () => {
+  // #120: the clear button names the annotation's own kind, so clearing an LLM annotation never
+  // removes the HUMAN one of the same name.
+  it("test_annotations_panel_clear_sends_the_annotation_kind", async () => {
     vi.mocked(client.getAnnotations).mockResolvedValue({
       annotations: [
-        { spanId: "s1", name: "feedback", label: "thumbs_up", annotatorKind: "HUMAN", updatedAt: "x" },
+        { spanId: "s1", name: "feedback", label: "thumbs_up", annotatorKind: "LLM", updatedAt: "x" },
       ],
     });
     const user = userEvent.setup();
@@ -80,7 +82,7 @@ describe("AnnotationsPanel (M26b)", () => {
     await waitFor(() => expect(screen.getByLabelText("clear annotation")).toBeInTheDocument());
     await user.click(screen.getByLabelText("clear annotation"));
     await waitFor(() =>
-      expect(client.removeAnnotation).toHaveBeenCalledWith("t1", { spanId: "s1", name: "feedback" }),
+      expect(client.removeAnnotation).toHaveBeenCalledWith("t1", { spanId: "s1", name: "feedback", annotatorKind: "LLM" }),
     );
   });
 
