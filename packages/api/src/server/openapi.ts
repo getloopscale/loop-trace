@@ -58,6 +58,7 @@ import {
   askCopilotResponseSchema,
   copilotFeedbackRecordSchema,
   replayResponseSchema,
+  traceTreeNodeSchema,
   // #120 — the bodies and answers of the routes that check by hand or answered without a schema.
   traceTagBodySchema,
   datasetNameBodySchema,
@@ -167,6 +168,7 @@ function namedSchemas(): Record<string, z.ZodTypeAny> {
     AskCopilotResponse: askCopilotResponseSchema,
     CopilotFeedbackRecord: copilotFeedbackRecordSchema,
     ReplayResponse: replayResponseSchema,
+    TraceTreeNode: traceTreeNodeComponent(),
     // #120 — every body a handler reads, from the schema it is checked against.
     EvaluatorUpdateBody: evaluatorUpdateSchema,
     EvaluatorRunRequestBody: evaluatorRunRequestSchema,
@@ -197,6 +199,18 @@ function namedSchemas(): Record<string, z.ZodTypeAny> {
     ReadinessResponse: readinessResponseSchema,
     VersionResponse: versionResponseSchema,
   };
+}
+
+/**
+ * `TraceTreeNode` as a component: the schema `GET /v1/traces/:traceId` parses its answer with. The generator does
+ * not follow `z.lazy`, so the recursive `children` is stated as an array of this same component.
+ */
+function traceTreeNodeComponent(): z.ZodTypeAny {
+  const node = traceTreeNodeSchema as unknown as z.AnyZodObject;
+  const children = node.shape["children"] as z.ZodTypeAny;
+  return node.extend({
+    children: children.openapi({ type: "array", items: { $ref: "#/components/schemas/TraceTreeNode" } }),
+  });
 }
 
 /** The same entry under `/v1/monitors` and its deprecated alias `/v1/guards`, which mount one table. */
@@ -248,9 +262,9 @@ const RESPONSE_FOR_ROUTE: Record<string, string> = {
   "GET /v1/evaluators": "EvaluatorsListResponse",
   "GET /v1/evaluators/:id": "EvaluatorRecord",
   "PUT /v1/evaluators/:id": "EvaluatorRecord",
-  // The handler answers 202 with an EvaluatorRunJob; LoopFactory's contract still reads this route as a
-  // RunResultResponse (loopfactory.contract.ts), so the document moves only after LoopFactory does.
-  "POST /v1/evaluators/:id/run": "RunResultResponse",
+  // A run answers 202 with the job to poll; no path answers a RunResultResponse directly (#120).
+  "POST /v1/evaluators/:id/run": "EvaluatorRunJob",
+  "GET /v1/traces/:traceId": "TraceTreeNode",
   ...monitorRoutes({
     "POST ": "CreatedMonitorRecord",
     "GET ": "GuardsListResponse",
@@ -297,6 +311,10 @@ const SUCCESS_STATUS_FOR_ROUTE: Record<string, { status: string; description: st
   "POST /v1/datasets/:datasetId/synthetic-jobs": {
     status: "202",
     description: "Accepted: the job is queued. Poll GET /v1/datasets/{datasetId}/synthetic-jobs/{jobId}.",
+  },
+  "POST /v1/evaluators/:id/run": {
+    status: "202",
+    description: "Accepted: the run is queued. Poll GET /v1/evaluator-run-jobs/{id}.",
   },
   "DELETE /v1/datasets/:datasetId": NO_CONTENT,
   "DELETE /v1/evaluators/:id": NO_CONTENT,

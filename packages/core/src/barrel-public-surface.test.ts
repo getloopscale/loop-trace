@@ -286,6 +286,7 @@ const EXPECTED_PUBLIC_SURFACE = [
   "livenessResponseSchema",
   "readinessResponseSchema",
   "versionResponseSchema",
+  "traceTreeNodeSchema",
 ] as const;
 
 describe("M123 root barrel public surface", () => {

@@ -2556,7 +2556,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/TraceTreeNode"
                 }
               }
             }
@@ -9220,6 +9220,192 @@
           "model"
         ],
         "additionalProperties": false
+      },
+      "TraceTreeNode": {
+        "type": "object",
+        "properties": {
+          "spanId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "traceId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "parentSpanId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "startTimeUnixNano": {
+            "type": "string",
+            "pattern": "^\\d+$"
+          },
+          "endTimeUnixNano": {
+            "type": "string",
+            "pattern": "^\\d+$"
+          },
+          "statusCode": {
+            "type": "string"
+          },
+          "statusMessage": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "inputTokens": {
+            "type": "integer"
+          },
+          "outputTokens": {
+            "type": "integer"
+          },
+          "toolName": {
+            "type": "string"
+          },
+          "sessionId": {
+            "type": "string"
+          },
+          "inputValue": {
+            "type": "string"
+          },
+          "outputValue": {
+            "type": "string"
+          },
+          "ttftMs": {
+            "type": "integer"
+          },
+          "cacheReadTokens": {
+            "type": "integer"
+          },
+          "cacheCreationTokens": {
+            "type": "integer"
+          },
+          "costUsd": {
+            "type": "number"
+          },
+          "costSource": {
+            "type": "string",
+            "enum": [
+              "reported",
+              "estimated",
+              "mixed"
+            ]
+          },
+          "errorSpanCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "reportedCostUsd": {
+            "type": "number",
+            "minimum": 0
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "timeUnixNano": {
+                  "type": "string"
+                },
+                "attributes": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "nullable": true
+                  }
+                }
+              },
+              "required": [
+                "name"
+              ]
+            }
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "traceId": {
+                  "type": "string"
+                },
+                "spanId": {
+                  "type": "string"
+                },
+                "traceState": {
+                  "type": "string"
+                },
+                "attributes": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "nullable": true
+                  }
+                },
+                "droppedAttributesCount": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "traceId",
+                "spanId"
+              ]
+            }
+          },
+          "attributes": {
+            "type": "object",
+            "additionalProperties": {
+              "nullable": true
+            }
+          },
+          "evaluations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "score": {
+                  "type": "number"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "explanation": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ]
+            }
+          },
+          "children": {
+            "type": "array",
+            "description": "The spans whose parent is this span.",
+            "items": {
+              "$ref": "#/components/schemas/TraceTreeNode"
+            }
+          }
+        },
+        "required": [
+          "spanId",
+          "traceId",
+          "name",
+          "startTimeUnixNano",
+          "endTimeUnixNano",
+          "children"
+        ]
       },
       "EvaluatorUpdateBody": {
         "type": "object",

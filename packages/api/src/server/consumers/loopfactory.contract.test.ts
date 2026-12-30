@@ -130,8 +130,9 @@ describe("the routes LoopFactory calls are in the served OpenAPI document (#88)"
     (_, r) => {
       const reads = r.reads!;
       const responses = operationOf(r)?.responses ?? {};
-      const ok = Object.keys(responses).find((status) => /^2\d\d$/.test(status));
+      const ok = reads.status ?? Object.keys(responses).find((status) => /^2\d\d$/.test(status));
       expect(ok, `${label(r)} documents no 2xx answer, and LoopFactory reads it`).toBeDefined();
+      expect(responses[ok!], `${label(r)} documents no ${ok} answer, and LoopFactory reads it`).toBeDefined();
       const answered = jsonSchema(responses[ok!]!.content);
       // A route with no named answer is read against the component its handler builds the answer from.
       if (answered?.$ref !== undefined) {

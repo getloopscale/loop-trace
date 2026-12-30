@@ -2536,7 +2536,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": Record<string, never>;
+                        "application/json": components["schemas"]["TraceTreeNode"];
                     };
                 };
                 /** @description Validation failure — see details[] */
@@ -4587,6 +4587,60 @@ export interface components {
             latencyMs: number;
             model: string;
             costUsd?: number;
+        };
+        TraceTreeNode: {
+            spanId: string;
+            traceId: string;
+            parentSpanId?: string;
+            name: string;
+            kind?: string;
+            startTimeUnixNano: string;
+            endTimeUnixNano: string;
+            statusCode?: string;
+            statusMessage?: string;
+            model?: string;
+            provider?: string;
+            inputTokens?: number;
+            outputTokens?: number;
+            toolName?: string;
+            sessionId?: string;
+            inputValue?: string;
+            outputValue?: string;
+            ttftMs?: number;
+            cacheReadTokens?: number;
+            cacheCreationTokens?: number;
+            costUsd?: number;
+            /** @enum {string} */
+            costSource?: "reported" | "estimated" | "mixed";
+            errorSpanCount?: number;
+            reportedCostUsd?: number;
+            events?: {
+                name: string;
+                timeUnixNano?: string;
+                attributes?: {
+                    [key: string]: unknown;
+                };
+            }[];
+            links?: {
+                traceId: string;
+                spanId: string;
+                traceState?: string;
+                attributes?: {
+                    [key: string]: unknown;
+                };
+                droppedAttributesCount?: number;
+            }[];
+            attributes?: {
+                [key: string]: unknown;
+            };
+            evaluations?: {
+                name: string;
+                score?: number;
+                label?: string;
+                explanation?: string;
+            }[];
+            /** @description The spans whose parent is this span. */
+            children: components["schemas"]["TraceTreeNode"][];
         };
         EvaluatorUpdateBody: {
             name?: string;

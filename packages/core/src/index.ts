@@ -1,7 +1,7 @@
 /**
  * @looptrace/core barrel — domain types, repository port, and Drizzle adapter.
  */
-export { type Span, spanSchema } from "./domain/observability/span.js";
+export { type Span, spanSchema, traceTreeNodeSchema, type TraceTreeSpan } from "./domain/observability/span.js";
 export {
   type SpanRepository,
   type TraceTreeNode,

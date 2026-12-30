@@ -14,6 +14,7 @@ import {
   traceListResponseSchema,
   listTracesOptionsSchema,
   traceCostSchema,
+  traceTreeNodeSchema,
   traceTagsResponseSchema,
   normalizeTag,
   annotationsResponseSchema,
@@ -105,7 +106,7 @@ export function registerTracesRoutes(app: Hono, repo: TraceReadRepository & Anno
       c.req.param("traceId"),
       getPrincipal(c).workspaceId,
     );
-    return tree ? c.json(tree, 200) : c.json(apiError("NOT_FOUND", "not found"), 404);
+    return tree ? c.json(traceTreeNodeSchema.parse(tree), 200) : c.json(apiError("NOT_FOUND", "not found"), 404);
   });
 
   app.get("/v1/traces/:traceId/tags", requireScopeOnPrincipal("observability:read"), async (c) => {
