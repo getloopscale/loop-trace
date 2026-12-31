@@ -24,6 +24,8 @@ function labelingItemRow(r: typeof labelingQueueItems.$inferSelect): LabelingQue
     id: r.id,
     traceId: r.traceId,
     spanId: r.spanId,
+    // #134: `''` is how the column holds an item enqueued with no review name.
+    ...(r.reviewName !== "" ? { name: r.reviewName } : {}),
     status: r.status as LabelingQueueStatus,
     label: r.label ?? undefined,
     score: r.score ?? undefined,
@@ -41,15 +43,23 @@ export async function enqueueLabelingItem(
   spanId: string,
   createdBy: string,
   workspaceId: string = DEFAULT_WORKSPACE_ID,
+  reviewName?: string,
 ): Promise<LabelingQueueItem> {
   // Idempotent create-or-get on the workspace-leading PARTIAL unique (D1) — one PENDING item per
-  // span. Insert-or-nothing (conflict only on a still-pending row), then read back the PENDING row
-  // scoped to the workspace (a resolved row from an earlier review cycle is ignored).
+  // span and review name (#134; no name is `''`). Insert-or-nothing (conflict only on a still-pending
+  // row), then read back the PENDING row scoped to the workspace (a resolved row from an earlier review
+  // cycle is ignored).
+  const review = reviewName ?? "";
   await db
     .insert(labelingQueueItems)
-    .values({ traceId, spanId, createdBy, workspaceId })
+    .values({ traceId, spanId, reviewName: review, createdBy, workspaceId })
     .onConflictDoNothing({
-      target: [labelingQueueItems.workspaceId, labelingQueueItems.traceId, labelingQueueItems.spanId],
+      target: [
+        labelingQueueItems.workspaceId,
+        labelingQueueItems.traceId,
+        labelingQueueItems.spanId,
+        labelingQueueItems.reviewName,
+      ],
       where: sql`${labelingQueueItems.status} = 'pending'`,
     });
   const rows = await db
@@ -60,6 +70,7 @@ export async function enqueueLabelingItem(
         eq(labelingQueueItems.workspaceId, workspaceId),
         eq(labelingQueueItems.traceId, traceId),
         eq(labelingQueueItems.spanId, spanId),
+        eq(labelingQueueItems.reviewName, review),
         eq(labelingQueueItems.status, "pending"),
       ),
     )
@@ -70,15 +81,18 @@ export async function enqueueLabelingItem(
 
 export async function listLabelingQueue(
   db: NodePgDatabase,
-  opts: { status?: LabelingQueueStatus; page?: number; pageSize?: number },
+  opts: { status?: LabelingQueueStatus; name?: string; page?: number; pageSize?: number },
   workspaceId: string = DEFAULT_WORKSPACE_ID,
 ): Promise<LabelingQueuePage> {
   // Whitelisted pagination (bounded page size) + always workspace-scoped (never leaks cross-tenant).
+  // With no `name` every item is listed, named or not (#134).
   const page = Math.max(1, Math.floor(opts.page ?? 1));
   const pageSize = Math.min(100, Math.max(1, Math.floor(opts.pageSize ?? 50)));
-  const where = opts.status
-    ? and(eq(labelingQueueItems.workspaceId, workspaceId), eq(labelingQueueItems.status, opts.status))
-    : eq(labelingQueueItems.workspaceId, workspaceId);
+  const where = and(
+    eq(labelingQueueItems.workspaceId, workspaceId),
+    opts.status ? eq(labelingQueueItems.status, opts.status) : undefined,
+    opts.name !== undefined ? eq(labelingQueueItems.reviewName, opts.name) : undefined,
+  );
   const totalRows = await db
     .select({ n: sql<number>`count(*)::int` })
     .from(labelingQueueItems)
@@ -135,14 +149,22 @@ export async function exportResolvedAsDataset(
   db: NodePgDatabase,
   name: string,
   workspaceId: string = DEFAULT_WORKSPACE_ID,
+  reviewName?: string,
 ): Promise<Dataset> {
   // Reuse the M44 dataset store (D4): create-or-get the named dataset, then add each RESOLVED item's
   // trace (idempotent). Every write is workspace-scoped — a golden dataset built from resolved reviews.
+  // A `reviewName` keeps only that review's items (#134); with none every resolved item is exported.
   const dataset = await datasetRepo.createDataset(db, name, workspaceId);
   const resolved = await db
     .select({ traceId: labelingQueueItems.traceId })
     .from(labelingQueueItems)
-    .where(and(eq(labelingQueueItems.workspaceId, workspaceId), eq(labelingQueueItems.status, "resolved")));
+    .where(
+      and(
+        eq(labelingQueueItems.workspaceId, workspaceId),
+        eq(labelingQueueItems.status, "resolved"),
+        reviewName !== undefined ? eq(labelingQueueItems.reviewName, reviewName) : undefined,
+      ),
+    );
   for (const r of resolved) {
     await datasetRepo.addDatasetItem(db, dataset.id, r.traceId, workspaceId);
   }

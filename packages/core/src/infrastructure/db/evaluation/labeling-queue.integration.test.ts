@@ -146,4 +146,34 @@ suite("labeling queue write-path (integration, M63)", () => {
     // no ws-B item ever appears in a ws-A page
     expect([...page1.items, ...page2.items].every((it) => it.traceId !== "tb")).toBe(true);
   });
+
+  it("test_a_span_is_pending_once_per_review_name", async () => {
+    // A span may wait for two named reviews at once; each name, and no name, stays idempotent while pending.
+    await repo.save([span({ spanId: "s1", traceId: "t1" })], WS_A);
+    const a = await repo.enqueueLabelingItem("t1", "s1", "reviewer-a", WS_A, "judge_a");
+    const b = await repo.enqueueLabelingItem("t1", "s1", "reviewer-a", WS_A, "judge_b");
+    const plain = await repo.enqueueLabelingItem("t1", "s1", "reviewer-a", WS_A);
+    expect(new Set([a.id, b.id, plain.id]).size).toBe(3);
+    expect(a.name).toBe("judge_a");
+    expect(plain.name).toBeUndefined();
+    await Promise.all([
+      repo.enqueueLabelingItem("t1", "s1", "reviewer-a", WS_A, "judge_a"),
+      repo.enqueueLabelingItem("t1", "s1", "reviewer-a", WS_A, "judge_a"),
+    ]);
+    expect((await repo.enqueueLabelingItem("t1", "s1", "reviewer-a", WS_A)).id).toBe(plain.id);
+    expect((await repo.listLabelingQueue({}, WS_A)).total).toBe(3);
+    const onlyA = await repo.listLabelingQueue({ name: "judge_a" }, WS_A);
+    expect(onlyA.items.map((i) => i.id)).toEqual([a.id]);
+    expect((await repo.listLabelingQueue({ name: "judge_a" }, WS_B)).total).toBe(0);
+  });
+
+  it("test_export_by_review_name_adds_only_that_review", async () => {
+    for (const [t, name] of [["t1", "judge_a"], ["t2", "judge_b"]] as const) {
+      await repo.save([span({ spanId: `s-${t}`, traceId: t })], WS_A);
+      const item = await repo.enqueueLabelingItem(t, `s-${t}`, "reviewer-a", WS_A, name);
+      await repo.resolveLabelingItem(item.id, normalizeLabelResolution({ label: "good" })!, "reviewer-a", WS_A);
+    }
+    expect((await repo.exportResolvedAsDataset("golden-a", WS_A, "judge_a")).itemCount).toBe(1);
+    expect((await repo.exportResolvedAsDataset("golden-all", WS_A)).itemCount).toBe(2);
+  });
 });

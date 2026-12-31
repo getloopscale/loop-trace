@@ -1,0 +1,3 @@
+DROP INDEX "labeling_queue_items_workspace_trace_span_pending_uq";--> statement-breakpoint
+ALTER TABLE "labeling_queue_items" ADD COLUMN "review_name" text DEFAULT '' NOT NULL;--> statement-breakpoint
+CREATE UNIQUE INDEX "labeling_queue_items_workspace_trace_span_review_pending_uq" ON "labeling_queue_items" USING btree ("workspace_id","trace_id","span_id","review_name") WHERE "labeling_queue_items"."status" = 'pending';

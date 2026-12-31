@@ -20,6 +20,7 @@
 import { z } from "zod";
 
 import { ABSTAIN_LABEL } from "./evaluator.js";
+import { REVIEW_NAME_MAX } from "./labeling-queue.js";
 
 export type JudgeOutcome = "pass" | "fail" | "abstain";
 export type TruthOutcome = "pass" | "fail";
@@ -312,9 +313,16 @@ export const calibrationRequestSchema = z
         .strict(),
       /**
        * The labels people gave when they resolved labeling queue items in the workspace. A span
-       * reviewed more than once counts its latest resolution; pending items are not read.
+       * reviewed more than once counts its latest resolution; pending items are not read. With a
+       * `name` (#134) only the items enqueued under that review name are read; with none, every
+       * resolution of the workspace is, named or not.
        */
-      z.object({ source: z.literal("labeling_queue") }).strict(),
+      z
+        .object({
+          source: z.literal("labeling_queue"),
+          name: z.string().min(1).max(REVIEW_NAME_MAX).optional(),
+        })
+        .strict(),
     ]),
     /** Ground truth labels that mean pass and fail. */
     mapping: labelMappingSchema.refine(
@@ -348,7 +356,7 @@ export const calibrationRecordSchema = z
     groundTruth: z.union([
       z.object({ source: z.literal("annotation"), name: z.string(), annotatorKind: z.string() }).strict(),
       z.object({ source: z.literal("span_evaluation"), name: z.string() }).strict(),
-      z.object({ source: z.literal("labeling_queue") }).strict(),
+      z.object({ source: z.literal("labeling_queue"), name: z.string().optional() }).strict(),
     ]),
     mapping: z.object({ pass: z.array(z.string()), fail: z.array(z.string()) }).strict(),
     judgeLabels: z.object({ pass: z.array(z.string()), fail: z.array(z.string()) }).strict(),

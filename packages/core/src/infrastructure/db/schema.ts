@@ -477,6 +477,10 @@ export const datasetItems = pgTable(
  * pending), yet a span **can** be re-enqueued after it is resolved (the resolved row leaves the
  * partial index) and a span in two tenants never collides. `score` is double precision (clamped to
  * [0,1] in the domain); `resolution_version` records the payload schema (D3).
+ *
+ * #134: `review_name` names the review an item was enqueued for (one per judge being calibrated), so
+ * resolutions made for different judges never mix. An item enqueued with no name holds `''`, which the
+ * API reads as no name; the pending UNIQUE includes it, so a span waits at most once per review.
  */
 export const labelingQueueItems = pgTable(
   "labeling_queue_items",
@@ -485,6 +489,7 @@ export const labelingQueueItems = pgTable(
     workspaceId: workspaceIdCol(),
     traceId: text("trace_id").notNull(),
     spanId: text("span_id").notNull(),
+    reviewName: text("review_name").default("").notNull(),
     status: text("status").default("pending").notNull(),
     label: text("label"),
     score: doublePrecision("score"),
@@ -496,11 +501,11 @@ export const labelingQueueItems = pgTable(
     resolvedAt: timestamp("resolved_at", { withTimezone: true }),
   },
   (t) => [
-    // D1: workspace-leading PARTIAL unique — one PENDING item per span per workspace. Enqueue is
-    // idempotent while pending; a resolved span leaves the index so it can be re-enqueued for a fresh
-    // review; a span in two tenants never collides (data-plane invariant 2).
-    uniqueIndex("labeling_queue_items_workspace_trace_span_pending_uq")
-      .on(t.workspaceId, t.traceId, t.spanId)
+    // D1: workspace-leading PARTIAL unique — one PENDING item per span and review name per workspace.
+    // Enqueue is idempotent while pending; a resolved span leaves the index so it can be re-enqueued
+    // for a fresh review; a span in two tenants never collides (data-plane invariant 2).
+    uniqueIndex("labeling_queue_items_workspace_trace_span_review_pending_uq")
+      .on(t.workspaceId, t.traceId, t.spanId, t.reviewName)
       .where(sql`${t.status} = 'pending'`),
     index("labeling_queue_items_workspace_status_idx").on(t.workspaceId, t.status),
   ],

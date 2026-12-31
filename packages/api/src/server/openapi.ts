@@ -22,6 +22,7 @@ import {
   metricCatalogResponseSchema,
   labelingQueueItemSchema,
   labelingQueuePageSchema,
+  REVIEW_NAME_MAX,
   northStarResponseSchema,
   observabilityResponseSchema,
   scoresResponseSchema,
@@ -470,6 +471,12 @@ function queryForRoute(): Record<string, Record<string, z.ZodTypeAny>> {
     },
     "GET /v1/labeling-queue": {
       status: z.enum(["pending", "resolved"]).optional().describe("Only items in this state; any other value lists every item."),
+      name: z
+        .string()
+        .min(1)
+        .max(REVIEW_NAME_MAX)
+        .optional()
+        .describe("Only items enqueued under this review name; absent lists the items of every review and of none."),
       page: z.coerce.number().int().default(1),
       pageSize: z.coerce.number().int().default(50),
     },

@@ -360,6 +360,8 @@ export {
 // M63: labeling queues (human-in-the-loop review).
 export {
   normalizeLabelResolution,
+  normalizeReviewName,
+  REVIEW_NAME_MAX,
   labelingQueueItemSchema,
   labelingQueuePageSchema,
   LABELING_QUEUE_STATUSES,
