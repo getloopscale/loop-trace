@@ -1,6 +1,7 @@
 /**
  * Calibration of an evaluator against ground truth (#74). `POST` measures the evaluator's verdicts
- * over a period against annotations or a named `eval.<name>.label` and stores the run; `GET` lists
+ * over a period against annotations, labeling queue resolutions (#116) or a named `eval.<name>.label`
+ * and stores the run; `GET` lists
  * the stored runs, newest first. The workspace comes from the Principal, never the body (M22).
  */
 import type { Context } from "hono";
@@ -81,7 +82,7 @@ export async function createCalibrationHandler(c: Context, deps: EvaluatorApiDep
   const groundTruth =
     req.groundTruth.source === "annotation"
       ? { source: "annotation" as const, name: req.groundTruth.name, annotatorKind: req.groundTruth.annotatorKind ?? DEFAULT_ANNOTATOR }
-      : { source: "span_evaluation" as const, name: req.groundTruth.name };
+      : req.groundTruth;
   const judgeLabels = req.judgeLabels ?? defaultJudgeLabels(ev);
   const from = new Date(req.from);
   const to = new Date(req.to);

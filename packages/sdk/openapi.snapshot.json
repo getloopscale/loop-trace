@@ -6376,6 +6376,21 @@
                   "name"
                 ],
                 "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "labeling_queue"
+                    ]
+                  }
+                },
+                "required": [
+                  "source"
+                ],
+                "additionalProperties": false
               }
             ]
           },
@@ -6655,6 +6670,21 @@
                       "required": [
                         "source",
                         "name"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "source": {
+                          "type": "string",
+                          "enum": [
+                            "labeling_queue"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "source"
                       ],
                       "additionalProperties": false
                     }
@@ -8451,6 +8481,21 @@
                 "required": [
                   "source",
                   "name"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "labeling_queue"
+                    ]
+                  }
+                },
+                "required": [
+                  "source"
                 ],
                 "additionalProperties": false
               }
