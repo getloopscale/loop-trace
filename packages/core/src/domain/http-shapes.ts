@@ -12,7 +12,7 @@ import { z } from "zod";
 import { ANNOTATION_LABEL_MAX, ANNOTATION_NOTE_MAX, DEFAULT_ANNOTATION_NAME, DEFAULT_ANNOTATOR_KIND } from "./observability/annotation.js";
 import { TAG_MAX_LENGTH } from "./observability/tags.js";
 import { DATASET_NAME_MAX } from "./evaluation/dataset.js";
-import { LABEL_MAX, NOTE_MAX } from "./evaluation/labeling-queue.js";
+import { LABEL_MAX, NOTE_MAX, REVIEW_NAME_MAX } from "./evaluation/labeling-queue.js";
 import { TURN_ID_MAX } from "./evaluation/copilot-feedback.js";
 import { MAX_QUESTION_BYTES } from "./evaluation/copilot.js";
 
@@ -59,8 +59,23 @@ export const annotationBodySchema = z
 
 /** `POST /v1/traces/:traceId/enqueue-for-labeling` (checked by the route). */
 export const enqueueForLabelingBodySchema = z
-  .object({ spanId: z.string().min(1).max(256).describe("The span to label.") })
-  .describe("The span of the trace to put in the labeling queue.");
+  .object({
+    spanId: z.string().min(1).max(256).describe("The span to label."),
+    name: z
+      .string()
+      .min(1)
+      .max(REVIEW_NAME_MAX)
+      .optional()
+      .describe(
+        `The review the item is for, such as the judge being calibrated: trimmed, 1 to ${REVIEW_NAME_MAX} characters. ` +
+          "A calibration with groundTruth {source: labeling_queue, name} reads only the resolutions of that review. " +
+          "Absent for an item of no named review.",
+      ),
+  })
+  .describe(
+    "The span of the trace to put in the labeling queue. Idempotent while pending: the same span and name " +
+      "(or no name both times) returns the item already waiting.",
+  );
 
 /** `POST /v1/labeling-queue/:itemId/resolve` (checked by `normalizeLabelResolution`). */
 export const labelResolutionBodySchema = z
@@ -79,6 +94,12 @@ export const labelingExportBodySchema = z
       .min(1)
       .max(LABELING_EXPORT_NAME_MAX)
       .describe(`The new dataset's name: 1 to ${LABELING_EXPORT_NAME_MAX} characters after trim.`),
+    reviewName: z
+      .string()
+      .min(1)
+      .max(REVIEW_NAME_MAX)
+      .optional()
+      .describe("Export only the items enqueued under this review name; absent exports every resolved item."),
   })
   .describe("Export the resolved items of the queue as a dataset.");
 

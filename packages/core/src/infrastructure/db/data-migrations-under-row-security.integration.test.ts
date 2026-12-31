@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { migrationsBefore, productionOwnerDatabase } from "./production-owner.test-support.js";
+import { migrationsBefore, migrationsThrough, productionOwnerDatabase } from "./production-owner.test-support.js";
 
 /**
  * Migrations 0048 and 0050 recompute stored traces from their spans. Production applies them as
@@ -12,6 +12,8 @@ import { migrationsBefore, productionOwnerDatabase } from "./production-owner.te
 
 const PG_URI = process.env["LOOPTRACE_PG_URI"];
 const FIRST_DATA_MIGRATION = "0048_trace_bounds_from_root_spans";
+/** The migration that runs both recomputes again for every workspace, replayed below. */
+const LAST_DATA_MIGRATION = "0051_recompute_traces_past_row_security";
 const suite = PG_URI ? describe : describe.skip;
 
 const cleanups: Array<() => Promise<void>> = [];
@@ -94,9 +96,17 @@ suite("data migrations under forced row level security", () => {
     await db.migrate();
     const before = await db.admin.query("SELECT workspace_id, trace_id, xmin::text AS version FROM traces ORDER BY 1, 2");
 
-    // Drizzle applies a migration once; replaying the newest one is what an operator would do by hand.
-    await db.admin.query("DELETE FROM drizzle.__drizzle_migrations WHERE id = (SELECT max(id) FROM drizzle.__drizzle_migrations)");
-    await db.migrate();
+    // Drizzle applies a migration once; replaying it is what an operator would do by hand. Later
+    // migrations are forgotten too, since Drizzle applies only what is newer than its newest record,
+    // and the replay stops at the data migration so it is the only one that runs again.
+    const through = migrationsThrough(LAST_DATA_MIGRATION, cleanups);
+    await db.admin.query(
+      "DELETE FROM drizzle.__drizzle_migrations WHERE id NOT IN (SELECT id FROM drizzle.__drizzle_migrations ORDER BY id LIMIT $1)",
+      [through.count - 1],
+    );
+    await db.migrate(through.folder);
+    const recorded = await db.admin.query<{ n: number }>("SELECT count(*)::int AS n FROM drizzle.__drizzle_migrations");
+    expect(recorded.rows[0]?.n).toBe(through.count);
 
     const after = await db.admin.query("SELECT workspace_id, trace_id, xmin::text AS version FROM traces ORDER BY 1, 2");
     expect(after.rows).toEqual(before.rows);

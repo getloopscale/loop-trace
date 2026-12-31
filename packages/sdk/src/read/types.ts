@@ -109,11 +109,13 @@ export interface SpanAttributesOptions {
   key?: string;
 }
 
-/** Options for {@link LoopTraceReadClient.listLabelingQueue} — server-paginated + optional status filter. */
+/** Options for {@link LoopTraceReadClient.listLabelingQueue} — server-paginated + optional status and review filters. */
 export interface ListLabelingQueueOptions {
   page?: number;
   pageSize?: number;
   status?: "pending" | "resolved";
+  /** Only items enqueued under this review name (#134); absent lists every item. */
+  name?: string;
 }
 
 /**
@@ -265,6 +267,8 @@ export type LabelingQueueItem = Schemas["LabelingQueueItem"];
 /** Enqueue a span for human review. */
 export interface EnqueueLabelingBody {
   spanId: string;
+  /** The review the item is for, such as the judge being calibrated (#134). */
+  name?: string;
 }
 /** Resolve a labeling-queue item — a non-empty `label` is required. */
 export interface ResolveLabelingBody {
@@ -275,6 +279,8 @@ export interface ResolveLabelingBody {
 /** Export the resolved labeling items as a golden dataset (by name). */
 export interface ExportLabelingBody {
   name: string;
+  /** Export only the items enqueued under this review name (#134). */
+  reviewName?: string;
 }
 /** A copilot ask-feedback vote. */
 export type FeedbackLabel = "up" | "down";

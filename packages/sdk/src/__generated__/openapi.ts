@@ -1241,6 +1241,8 @@ export interface paths {
                 query?: {
                     /** @description Only items in this state; any other value lists every item. */
                     status?: "pending" | "resolved";
+                    /** @description Only items enqueued under this review name; absent lists the items of every review and of none. */
+                    name?: string;
                     page?: number;
                     pageSize?: number;
                 };
@@ -3562,6 +3564,7 @@ export interface components {
                 id: string;
                 traceId: string;
                 spanId: string;
+                name?: string;
                 /** @enum {string} */
                 status: "pending" | "resolved";
                 label?: string;
@@ -3580,6 +3583,7 @@ export interface components {
             id: string;
             traceId: string;
             spanId: string;
+            name?: string;
             /** @enum {string} */
             status: "pending" | "resolved";
             label?: string;
@@ -3931,6 +3935,7 @@ export interface components {
             } | {
                 /** @enum {string} */
                 source: "labeling_queue";
+                name?: string;
             };
             mapping: {
                 pass: string[];
@@ -3992,6 +3997,7 @@ export interface components {
                 } | {
                     /** @enum {string} */
                     source: "labeling_queue";
+                    name?: string;
                 };
                 mapping: {
                     pass: string[];
@@ -4411,6 +4417,7 @@ export interface components {
             } | {
                 /** @enum {string} */
                 source: "labeling_queue";
+                name?: string;
             };
             mapping: {
                 pass: string[];
@@ -4750,10 +4757,12 @@ export interface components {
             /** @description Cut to 2000 characters. */
             note?: string;
         };
-        /** @description The span of the trace to put in the labeling queue. */
+        /** @description The span of the trace to put in the labeling queue. Idempotent while pending: the same span and name (or no name both times) returns the item already waiting. */
         EnqueueForLabelingBody: {
             /** @description The span to label. */
             spanId: string;
+            /** @description The review the item is for, such as the judge being calibrated: trimmed, 1 to 128 characters. A calibration with groundTruth {source: labeling_queue, name} reads only the resolutions of that review. Absent for an item of no named review. */
+            name?: string;
         };
         /** @description The reviewer's verdict on the item. */
         LabelResolutionBody: {
@@ -4768,6 +4777,8 @@ export interface components {
         LabelingExportBody: {
             /** @description The new dataset's name: 1 to 120 characters after trim. */
             name: string;
+            /** @description Export only the items enqueued under this review name; absent exports every resolved item. */
+            reviewName?: string;
         };
         /** @description A question about one trace. */
         AskCopilotBody: {

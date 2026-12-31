@@ -80,8 +80,8 @@ export async function productionOwnerDatabase(adminUri: string, cleanups: Cleanu
   };
 }
 
-/** A copy of the migrations whose journal stops before `tag`, removed by the pushed cleanup. */
-export function migrationsBefore(tag: string, cleanups: Cleanup[]): string {
+/** A copy of the migrations whose journal keeps its first `keep(at)` entries, `at` being the index of `tag`. */
+function journalCopy(tag: string, cleanups: Cleanup[], keep: (at: number) => number): { folder: string; count: number } {
   const dir = mkdtempSync(join(tmpdir(), "looptrace-migrations-"));
   cleanups.push(async () => rmSync(dir, { recursive: true, force: true }));
   cpSync(MIGRATIONS_FOLDER, dir, { recursive: true });
@@ -89,7 +89,20 @@ export function migrationsBefore(tag: string, cleanups: Cleanup[]): string {
   const journal = JSON.parse(readFileSync(journalPath, "utf8")) as { entries: Array<{ tag: string }> };
   const at = journal.entries.findIndex((e) => e.tag === tag);
   if (at === -1) throw new Error(`${tag} is not in the migrations journal`);
-  journal.entries = journal.entries.slice(0, at);
+  journal.entries = journal.entries.slice(0, keep(at));
   writeFileSync(journalPath, JSON.stringify(journal));
-  return dir;
+  return { folder: dir, count: journal.entries.length };
+}
+
+/** A copy of the migrations whose journal stops before `tag`, removed by the pushed cleanup. */
+export function migrationsBefore(tag: string, cleanups: Cleanup[]): string {
+  return journalCopy(tag, cleanups, (at) => at).folder;
+}
+
+/**
+ * A copy of the migrations whose journal ends with `tag`, removed by the pushed cleanup, and how many
+ * migrations it holds: what a test needs to replay one migration that later ones followed.
+ */
+export function migrationsThrough(tag: string, cleanups: Cleanup[]): { folder: string; count: number } {
+  return journalCopy(tag, cleanups, (at) => at + 1);
 }

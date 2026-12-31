@@ -190,18 +190,24 @@ export interface CopilotFeedbackRepository {
 /** Human labeling queue + export-to-dataset. */
 export interface LabelingQueueRepository {
   /**
-   * Enqueue a span for human labeling (M63). Idempotent on (workspace, trace, span) — a second
-   * enqueue of the same span returns the existing item (ON CONFLICT DO NOTHING). Returns the item.
+   * Enqueue a span for human labeling (M63). Idempotent while pending on (workspace, trace, span,
+   * review name) — a second enqueue of the same span for the same review (or with no name both times)
+   * returns the existing item (ON CONFLICT DO NOTHING). `reviewName` (#134) names the review, so the
+   * resolutions of one judge's review never mix with another's. Returns the item.
    */
   enqueueLabelingItem(
     traceId: string,
     spanId: string,
     createdBy: string,
     workspaceId?: string,
+    reviewName?: string,
   ): Promise<LabelingQueueItem>;
-  /** A workspace's labeling-queue items, newest-first, server-paginated + optionally status-filtered (M63). */
+  /**
+   * A workspace's labeling-queue items, newest-first, server-paginated + optionally filtered by status
+   * and by review name (M63, #134). With no `name`, items of every review and of none are listed.
+   */
   listLabelingQueue(
-    opts: { status?: LabelingQueueStatus; page?: number; pageSize?: number },
+    opts: { status?: LabelingQueueStatus; name?: string; page?: number; pageSize?: number },
     workspaceId?: string,
   ): Promise<LabelingQueuePage>;
   /** One labeling-queue item by id, or null if absent / another workspace (M63). */
@@ -218,9 +224,10 @@ export interface LabelingQueueRepository {
   ): Promise<boolean>;
   /**
    * Export the workspace's RESOLVED queue items as a golden dataset (M63): create-or-get the named
-   * dataset (reuses M44) + add each resolved item's trace. `workspace_id` carried. Returns the dataset.
+   * dataset (reuses M44) + add each resolved item's trace. `workspace_id` carried. A `reviewName`
+   * (#134) exports only the items of that review. Returns the dataset.
    */
-  exportResolvedAsDataset(name: string, workspaceId?: string): Promise<Dataset>;
+  exportResolvedAsDataset(name: string, workspaceId?: string, reviewName?: string): Promise<Dataset>;
 }
 
 /** Regression-experiment runs. */

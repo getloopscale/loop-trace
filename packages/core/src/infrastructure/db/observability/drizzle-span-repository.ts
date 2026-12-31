@@ -267,12 +267,13 @@ export class DrizzleSpanRepository implements SpanRepository {
     spanId: string,
     createdBy: string,
     workspaceId: string = DEFAULT_WORKSPACE_ID,
+    reviewName?: string,
   ): Promise<LabelingQueueItem> {
-    return labelingRepo.enqueueLabelingItem(this.db, traceId, spanId, createdBy, workspaceId);
+    return labelingRepo.enqueueLabelingItem(this.db, traceId, spanId, createdBy, workspaceId, reviewName);
   }
 
   listLabelingQueue(
-    opts: { status?: LabelingQueueStatus; page?: number; pageSize?: number },
+    opts: { status?: LabelingQueueStatus; name?: string; page?: number; pageSize?: number },
     workspaceId: string = DEFAULT_WORKSPACE_ID,
   ): Promise<LabelingQueuePage> {
     return labelingRepo.listLabelingQueue(this.db, opts, workspaceId);
@@ -291,8 +292,12 @@ export class DrizzleSpanRepository implements SpanRepository {
     return labelingRepo.resolveLabelingItem(this.db, itemId, resolution, resolvedBy, workspaceId);
   }
 
-  exportResolvedAsDataset(name: string, workspaceId: string = DEFAULT_WORKSPACE_ID): Promise<Dataset> {
-    return labelingRepo.exportResolvedAsDataset(this.db, name, workspaceId);
+  exportResolvedAsDataset(
+    name: string,
+    workspaceId: string = DEFAULT_WORKSPACE_ID,
+    reviewName?: string,
+  ): Promise<Dataset> {
+    return labelingRepo.exportResolvedAsDataset(this.db, name, workspaceId, reviewName);
   }
 
   // ── M64 experiment runs ──────────────────────────────────────────────────────

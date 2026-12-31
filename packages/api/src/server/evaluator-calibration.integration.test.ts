@@ -168,7 +168,7 @@ suite("judge abstention, calibration and per-evaluator endpoints (integration)",
 
   beforeEach(async () => {
     await pool.query(
-      "TRUNCATE spans, traces, sessions, evaluators, monitors, span_evaluations, annotations, labeling_queue_items, evaluator_calibrations",
+      "TRUNCATE spans, traces, sessions, evaluators, monitors, span_evaluations, annotations, labeling_queue_items, evaluator_calibrations, datasets, dataset_items",
     );
     stubA.calls.length = 0;
     stubB.calls.length = 0;
@@ -580,5 +580,120 @@ suite("judge abstention, calibration and per-evaluator endpoints (integration)",
       confusion: { truePass: 0, falsePass: 1, falseFail: 0, trueFail: 0 },
       pairedBy: { sameSpan: 0, single: 1, latest: 0, worst: 0 },
     });
+  });
+
+  it("calibrates a judge only against the resolutions of the review named after it", async () => {
+    // One span the judge passes, reviewed twice: under judge_a a person says "fail", under judge_b "pass".
+    await ingest("n1", { verdict: "pass" });
+    const id = await createJudge("helpful", stubA.url, "model-a", "LOOPTRACE_JUDGE_KEY_A");
+    expect((await runToEnd(id, ["n1"])).scored).toBe(1);
+    const review = async (name: string, label: string): Promise<string> => {
+      const queued = await req("POST", "/v1/traces/n1/enqueue-for-labeling", "rw", { spanId: "root-n1", name });
+      expect(queued.status).toBe(200);
+      const item = (await queued.json()) as { id: string; name?: string };
+      expect(item.name).toBe(name);
+      expect((await req("POST", `/v1/labeling-queue/${item.id}/resolve`, "rw", { label })).status).toBe(200);
+      return item.id;
+    };
+    const itemA = await review("judge_a", "fail");
+    await new Promise((r) => setTimeout(r, 5));
+    await review("judge_b", "pass");
+
+    const calibrate = async (name: string) => {
+      const r = await req("POST", `/v1/evaluators/${id}/calibrations`, "rw", {
+        from: "2026-12-01T00:00:00.000Z",
+        to: "2026-12-31T00:00:00.000Z",
+        groundTruth: { source: "labeling_queue", name },
+        mapping: { pass: ["pass"], fail: ["fail"] },
+      });
+      expect(r.status).toBe(200);
+      return (await r.json()) as Record<string, unknown>;
+    };
+    // judge_b's later "pass" is not judge_a's truth: the judge's pass pairs only with the "fail".
+    expect(await calibrate("judge_a")).toMatchObject({
+      groundTruth: { source: "labeling_queue", name: "judge_a" },
+      n: 1,
+      confusion: { truePass: 0, falsePass: 1, falseFail: 0, trueFail: 0 },
+      pairedBy: { sameSpan: 1, single: 0, latest: 0, worst: 0 },
+    });
+    expect(await calibrate("judge_b")).toMatchObject({
+      groundTruth: { source: "labeling_queue", name: "judge_b" },
+      n: 1,
+      confusion: { truePass: 1, falsePass: 0, falseFail: 0, trueFail: 0 },
+    });
+
+    // The queue lists by review name.
+    const listed = (await (await req("GET", "/v1/labeling-queue?name=judge_a", "ro")).json()) as {
+      items: { id: string; name?: string }[];
+      total: number;
+    };
+    expect(listed.total).toBe(1);
+    expect(listed.items.map((i) => [i.id, i.name])).toEqual([[itemA, "judge_a"]]);
+  });
+
+  it("enqueues and calibrates with no review name as before, reading every resolution of the workspace", async () => {
+    await ingest("u1", { verdict: "pass" });
+    const id = await createJudge("helpful", stubA.url, "model-a", "LOOPTRACE_JUDGE_KEY_A");
+    await runToEnd(id, ["u1"]);
+    const queued = await req("POST", "/v1/traces/u1/enqueue-for-labeling", "rw", { spanId: "root-u1" });
+    expect(queued.status).toBe(200);
+    const item = (await queued.json()) as Record<string, unknown>;
+    expect(item).not.toHaveProperty("name");
+    // Enqueue with no name stays idempotent while the item is pending.
+    const again = (await (await req("POST", "/v1/traces/u1/enqueue-for-labeling", "rw", { spanId: "root-u1" })).json()) as {
+      id: string;
+    };
+    expect(again.id).toBe(item["id"]);
+    expect((await req("POST", `/v1/labeling-queue/${String(item["id"])}/resolve`, "rw", { label: "fail" })).status).toBe(200);
+    // A later review under a name is still a resolution of the workspace, and the latest one.
+    await new Promise((r) => setTimeout(r, 5));
+    const named = (await (
+      await req("POST", "/v1/traces/u1/enqueue-for-labeling", "rw", { spanId: "root-u1", name: "judge_b" })
+    ).json()) as { id: string };
+    expect((await req("POST", `/v1/labeling-queue/${named.id}/resolve`, "rw", { label: "pass" })).status).toBe(200);
+
+    const r = await req("POST", `/v1/evaluators/${id}/calibrations`, "rw", {
+      from: "2026-12-01T00:00:00.000Z",
+      to: "2026-12-31T00:00:00.000Z",
+      groundTruth: { source: "labeling_queue" },
+      mapping: { pass: ["pass"], fail: ["fail"] },
+    });
+    expect(r.status).toBe(200);
+    const run = (await r.json()) as { groundTruth: unknown } & Record<string, unknown>;
+    expect(run.groundTruth).toEqual({ source: "labeling_queue" });
+    expect(run).toMatchObject({ n: 1, confusion: { truePass: 1, falsePass: 0, falseFail: 0, trueFail: 0 } });
+    const all = (await (await req("GET", "/v1/labeling-queue", "ro")).json()) as { total: number };
+    expect(all.total).toBe(2);
+  });
+
+  it("refuses a review name that is blank, too long or not a string", async () => {
+    await ingest("b1", { verdict: "pass" });
+    for (const name of ["", "   ", "x".repeat(129), 7]) {
+      const r = await req("POST", "/v1/traces/b1/enqueue-for-labeling", "rw", { spanId: "root-b1", name });
+      expect(r.status).toBe(400);
+    }
+    const id = await createJudge("helpful", stubA.url, "model-a", "LOOPTRACE_JUDGE_KEY_A");
+    const r = await req("POST", `/v1/evaluators/${id}/calibrations`, "rw", {
+      from: "2026-12-01T00:00:00.000Z",
+      to: "2026-12-31T00:00:00.000Z",
+      groundTruth: { source: "labeling_queue", name: "" },
+      mapping: { pass: ["pass"], fail: ["fail"] },
+    });
+    expect(r.status).toBe(400);
+  });
+
+  it("exports only the resolved items of one review when the export names it", async () => {
+    for (const t of ["e1", "e2"]) await ingest(t, { verdict: "pass" });
+    for (const [traceId, name] of [["e1", "judge_a"], ["e2", "judge_b"]] as const) {
+      const queued = (await (
+        await req("POST", `/v1/traces/${traceId}/enqueue-for-labeling`, "rw", { spanId: `root-${traceId}`, name })
+      ).json()) as { id: string };
+      expect((await req("POST", `/v1/labeling-queue/${queued.id}/resolve`, "rw", { label: "pass" })).status).toBe(200);
+    }
+    const onlyA = await req("POST", "/v1/labeling-queue/export-as-dataset", "rw", { name: "golden-a", reviewName: "judge_a" });
+    expect(onlyA.status).toBe(200);
+    expect(((await onlyA.json()) as { itemCount: number }).itemCount).toBe(1);
+    const every = await req("POST", "/v1/labeling-queue/export-as-dataset", "rw", { name: "golden-all" });
+    expect(((await every.json()) as { itemCount: number }).itemCount).toBe(2);
   });
 });

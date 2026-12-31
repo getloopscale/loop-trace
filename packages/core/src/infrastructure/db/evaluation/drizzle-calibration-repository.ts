@@ -114,13 +114,15 @@ export class DrizzleCalibrationRepository implements CalibrationRepository {
           `)
         : groundTruth.source === "labeling_queue"
           ? // A span enqueued again after a review holds one row per review: its latest resolution
-            // is what a person now says about it, so an earlier one is never a second label.
+            // is what a person now says about it, so an earlier one is never a second label. A
+            // named review (#134) reads only its own items, so another judge's review never counts.
             await this.db.execute(sql`
               SELECT DISTINCT ON (q.trace_id, q.span_id) q.trace_id, q.span_id, q.label,
                 (floor(extract(epoch FROM q.resolved_at) * 1000000)::numeric * 1000)::text AS at
               FROM labeling_queue_items q
               WHERE q.workspace_id = ${workspaceId} AND q.status = 'resolved'
                 AND q.label IS NOT NULL AND q.resolved_at IS NOT NULL AND q.trace_id IN (${traceList})
+                ${groundTruth.name !== undefined ? sql`AND q.review_name = ${groundTruth.name}` : sql``}
               ORDER BY q.trace_id, q.span_id, q.resolved_at DESC, q.id DESC
             `)
           : await this.db.execute(sql`

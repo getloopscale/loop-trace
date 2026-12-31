@@ -11,6 +11,8 @@ import {
   labelingQueueItemSchema,
   labelingQueuePageSchema,
   normalizeLabelResolution,
+  normalizeReviewName,
+  REVIEW_NAME_MAX,
   type LabelingQueueStatus,
   apiError,
   datasetSchema,
@@ -21,18 +23,25 @@ import { getPrincipal, requireScopeOnPrincipal } from "../auth/middleware.js";
 import { labelingItemsEnqueued, labelingItemsResolved, labelingQueueExports } from "../metrics.js";
 import { bodyLimit413, DEFAULT_ADVANCED_MAX_BYTES } from "../body-caps.js"; // M118 (D1) — small-body 64 KiB cap
 
+/** The 400 message for a malformed review name (#134). A function: the bound is read when a request fails, not at import. */
+const reviewNameRule = (): string => `a review name is 1-${REVIEW_NAME_MAX} chars after trim`;
+
 // M130 (ISP) — narrowed from the composite `SpanRepository` to the single role used: labeling queue.
 export function registerLabelingQueueRoutes(app: Hono, repo: LabelingQueueRepository): void {
   app.get("/v1/labeling-queue", requireScopeOnPrincipal("observability:read"), async (c) => {
-    // Server-paginated, optionally status-filtered. Params whitelisted; always workspace-scoped.
+    // Server-paginated, optionally filtered by status and review name (#134). Params whitelisted;
+    // always workspace-scoped.
     const statusRaw = c.req.query("status");
     const status: LabelingQueueStatus | undefined =
       statusRaw === "pending" || statusRaw === "resolved" ? statusRaw : undefined;
+    const name = normalizeReviewName(c.req.query("name"));
+    if (name === null) return c.json(apiError("INVALID_QUERY", reviewNameRule()), 400);
     const page = Number.parseInt(c.req.query("page") ?? "1", 10);
     const pageSize = Number.parseInt(c.req.query("pageSize") ?? "50", 10);
     const result = await repo.listLabelingQueue(
       {
         ...(status ? { status } : {}),
+        ...(name !== undefined ? { name } : {}),
         page: Number.isFinite(page) ? page : 1,
         pageSize: Number.isFinite(pageSize) ? pageSize : 50,
       },
@@ -47,7 +56,8 @@ export function registerLabelingQueueRoutes(app: Hono, repo: LabelingQueueReposi
   });
 
   app.post("/v1/traces/:traceId/enqueue-for-labeling", bodyLimit413(DEFAULT_ADVANCED_MAX_BYTES), requireScopeOnPrincipal("observability:write"), async (c) => {
-    // Enqueue a span for review. 400 on a missing spanId; idempotent on (workspace, trace, span).
+    // Enqueue a span for review, optionally under a review name (#134). 400 on a missing spanId or a
+    // malformed name; idempotent while pending on (workspace, trace, span, name).
     let body: unknown;
     try {
       body = await c.req.json();
@@ -58,8 +68,16 @@ export function registerLabelingQueueRoutes(app: Hono, repo: LabelingQueueReposi
     if (typeof spanId !== "string" || spanId.length === 0 || spanId.length > 256) {
       return c.json(apiError("INVALID_BODY", "spanId is required (1-256 chars)"), 400);
     }
+    const name = normalizeReviewName((body as { name?: unknown }).name);
+    if (name === null) return c.json(apiError("INVALID_BODY", reviewNameRule()), 400);
     const p = getPrincipal(c);
-    const item = await repo.enqueueLabelingItem(c.req.param("traceId"), spanId, p.userId ?? "unknown", p.workspaceId);
+    const item = await repo.enqueueLabelingItem(
+      c.req.param("traceId"),
+      spanId,
+      p.userId ?? "unknown",
+      p.workspaceId,
+      name,
+    );
     labelingItemsEnqueued.add(1);
     return c.json(labelingQueueItemSchema.parse(item), 200);
   });
@@ -86,7 +104,8 @@ export function registerLabelingQueueRoutes(app: Hono, repo: LabelingQueueReposi
   });
 
   app.post("/v1/labeling-queue/export-as-dataset", bodyLimit413(DEFAULT_ADVANCED_MAX_BYTES), requireScopeOnPrincipal("observability:write"), async (c) => {
-    // Export the workspace's RESOLVED items as a golden dataset (reuses M44). 400 on a blank name.
+    // Export the workspace's RESOLVED items as a golden dataset (reuses M44), only one review's when
+    // `reviewName` is given (#134). 400 on a blank dataset name or a malformed review name.
     let body: unknown;
     try {
       body = await c.req.json();
@@ -98,7 +117,9 @@ export function registerLabelingQueueRoutes(app: Hono, repo: LabelingQueueReposi
     if (name.length === 0 || name.length > LABELING_EXPORT_NAME_MAX) {
       return c.json(apiError("INVALID_BODY", `dataset name is required (1-${LABELING_EXPORT_NAME_MAX} chars after trim)`), 400);
     }
-    const dataset = await repo.exportResolvedAsDataset(name, getPrincipal(c).workspaceId);
+    const reviewName = normalizeReviewName((body as { reviewName?: unknown }).reviewName);
+    if (reviewName === null) return c.json(apiError("INVALID_BODY", `reviewName: ${reviewNameRule()}`), 400);
+    const dataset = await repo.exportResolvedAsDataset(name, getPrincipal(c).workspaceId, reviewName);
     labelingQueueExports.add(1);
     return c.json(datasetSchema.parse(dataset), 200);
   });

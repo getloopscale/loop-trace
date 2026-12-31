@@ -13,6 +13,8 @@ import { z } from "zod";
 
 export const LABEL_MAX = 64;
 export const NOTE_MAX = 2000;
+/** The longest review name an item is enqueued under (#134), after trim. Same bound as a calibration's ground truth name. */
+export const REVIEW_NAME_MAX = 128;
 /** Bumped when the resolution payload shape changes; stamped on every normalized resolution (D3). */
 export const RESOLUTION_SCHEMA_VERSION = 1;
 
@@ -25,6 +27,8 @@ export const labelingQueueItemSchema = z
     id: z.string(),
     traceId: z.string(),
     spanId: z.string(),
+    /** The review the item was enqueued for (#134); absent when it was enqueued with no name. */
+    name: z.string().optional(),
     status: z.enum(LABELING_QUEUE_STATUSES),
     label: z.string().optional(),
     score: z.number().optional(),
@@ -83,4 +87,17 @@ export function normalizeLabelResolution(input: unknown): NormalizedResolution |
     note: cleanStr(o["note"], NOTE_MAX),
     schemaVersion: RESOLUTION_SCHEMA_VERSION,
   };
+}
+
+/**
+ * Read the optional review name of an enqueue, list or export request (#134). PURE + TOTAL. Absent
+ * (`undefined` or `null`) is no name and returns `undefined`; a string is trimmed and returned when it
+ * holds 1 to {@link REVIEW_NAME_MAX} characters; anything else (blank, too long, not a string) returns
+ * `null`, which the route turns into a 400. Never cut: a cut name would name another review.
+ */
+export function normalizeReviewName(input: unknown): string | undefined | null {
+  if (input === undefined || input === null) return undefined;
+  if (typeof input !== "string") return null;
+  const t = input.trim();
+  return t.length === 0 || t.length > REVIEW_NAME_MAX ? null : t;
 }

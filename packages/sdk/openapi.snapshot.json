@@ -1261,6 +1261,17 @@
             }
           },
           {
+            "name": "name",
+            "in": "query",
+            "required": false,
+            "description": "Only items enqueued under this review name; absent lists the items of every review and of none.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          {
             "name": "page",
             "in": "query",
             "required": false,
@@ -4757,6 +4768,9 @@
                 "spanId": {
                   "type": "string"
                 },
+                "name": {
+                  "type": "string"
+                },
                 "status": {
                   "type": "string",
                   "enum": [
@@ -4825,6 +4839,9 @@
             "type": "string"
           },
           "spanId": {
+            "type": "string"
+          },
+          "name": {
             "type": "string"
           },
           "status": {
@@ -6390,6 +6407,9 @@
                     "enum": [
                       "labeling_queue"
                     ]
+                  },
+                  "name": {
+                    "type": "string"
                   }
                 },
                 "required": [
@@ -6686,6 +6706,9 @@
                           "enum": [
                             "labeling_queue"
                           ]
+                        },
+                        "name": {
+                          "type": "string"
                         }
                       },
                       "required": [
@@ -8497,6 +8520,11 @@
                     "enum": [
                       "labeling_queue"
                     ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
                   }
                 },
                 "required": [
@@ -9853,12 +9881,18 @@
             "minLength": 1,
             "maxLength": 256,
             "description": "The span to label."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "The review the item is for, such as the judge being calibrated: trimmed, 1 to 128 characters. A calibration with groundTruth {source: labeling_queue, name} reads only the resolutions of that review. Absent for an item of no named review."
           }
         },
         "required": [
           "spanId"
         ],
-        "description": "The span of the trace to put in the labeling queue."
+        "description": "The span of the trace to put in the labeling queue. Idempotent while pending: the same span and name (or no name both times) returns the item already waiting."
       },
       "LabelResolutionBody": {
         "type": "object",
@@ -9890,6 +9924,12 @@
             "minLength": 1,
             "maxLength": 120,
             "description": "The new dataset's name: 1 to 120 characters after trim."
+          },
+          "reviewName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "Export only the items enqueued under this review name; absent exports every resolved item."
           }
         },
         "required": [

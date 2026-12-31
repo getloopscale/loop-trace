@@ -522,6 +522,7 @@ export class LoopTraceReadClient extends LoopTraceReadTransport {
       page: options.page,
       pageSize: options.pageSize,
       status: options.status,
+      name: options.name,
     });
   }
 

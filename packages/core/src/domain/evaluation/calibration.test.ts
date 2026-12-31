@@ -277,8 +277,17 @@ describe("calibrationRequestSchema", () => {
   it("accepts the labeling queue's resolutions as the source, and refuses a field it does not read", () => {
     expect(calibrationRequestSchema.safeParse({ ...base, groundTruth: { source: "labeling_queue" } }).success).toBe(true);
     expect(
-      calibrationRequestSchema.safeParse({ ...base, groundTruth: { source: "labeling_queue", name: "feedback" } }).success,
+      calibrationRequestSchema.safeParse({ ...base, groundTruth: { source: "labeling_queue", annotatorKind: "HUMAN" } })
+        .success,
     ).toBe(false);
+  });
+
+  it("takes the review name of a labeling queue source, 1 to 128 characters (#134)", () => {
+    const parsed = calibrationRequestSchema.safeParse({ ...base, groundTruth: { source: "labeling_queue", name: "judge_a" } });
+    expect(parsed.success && parsed.data.groundTruth).toEqual({ source: "labeling_queue", name: "judge_a" });
+    for (const name of ["", "x".repeat(129), 7]) {
+      expect(calibrationRequestSchema.safeParse({ ...base, groundTruth: { source: "labeling_queue", name } }).success).toBe(false);
+    }
   });
 
   it("takes single, latest or worst as the truth resolution, single by default", () => {
