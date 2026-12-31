@@ -3927,6 +3927,9 @@ export interface components {
                 /** @enum {string} */
                 source: "span_evaluation";
                 name: string;
+            } | {
+                /** @enum {string} */
+                source: "labeling_queue";
             };
             mapping: {
                 pass: string[];
@@ -3985,6 +3988,9 @@ export interface components {
                     /** @enum {string} */
                     source: "span_evaluation";
                     name: string;
+                } | {
+                    /** @enum {string} */
+                    source: "labeling_queue";
                 };
                 mapping: {
                     pass: string[];
@@ -4401,6 +4407,9 @@ export interface components {
                 /** @enum {string} */
                 source: "span_evaluation";
                 name: string;
+            } | {
+                /** @enum {string} */
+                source: "labeling_queue";
             };
             mapping: {
                 pass: string[];

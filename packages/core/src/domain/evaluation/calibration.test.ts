@@ -274,6 +274,13 @@ describe("calibrationRequestSchema", () => {
     ).toBe(true);
   });
 
+  it("accepts the labeling queue's resolutions as the source, and refuses a field it does not read", () => {
+    expect(calibrationRequestSchema.safeParse({ ...base, groundTruth: { source: "labeling_queue" } }).success).toBe(true);
+    expect(
+      calibrationRequestSchema.safeParse({ ...base, groundTruth: { source: "labeling_queue", name: "feedback" } }).success,
+    ).toBe(false);
+  });
+
   it("takes single, latest or worst as the truth resolution, single by default", () => {
     const parsed = calibrationRequestSchema.safeParse(base);
     expect(parsed.success && parsed.data.truthResolution).toBe("single");

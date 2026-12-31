@@ -96,7 +96,8 @@ export class DrizzleCalibrationRepository implements CalibrationRepository {
     if (judgeRows.length === 0) return { judgeRows, truthRows: [], truncated };
 
     // Ground truth is read only for the traces the verdicts are on, so its size follows theirs.
-    // `at` is when the label was given, in nanoseconds: the last write of an annotation, the start
+    // `at` is when the label was given, in nanoseconds: the last write of an annotation, the
+    // resolution of a labeling queue item, the start
     // of the span an `eval.<name>.label` came on (its evaluation time when the span is missing or
     // its start is not a number).
     const traceIds = [...new Set(judgeRows.map((r) => r.traceId))];
@@ -111,7 +112,18 @@ export class DrizzleCalibrationRepository implements CalibrationRepository {
               AND a.annotator_kind = ${groundTruth.annotatorKind ?? DEFAULT_ANNOTATOR_KIND}
               AND a.label IS NOT NULL AND a.trace_id IN (${traceList})
           `)
-        : await this.db.execute(sql`
+        : groundTruth.source === "labeling_queue"
+          ? // A span enqueued again after a review holds one row per review: its latest resolution
+            // is what a person now says about it, so an earlier one is never a second label.
+            await this.db.execute(sql`
+              SELECT DISTINCT ON (q.trace_id, q.span_id) q.trace_id, q.span_id, q.label,
+                (floor(extract(epoch FROM q.resolved_at) * 1000000)::numeric * 1000)::text AS at
+              FROM labeling_queue_items q
+              WHERE q.workspace_id = ${workspaceId} AND q.status = 'resolved'
+                AND q.label IS NOT NULL AND q.resolved_at IS NOT NULL AND q.trace_id IN (${traceList})
+              ORDER BY q.trace_id, q.span_id, q.resolved_at DESC, q.id DESC
+            `)
+          : await this.db.execute(sql`
             SELECT se.trace_id, se.span_id, se.label,
               coalesce(
                 -- A span can be stored more than once (its key holds ingested_at): take the last copy.

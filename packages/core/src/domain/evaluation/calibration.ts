@@ -2,8 +2,8 @@
  * Calibration of an evaluator against ground truth: how far its verdicts can be trusted.
  *
  * The evaluator's verdicts (`span_evaluations` rows named after it) are paired with labels from a
- * ground truth source over a period: human annotations, or a named `eval.<name>.label` the
- * customer sent on its spans (an outcome it knows). The caller says which ground truth labels mean
+ * ground truth source over a period: human annotations, the labels of resolved labeling queue
+ * items, or a named `eval.<name>.label` the customer sent on its spans (an outcome it knows). The caller says which ground truth labels mean
  * pass and which mean fail; a label in neither is counted and left out, never read as a fail.
  *
  * A trace may carry several ground truth labels when its outcome changed (a pass sent back, then
@@ -152,7 +152,8 @@ export interface LabelledRow {
   label: string | null;
   /**
    * When the label was given, as decimal nanoseconds since the epoch: the start of the span for an
-   * `eval.<name>.label`, the last write for an annotation. Read by `latest` and `worst` only; a row
+   * `eval.<name>.label`, the last write for an annotation, the resolution for a labeling queue
+   * item. Read by `latest` and `worst` only; a row
    * with no time is older than any row with one.
    */
   at?: string | null;
@@ -309,6 +310,11 @@ export const calibrationRequestSchema = z
           name: z.string().min(1).max(128),
         })
         .strict(),
+      /**
+       * The labels people gave when they resolved labeling queue items in the workspace. A span
+       * reviewed more than once counts its latest resolution; pending items are not read.
+       */
+      z.object({ source: z.literal("labeling_queue") }).strict(),
     ]),
     /** Ground truth labels that mean pass and fail. */
     mapping: labelMappingSchema.refine(
@@ -342,6 +348,7 @@ export const calibrationRecordSchema = z
     groundTruth: z.union([
       z.object({ source: z.literal("annotation"), name: z.string(), annotatorKind: z.string() }).strict(),
       z.object({ source: z.literal("span_evaluation"), name: z.string() }).strict(),
+      z.object({ source: z.literal("labeling_queue") }).strict(),
     ]),
     mapping: z.object({ pass: z.array(z.string()), fail: z.array(z.string()) }).strict(),
     judgeLabels: z.object({ pass: z.array(z.string()), fail: z.array(z.string()) }).strict(),
