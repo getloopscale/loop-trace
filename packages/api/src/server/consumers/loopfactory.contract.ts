@@ -1,6 +1,6 @@
 /**
  * What LoopFactory (getloopscale/loopfactory) calls on LoopTrace, copied from its `TRACE_ROUTES` in
- * `src/server/trace/contract.ts` at loopfactory `c9afde91` (#88, #117), and from the code that parses each answer
+ * `src/server/trace/contract.ts` at loopfactory `e1b2bc69` (#88, #117), and from the code that parses each answer
  * where that entry declares no reads. LoopFactory reaches LoopTrace through the
  * LoopScale Console, whose edge rewrites `/v1/lens/*` to `/v1/*`, so every path here is under `/v1`.
  *
@@ -282,13 +282,10 @@ export const LOOPFACTORY_ROUTES = {
   },
   /** Read by LoopFactory's repository doctor, which takes a 2xx as ready and any other status as not ready. */
   ready: { method: "GET", path: "/health/ready" },
-  /**
-   * Read by LoopFactory's repository doctor (`factory/looptrace-health.ts`). It also tries `gitSha`, `sha`,
-   * `buildTime` and `build_time`, which this route never sends, and so never reads `built_at`.
-   */
+  /** Read by LoopFactory's repository doctor (`factory/looptrace-health.ts`), build time included since 2514092a. */
   version: {
     method: "GET",
     path: "/version",
-    reads: { component: "VersionResponse", at: [], fields: ["name", "version", "git_sha"] },
+    reads: { component: "VersionResponse", at: [], fields: ["name", "version", "git_sha", "built_at"] },
   },
 } as const satisfies Record<string, ConsumerRoute>;

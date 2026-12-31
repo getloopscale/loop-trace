@@ -198,6 +198,10 @@ function namedSchemas(): Record<string, z.ZodTypeAny> {
     LivenessResponse: livenessResponseSchema,
     ReadinessResponse: readinessResponseSchema,
     VersionResponse: versionResponseSchema,
+    // #125 — the same trace page as CSV, for `GET /v1/traces?format=csv`.
+    TraceListCsv: z.string().openapi({
+      description: "The trace page as CSV (one header row, then one row per trace), sent as an attachment.",
+    }),
   };
 }
 
@@ -213,6 +217,14 @@ function traceTreeNodeComponent(): z.ZodTypeAny {
   });
 }
 
+/**
+ * The Zod schema of each component the document names, by component name: what a test checks an answer
+ * against when the document points at the component (#125).
+ */
+export function componentSchemas(): Readonly<Record<string, z.ZodTypeAny>> {
+  return namedSchemas();
+}
+
 /** The same entry under `/v1/monitors` and its deprecated alias `/v1/guards`, which mount one table. */
 function monitorRoutes<T>(entries: Record<string, T>): Record<string, T> {
   const out: Record<string, T> = {};
@@ -223,7 +235,11 @@ function monitorRoutes<T>(entries: Record<string, T>): Record<string, T> {
   return out;
 }
 
-/** Which named response component a mounted route returns on 200 (best-effort, extend as routes grow). */
+/**
+ * Which named response component a mounted route answers with on success. Every documented route has one, or a
+ * 204 with no body in SUCCESS_STATUS_FOR_ROUTE: `openapi-response-shapes.test.ts` fails on a route with neither,
+ * and the guard every suite runs with checks each answer against its component (#125).
+ */
 const RESPONSE_FOR_ROUTE: Record<string, string> = {
   "GET /v1/traces": "TraceListResponse",
   "GET /v1/spans/:spanId": "Span",
@@ -303,6 +319,11 @@ const RESPONSE_FOR_ROUTE: Record<string, string> = {
   "GET /v1/version": "VersionResponse",
 };
 
+/** Other media types a route answers with on success, beyond its JSON answer, each with its own component. */
+const OTHER_ANSWER_FOR_ROUTE: Record<string, Readonly<Record<string, string>>> = {
+  "GET /v1/traces": { "text/csv": "TraceListCsv" },
+};
+
 /** A 204 answer: the route sends no body. */
 const NO_CONTENT = { status: "204", description: "No Content", noBody: true } as const;
 
@@ -321,6 +342,14 @@ const SUCCESS_STATUS_FOR_ROUTE: Record<string, { status: string; description: st
   "DELETE /v1/traces/:traceId/ask/feedback": NO_CONTENT,
   ...monitorRoutes({ "DELETE /:id": NO_CONTENT }),
 };
+
+/**
+ * Whether the document declares what the route `METHOD /path` (Hono's pattern) answers on success, as opposed
+ * to a route it lists with no declared answer. A test holds only these routes to their answers (#125).
+ */
+export function declaresAnswer(key: string): boolean {
+  return key in RESPONSE_FOR_ROUTE || key in SUCCESS_STATUS_FOR_ROUTE;
+}
 
 /**
  * The body a route reads: the named component of its JSON body, whether the route requires one, and any
@@ -523,6 +552,9 @@ function toOpenApiPath(honoPath: string): { path: string; params: string[] } {
  * The `healthz` pair stays excluded: it is the same two answers under the pre-contract spelling,
  * and documenting both would publish two names for one thing to every generated client.
  *
+ * `/assets/*` is the web bundle (hashed JS and CSS) the same process serves next to the API: files, not
+ * operations a client calls (#125).
+ *
  * The `/v1/admin` exclusion below is a different kind and stays. Those routes do NOT answer
  * without a credential, so keeping them out of an anonymous spec is least privilege rather than
  * obscurity.
@@ -536,7 +568,7 @@ const EXCLUDED = new Set(["/v1/healthz", "/v1/healthz/ready", "/openapi.json", "
  * mint/revoke routes to anonymous clients is needless reconnaissance exposure (least privilege).
  */
 function isExcluded(path: string): boolean {
-  return EXCLUDED.has(path) || path.startsWith("/v1/admin");
+  return EXCLUDED.has(path) || path.startsWith("/v1/admin") || path.startsWith("/assets/");
 }
 
 export interface MountedRoute {
@@ -590,9 +622,13 @@ function generateOpenApiDocument(routes: MountedRoute[], version: string): Recor
 
     const { path, params } = toOpenApiPath(r.path);
     const okSchemaName = RESPONSE_FOR_ROUTE[key];
-    const okContent = okSchemaName
-      ? { "application/json": { schema: { $ref: `#/components/schemas/${okSchemaName}` } } }
-      : { "application/json": { schema: { type: "object" } } };
+    const componentRef = (component: string) => ({ schema: { $ref: `#/components/schemas/${component}` } });
+    const okContent = {
+      "application/json": okSchemaName ? componentRef(okSchemaName) : { schema: { type: "object" } },
+      ...Object.fromEntries(
+        Object.entries(OTHER_ANSWER_FOR_ROUTE[key] ?? {}).map(([type, component]) => [type, componentRef(component)]),
+      ),
+    };
 
     const success = SUCCESS_STATUS_FOR_ROUTE[key] ?? { status: "200", description: "OK" };
     const op: Record<string, unknown> = {
@@ -622,12 +658,11 @@ function generateOpenApiDocument(routes: MountedRoute[], version: string): Recor
     }
     const body = REQUEST_FOR_ROUTE[key];
     if (body) {
-      const ref = (component: string) => ({ schema: { $ref: `#/components/schemas/${component}` } });
       op["requestBody"] = {
         required: body.required ?? true,
         content: {
-          "application/json": ref(body.component),
-          ...Object.fromEntries(Object.entries(body.also ?? {}).map(([type, component]) => [type, ref(component)])),
+          "application/json": componentRef(body.component),
+          ...Object.fromEntries(Object.entries(body.also ?? {}).map(([type, component]) => [type, componentRef(component)])),
         },
       };
     }

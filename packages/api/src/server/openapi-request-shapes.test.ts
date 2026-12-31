@@ -1,13 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { SpanRepository } from "@looptrace/core";
-import { SyntheticCaseJobRegistry } from "@looptrace/core/evaluation";
 
-import { createApp } from "./app.js";
-import type { CopilotApiDeps } from "./handlers/copilot.js";
-import type { EvaluatorApiDeps } from "./handlers/evaluators.js";
-import type { ExperimentApiDeps } from "./handlers/experiment.js";
-import type { ReplayApiDeps } from "./handlers/replay.js";
-import type { SessionCoherenceApiDeps } from "./routes/session-coherence-routes.js";
+import { wiredApp } from "../test-support/wired-app.js";
 import { documentPath, recordRequestReads, undeclaredReads, type RequestRead } from "../test-support/request-reads.js";
 
 /**
@@ -22,35 +15,6 @@ import { documentPath, recordRequestReads, undeclaredReads, type RequestRead } f
  */
 
 type Operation = { parameters?: { name: string; in: string; schema?: Record<string, unknown> }[] };
-
-/** A store whose every method answers `value`. */
-const store = <T>(value: unknown): T => new Proxy({}, { get: () => async () => value }) as T;
-
-function wiredApp(found: unknown) {
-  const repo = store<SpanRepository>(found);
-  const limiter = { tryAcquire: () => true, retryAfterSeconds: () => 1 };
-  const chat = { ask: async () => "answer", run: async () => ({ content: "", promptTokens: 0, completionTokens: 0, totalTokens: 0, model: "m" }) };
-  const evaluators = {
-    repo: store(found),
-    engine: { evaluatorRepo: store(found), spanRepo: repo, judge: null, backfillMax: 1 },
-    runJobs: { create: () => ({}), get: () => null },
-    limiter,
-    calibrations: store(found),
-    evaluations: store([]),
-  } as unknown as EvaluatorApiDeps;
-  const copilot = { spanRepo: repo, chat, limiter } as unknown as CopilotApiDeps;
-  const replay = { spanRepo: repo, chat, limiter } as unknown as ReplayApiDeps;
-  const experiment = { spanRepo: repo, evaluatorRepo: store([]), chat, limiter } as unknown as ExperimentApiDeps;
-  const sessionCoherence = {
-    judge: store(null),
-    getTraces: async () => null,
-    getCached: async () => null,
-    saveVerdict: async () => undefined,
-    limiter,
-  } as unknown as SessionCoherenceApiDeps;
-  const synthetic = { registry: new SyntheticCaseJobRegistry(), model: null, limiter };
-  return createApp(repo, undefined, {}, evaluators, copilot, replay, experiment, undefined, undefined, sessionCoherence, synthetic);
-}
 
 /** A value the parameter's schema takes, unique to the parameter, so two ids never coincide. */
 function sample(name: string, schema: Record<string, unknown> = {}): string {
