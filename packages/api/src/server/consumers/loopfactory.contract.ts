@@ -38,11 +38,10 @@ export const LOOPFACTORY_ROUTES = {
   /** OTLP JSON in; LoopFactory reads only the status. */
   ingest: { method: "POST", path: "/traces" },
   /**
-   * Tags a trace after the pass (`tagTrace` in LoopFactory's `trace/export.ts`); LoopFactory reads only the status.
-   * It sends `{tags: [...]}`, while this route reads one `tag` (`TraceTagBody`) and answers 400 without it, so no
-   * `sends` is declared here until LoopFactory sends what the route takes.
+   * Tags a trace after the pass (`tagTrace` in LoopFactory's `trace/export.ts`), one `{tag}` per call since
+   * LoopFactory 906132f9; it reads only the status.
    */
-  tags: { method: "POST", path: "/traces/{traceId}/tags" },
+  tags: { method: "POST", path: "/traces/{traceId}/tags", sends: { component: "TraceTagBody", fields: ["tag"] } },
   list: {
     method: "GET",
     path: "/traces",
