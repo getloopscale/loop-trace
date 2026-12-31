@@ -21,7 +21,7 @@ import type {
   MonitorDeliveryRecord,
   MonitorRecord, MonitorBreachWindow } from "../../../domain/evaluation/evaluator-repository.js";
 import { generateWebhookSecret } from "../../../domain/evaluation/monitor-webhook.js";
-import { traceSatisfiesFilterSql } from "./monitor-filter-sql.js";
+import { traceSatisfiesFilterSql } from "./span-attribute-filter-sql.js";
 import { datasetItems, evaluatorCalibrations, evaluators, monitors, monitorWebhookDeliveries, spanEvaluations } from "../schema.js";
 
 /** The monitor's filter over the verdict `se`, read from the joined monitor row `g` (#115). */

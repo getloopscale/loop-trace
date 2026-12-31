@@ -8,16 +8,16 @@ import {
   matchesFilter,
   reclaimStale,
   shouldSample,
+  splitFilter,
   RUN_CONCURRENCY,
   runEvaluator,
   type ClaimedJob,
   type EngineDeps,
   type EvaluatorRecord,
-  type FilterClause,
   type Queryable,
   type Span,
 } from "@looptrace/core";
-import { withWorkspaceScope } from "@looptrace/core/infra";
+import { tracesSatisfyingAttributes, withWorkspaceScope } from "@looptrace/core/infra";
 
 import {
   startAutoEvalScheduler,
@@ -172,17 +172,24 @@ export function makeEnqueueAutoEval(
     }
 
     for (const ev of auto) {
-      const filter = ((ev as { filter?: unknown }).filter ?? []) as FilterClause[];
+      const { columns, attributes } = splitFilter(((ev as { filter?: unknown[] }).filter ?? []) as unknown[]);
       const rate = (ev as { sampling?: number }).sampling ?? 1;
 
-      for (const [traceId, traceSpans] of byTrace) {
-        if (!matchesFilter(traceSpans, filter)) continue;
+      // Sampling FIRST — before any statement. The order is the whole point:
+      // a sampled-out job must never EXIST, not exist-then-vanish.
+      const sampled = [...byTrace]
+        .filter(([, traceSpans]) => matchesFilter(traceSpans, columns))
+        .filter(([traceId]) => shouldSample(rate, (opts.draw ?? samplingDraw)(ev.id, traceId)))
+        .map(([traceId]) => traceId);
+      // Span attribute clauses (#123) are decided in SQL, over every stored span of each trace
+      // (the batch is saved before this hook runs), by the fragment monitors use: one read per
+      // evaluator and batch, and none for a filter without such a clause.
+      const due =
+        attributes.length > 0 && sampled.length > 0
+          ? await tracesSatisfyingAttributes(q, workspaceId, attributes, sampled)
+          : sampled;
 
-        // Sampling FIRST — before any statement. The order is the whole point:
-        // a sampled-out job must never EXIST, not exist-then-vanish.
-        const draw = (opts.draw ?? samplingDraw)(ev.id, traceId);
-        if (!shouldSample(rate, draw)) continue;
-
+      for (const traceId of due) {
         // `ON CONFLICT` makes dedup a DB invariant (ADR D4); the
         // `DO UPDATE ... WHERE claimed_at IS NULL` arm re-arms a still-queued
         // job for a trace that is still arriving (EC-6), while leaving a job

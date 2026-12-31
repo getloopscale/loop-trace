@@ -14,7 +14,7 @@
 import type { Queryable } from "../../../domain/evaluation/eval-job-claim.js";
 import { seesEveryWorkspace } from "../worker-policies.js";
 import type { MonitorFilterClause, MonitorOperator } from "../../../domain/evaluation/evaluator.js";
-import { traceSatisfiesFilterSql } from "./monitor-filter-sql.js";
+import { traceSatisfiesFilterSql } from "./span-attribute-filter-sql.js";
 import type { MonitorSeverity } from "../../../domain/evaluation/monitor-webhook.js";
 
 /** A monitor with a webhook, as the daemon evaluates it. */

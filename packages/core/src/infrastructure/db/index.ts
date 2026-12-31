@@ -40,6 +40,10 @@ export {
   type RateWindowReading,
 } from "./evaluation/monitor-alert-store.js";
 export {
+  tracesSatisfyingAttributes,
+  traceAttributeSelectionFromPool,
+} from "./evaluation/span-attribute-filter-sql.js";
+export {
   DrizzleCalibrationRepository,
   calibrationRepoFromPool,
 } from "./evaluation/drizzle-calibration-repository.js";

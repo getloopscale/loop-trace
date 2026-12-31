@@ -7,7 +7,7 @@
 import type { Context } from "hono";
 
 import { z } from "zod";
-import { checkWebhookUrl, parseWebhookAllowlist, type WebhookTargetPolicy } from "@looptrace/core/evaluation";
+import { checkWebhookUrl, parseWebhookAllowlist, traceFilterClauseSchema, type WebhookTargetPolicy } from "@looptrace/core/evaluation";
 import {
   evaluatorSchema,
   monitorSchema,
@@ -60,7 +60,7 @@ export const evaluatorUpdateSchema = z
     // M134 — auto-evaluation knobs are editable without re-sending kind+config.
     autoEnabled: z.boolean().optional(),
     sampling: z.number().min(0).max(1).optional(),
-    filter: z.array(z.unknown()).optional(),
+    filter: z.array(traceFilterClauseSchema).optional(),
     // Spelled out, not EVALUATOR_KINDS, for the same reason as ABSTAIN_LABEL above.
     kind: z.enum(["rule", "llm_judge", "metric", "decisions"]).optional(),
     config: z.record(z.string(), z.unknown()).optional(),
@@ -144,18 +144,19 @@ async function readJson(c: Context): Promise<unknown | null> {
 export async function createEvaluatorHandler(c: Context, deps: EvaluatorApiDeps): Promise<Response> {
   const body = await readJson(c);
   if (body === null) return c.json(apiError("INVALID_BODY", "invalid json body"), 400);
+  // M134 EC-7: a filter naming a column the evaluator path cannot evaluate must be
+  // rejected HERE. Validating only at run time turns one typo into a job that fails
+  // on every claim and is reclaimed forever. It runs before the body schema, which types
+  // the clauses too, so a bad clause answers INVALID_FILTER with its reason (#123).
+  const filterReason = validateFilter((body as { filter?: unknown }).filter);
+  if (filterReason !== null) {
+    return c.json(apiError("INVALID_FILTER", filterReason), 400);
+  }
   const parsed = evaluatorSchema.safeParse(body);
   if (!parsed.success) {
     return c.json(apiError("INVALID_EVALUATOR", "invalid evaluator", zodFieldErrors(parsed.error)), 400);
   }
   const ev = parsed.data;
-  // M134 EC-7: a filter naming a column the evaluator path cannot evaluate must be
-  // rejected HERE. Validating only at run time turns one typo into a job that fails
-  // on every claim and is reclaimed forever.
-  const filterReason = validateFilter((ev as { filter?: unknown }).filter);
-  if (filterReason !== null) {
-    return c.json(apiError("INVALID_FILTER", filterReason), 400);
-  }
   // EC-1: a non-empty rule predicate that parses to zero clauses would match every
   // span (silent pass-all). Reject at the boundary.
   if (ev.kind === "rule") {
@@ -190,17 +191,17 @@ export async function getEvaluatorHandler(c: Context, deps: EvaluatorApiDeps): P
 export async function updateEvaluatorHandler(c: Context, deps: EvaluatorApiDeps): Promise<Response> {
   const body = await readJson(c);
   if (body === null) return c.json(apiError("INVALID_BODY", "invalid json body"), 400);
+  // M134 EC-7 — same gate on the edit path; a PATCH must not be able to store what
+  // create rejects. Before the schema, as on create.
+  const updFilterReason = validateFilter((body as { filter?: unknown }).filter);
+  if (updFilterReason !== null) {
+    return c.json(apiError("INVALID_FILTER", updFilterReason), 400);
+  }
   const parsed = evaluatorUpdateSchema.safeParse(body);
   if (!parsed.success) {
     return c.json(apiError("INVALID_EVALUATOR", "invalid evaluator", zodFieldErrors(parsed.error)), 400);
   }
   const updates = parsed.data;
-  // M134 EC-7 — same gate on the edit path; a PATCH must not be able to store what
-  // create rejects.
-  const updFilterReason = validateFilter((updates as { filter?: unknown }).filter);
-  if (updFilterReason !== null) {
-    return c.json(apiError("INVALID_FILTER", updFilterReason), 400);
-  }
   // If the caller changes kind/config, validate the pair against the create union (never store a
   // half-typed config). A rename (`{name}`) skips this.
   if (updates.kind !== undefined || updates.config !== undefined) {

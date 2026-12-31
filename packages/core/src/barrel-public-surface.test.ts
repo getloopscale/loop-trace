@@ -287,6 +287,9 @@ const EXPECTED_PUBLIC_SURFACE = [
   "readinessResponseSchema",
   "versionResponseSchema",
   "traceTreeNodeSchema",
+  // #123 — the auto-eval enqueue in `packages/api` splits an evaluator filter into the column
+  // clauses it decides in memory and the span attribute clauses it asks of the store.
+  "splitFilter",
 ] as const;
 
 describe("M123 root barrel public surface", () => {
