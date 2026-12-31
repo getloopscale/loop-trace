@@ -1,6 +1,7 @@
 /**
  * What LoopFactory (getloopscale/loopfactory) calls on LoopTrace, copied from its `TRACE_ROUTES` in
- * `src/server/trace/contract.ts` at loopfactory `deea397e` (#88, #117). LoopFactory reaches LoopTrace through the
+ * `src/server/trace/contract.ts` at loopfactory `c9afde91` (#88, #117), and from the code that parses each answer
+ * where that entry declares no reads. LoopFactory reaches LoopTrace through the
  * LoopScale Console, whose edge rewrites `/v1/lens/*` to `/v1/*`, so every path here is under `/v1`.
  *
  * `loopfactory.contract.test.ts` checks each entry against the document `/openapi.json` serves. A change that
@@ -8,7 +9,7 @@
  */
 
 export interface ConsumerRoute {
-  readonly method: "GET" | "POST";
+  readonly method: "GET" | "POST" | "PUT" | "DELETE";
   /** Under `/v1`, with `{name}` for a path parameter, as LoopFactory writes it. */
   readonly path: string;
   /** The fields LoopFactory reads from the answer: those of the object at `at` under `component`. */
@@ -36,6 +37,11 @@ const PAIRED_MEAN_FIELDS = ["baselineMean", "candidateMean", "difference", "ci95
 export const LOOPFACTORY_ROUTES = {
   /** OTLP JSON in; LoopFactory reads only the status. */
   ingest: { method: "POST", path: "/traces" },
+  /**
+   * Tags a trace after the pass (`tagTrace` in LoopFactory's `trace/export.ts`), one `{tag}` per call since
+   * LoopFactory 906132f9; it reads only the status.
+   */
+  tags: { method: "POST", path: "/traces/{traceId}/tags", sends: { component: "TraceTagBody", fields: ["tag"] } },
   list: {
     method: "GET",
     path: "/traces",
@@ -70,6 +76,12 @@ export const LOOPFACTORY_ROUTES = {
     method: "POST",
     path: "/datasets/{datasetId}/items",
     reads: { component: "DatasetDetail", at: ["items"], fields: ["traceId", "split", "metadata"] },
+  },
+  /** Deletes the item of a case the evaluation suite no longer has; needs `observability:delete` on the key. */
+  datasetItemDelete: {
+    method: "DELETE",
+    path: "/datasets/{datasetId}/items/{traceId}",
+    reads: { component: "DatasetDetail", at: [], fields: ["id", "version", "items"] },
   },
   /** Called with `?datasetId=`, which the handler reads and the document does not list. */
   experimentRuns: {
@@ -126,6 +138,23 @@ export const LOOPFACTORY_ROUTES = {
     path: "/evaluators",
     reads: { component: "EvaluatorRecord", at: [], fields: ["id", "name", "kind", "enabled", "autoEnabled"] },
   },
+  /** Every evaluator, read to find the native evaluators of past judges. */
+  evaluators: {
+    method: "GET",
+    path: "/evaluators",
+    reads: {
+      component: "EvaluatorsListResponse",
+      at: ["evaluators"],
+      fields: ["id", "name", "kind", "enabled", "autoEnabled"],
+    },
+  },
+  /** LoopFactory sends only `{autoEnabled: false}`, to stop a past judge's native evaluator from running on its own. */
+  evaluatorUpdate: {
+    method: "PUT",
+    path: "/evaluators/{id}",
+    sends: { component: "EvaluatorUpdateBody", fields: ["autoEnabled"] },
+    reads: { component: "EvaluatorRecord", at: [], fields: ["id", "name", "kind", "enabled", "autoEnabled"] },
+  },
   calibrate: {
     method: "POST",
     path: "/evaluators/{id}/calibrations",
@@ -153,30 +182,30 @@ export const LOOPFACTORY_ROUTES = {
     },
   },
   /**
-   * Runs a native evaluator once over the given traces: `{traceIds, limit?}` in (`EvaluatorRunRequestBody`). Rate
-   * limited per workspace: 429 with `Retry-After`.
+   * Runs a native evaluator once over the given traces, at most a batch of ids a call. Rate limited per workspace:
+   * 429 with `Retry-After`. The route answers 202 with a job to poll; LoopFactory reads the job's counts from
+   * `evaluatorRunJob` once it is done.
    */
   evaluatorRun: {
     method: "POST",
     path: "/evaluators/{id}/run",
-    reads: {
-      // The route answers 202 with a job to poll, and no path answers a result directly any more (#120).
-      // LoopFactory takes either (`runAnswerSchema`); of the job it reads `id`, `status` and an optional
-      // `result`, which LoopTrace's job does not carry.
-      status: "202",
-      component: "EvaluatorRunJob",
-      at: [],
-      fields: ["id", "status", "result"],
-      undocumented: ["result"],
-    },
+    sends: { component: "EvaluatorRunRequestBody", fields: ["traceIds"] },
+    reads: { status: "202", component: "EvaluatorRunJob", at: [], fields: ["id", "status"] },
   },
-  /** The job a run answered with, polled until it ends (`runJobSchema` in LoopFactory). */
+  /** The job a run answered with, polled until it ends (`runJobSchema` in LoopFactory): its status, counts and error. */
   evaluatorRunJob: {
     method: "GET",
     path: "/evaluator-run-jobs/{id}",
-    reads: { component: "EvaluatorRunJob", at: [], fields: ["id", "status", "result"], undocumented: ["result"] },
+    reads: {
+      component: "EvaluatorRunJob",
+      at: [],
+      fields: ["id", "status", "total", "scored", "skipped", "errors", "truncated", "errorMessage"],
+    },
   },
-  /** Called with `from`, `to`, `label` and `cursor` (#105); LoopFactory groups a judge's failures from it. */
+  /**
+   * Called with `from`, `to`, `label`, `limit` and `cursor` (#105); LoopFactory groups a judge's failures from it and
+   * follows `nextCursor`.
+   */
   evaluations: {
     method: "GET",
     path: "/evaluators/{id}/evaluations",
@@ -184,11 +213,82 @@ export const LOOPFACTORY_ROUTES = {
       component: "EvaluationsListResponse",
       at: ["evaluations"],
       fields: ["traceId", "spanId", "label", "score", "explanation", "judgeModel", "promptHash", "costUsd", "evaluatedAt"],
+      also: [{ at: [], fields: ["nextCursor"] }],
+    },
+  },
+  /**
+   * A person's label of a pass as a `HUMAN` annotation on its root span; LoopFactory reads only the status.
+   */
+  annotate: {
+    method: "POST",
+    path: "/traces/{traceId}/annotations",
+    sends: { component: "AnnotationBody", fields: ["spanId", "name", "annotatorKind", "label"] },
+  },
+  /**
+   * Takes that annotation off again; needs `observability:delete` on the key. LoopFactory sends no body and the key
+   * as the query parameters `name`, `spanId` and `annotatorKind`, and reads only the status (a 404 counts as gone).
+   */
+  annotationDelete: { method: "DELETE", path: "/traces/{traceId}/annotations" },
+  /** The score series of every evaluator, called with `?range=`; LoopFactory picks its evaluator out of the answer. */
+  scores: {
+    method: "GET",
+    path: "/metrics/scores",
+    reads: {
+      component: "ScoresResponse",
+      at: ["scores"],
+      fields: ["periodStart", "name", "sampleCount", "avgScore", "labels"],
+      also: [{ at: [], fields: ["range"] }],
     },
   },
   createMonitor: {
     method: "POST",
     path: "/monitors",
     reads: { component: "CreatedMonitorRecord", at: [], fields: ["id"] },
+  },
+  listMonitors: {
+    method: "GET",
+    path: "/monitors",
+    reads: { component: "GuardsListResponse", at: ["monitors"], fields: ["id"] },
+  },
+  /** Deletes the monitor of a watch that ended; needs `observability:delete`. LoopFactory reads only the status. */
+  deleteMonitor: { method: "DELETE", path: "/monitors/{id}" },
+  /**
+   * The counts of a monitor over its last seconds, called with `?window=<seconds>`. LoopFactory parses the answer
+   * strictly, so a field added here fails its read too.
+   */
+  breachWindow: {
+    method: "GET",
+    path: "/monitors/{id}/breach-window",
+    reads: {
+      component: "MonitorBreachWindowResponse",
+      at: [],
+      fields: ["breachCount", "evaluatedCount", "hasData", "guardExists", "monitorExists", "windowSeconds"],
+    },
+  },
+  /** The traces that breach a monitor. LoopFactory parses the answer strictly. */
+  breaches: {
+    method: "GET",
+    path: "/monitors/{id}/breaches",
+    reads: { component: "MonitorBreachesResponse", at: [], fields: ["traceIds"] },
+  },
+  monitorDeliveries: {
+    method: "GET",
+    path: "/monitors/{id}/deliveries",
+    reads: {
+      component: "MonitorDeliveriesResponse",
+      at: ["deliveries"],
+      fields: ["id", "eventType", "status", "attempts", "lastResponseStatus", "lastError", "createdAt"],
+    },
+  },
+  /** Read by LoopFactory's repository doctor, which takes a 2xx as ready and any other status as not ready. */
+  ready: { method: "GET", path: "/health/ready" },
+  /**
+   * Read by LoopFactory's repository doctor (`factory/looptrace-health.ts`). It also tries `gitSha`, `sha`,
+   * `buildTime` and `build_time`, which this route never sends, and so never reads `built_at`.
+   */
+  version: {
+    method: "GET",
+    path: "/version",
+    reads: { component: "VersionResponse", at: [], fields: ["name", "version", "git_sha"] },
   },
 } as const satisfies Record<string, ConsumerRoute>;
