@@ -38,7 +38,7 @@ import {
   type DeliveryOutcome,
 } from "@looptrace/core/infra";
 
-import { resolveAll, sendWebhook, type WebhookSendResult } from "./webhook-sender.js";
+import { resolveAll, sendWebhook, type WebhookPost, type WebhookSendResult } from "./webhook-sender.js";
 
 export const DEFAULT_ALERT_INTERVAL_MS = 15_000;
 /** A claim older than this was left by a worker that died mid-send, and is taken again. */
@@ -57,7 +57,7 @@ export interface MonitorAlertDeps {
   q: Queryable;
   policy: WebhookTargetPolicy;
   send: (
-    target: { url: string; secret: string },
+    target: { url: string; secret: string; workspaceHosts: readonly string[] },
     message: { id: string; body: string },
   ) => Promise<WebhookSendResult>;
   retryDelayMs: (attempt: number) => number;
@@ -70,6 +70,8 @@ export function buildMonitorAlertDeps(
   opts: {
     allowlist: readonly string[];
     resolve?: (host: string) => Promise<string[]>;
+    /** The network POST; the real one unless a test records the calls instead. */
+    post?: WebhookPost;
     retryDelayMs?: (attempt: number) => number;
     timeoutMs?: number;
     log?: Log;
@@ -80,7 +82,10 @@ export function buildMonitorAlertDeps(
     q: pool,
     policy,
     send: (target, message) =>
-      sendWebhook(target, message, policy, opts.timeoutMs !== undefined ? { timeoutMs: opts.timeoutMs } : {}),
+      sendWebhook(target, message, policy, {
+        ...(opts.timeoutMs !== undefined ? { timeoutMs: opts.timeoutMs } : {}),
+        ...(opts.post !== undefined ? { post: opts.post } : {}),
+      }),
     retryDelayMs: opts.retryDelayMs ?? ((attempt) => retryDelayMs(attempt)),
     log: opts.log ?? ((e) => console.error(JSON.stringify(e))),
   };
@@ -165,7 +170,7 @@ async function deliver(deps: MonitorAlertDeps, d: ClaimedDelivery): Promise<Deli
     return "failed";
   }
   const result = await deps.send(
-    { url: d.webhookUrl, secret: d.webhookSecret },
+    { url: d.webhookUrl, secret: d.webhookSecret, workspaceHosts: d.workspaceHosts },
     { id: d.id, body: JSON.stringify(d.payload) },
   );
   const outcome = outcomeOf(deps, d, result);

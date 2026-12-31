@@ -6002,6 +6002,65 @@
         ],
         "additionalProperties": false
       },
+      "WebhookHostRecord": {
+        "type": "object",
+        "properties": {
+          "host": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "host",
+          "createdAt"
+        ],
+        "additionalProperties": false
+      },
+      "WebhookHostsListResponse": {
+        "type": "object",
+        "properties": {
+          "hosts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "host": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "host",
+                "createdAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "hosts"
+        ],
+        "additionalProperties": false
+      },
+      "WebhookHostBody": {
+        "type": "object",
+        "properties": {
+          "host": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255,
+            "description": "A public host name or IP address, such as hooks.example.com"
+          }
+        },
+        "required": [
+          "host"
+        ],
+        "additionalProperties": false
+      },
       "GuardsListResponse": {
         "type": "object",
         "properties": {

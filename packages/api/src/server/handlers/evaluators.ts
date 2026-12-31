@@ -7,7 +7,16 @@
 import type { Context } from "hono";
 
 import { z } from "zod";
-import { checkWebhookUrl, parseWebhookAllowlist, type WebhookTargetPolicy } from "@looptrace/core/evaluation";
+import {
+  MAX_WEBHOOK_HOSTS,
+  checkWebhookHost,
+  checkWebhookUrl,
+  parseWebhookAllowlist,
+  webhookHostBodySchema,
+  webhookHostRecordSchema,
+  webhookHostsListResponseSchema,
+  type WebhookTargetPolicy,
+} from "@looptrace/core/evaluation";
 import {
   evaluatorSchema,
   monitorSchema,
@@ -311,10 +320,16 @@ export async function createMonitorHandler(c: Context, deps: EvaluatorApiDeps): 
   if (target === null) {
     return c.json(apiError("EVALUATOR_NOT_FOUND", "guard.evaluatorId not found in workspace"), 404);
   }
-  // SSRF: a webhook may not point at a private, loopback, link-local or metadata address
-  // unless the operator's allowlist names the host. Checked again before every send.
+  // A webhook reaches only a host the workspace allowed (or the operator's allowlist names), and
+  // never a private, loopback, link-local or metadata address unless the operator named it.
+  // Checked again before every send.
   if (parsed.data.webhookUrl !== undefined) {
-    const check = await checkWebhookUrl(parsed.data.webhookUrl, deps.webhookTargets ?? webhookTargetsFromEnv());
+    const workspaceHosts = (await deps.repo.listWebhookHosts(ws)).map((h) => h.host);
+    const check = await checkWebhookUrl(
+      parsed.data.webhookUrl,
+      deps.webhookTargets ?? webhookTargetsFromEnv(),
+      workspaceHosts,
+    );
     if (!check.ok) {
       return c.json(
         apiError("INVALID_WEBHOOK_URL", check.reason, [{ field: "webhookUrl", issue: check.reason }]),
@@ -325,6 +340,45 @@ export async function createMonitorHandler(c: Context, deps: EvaluatorApiDeps): 
   const rec = await deps.repo.createMonitor(parsed.data, ws);
   monitorsCreated.add(1); // observable: guard-definition curation volume (pillar c)
   return c.json(createdMonitorRecordSchema.parse(rec), 200);
+}
+
+/** The hosts the workspace's monitor webhooks may reach (#119), by name. */
+export async function listWebhookHostsHandler(c: Context, deps: EvaluatorApiDeps): Promise<Response> {
+  const hosts = await deps.repo.listWebhookHosts(getPrincipal(c).workspaceId);
+  return c.json(webhookHostsListResponseSchema.parse({ hosts }), 200);
+}
+
+/**
+ * Allows a host for the workspace's monitor webhooks. Only a public host: an address that is or
+ * whose name resolves to a private, loopback, link-local or metadata address is refused, whatever
+ * the operator's allowlist names. Allowing a host twice answers with it as it was.
+ */
+export async function allowWebhookHostHandler(c: Context, deps: EvaluatorApiDeps): Promise<Response> {
+  const body = await readJson(c);
+  if (body === null) return c.json(apiError("INVALID_BODY", "invalid json body"), 400);
+  const parsed = webhookHostBodySchema.safeParse(body);
+  if (!parsed.success) {
+    return c.json(apiError("INVALID_BODY", "invalid webhook host", zodFieldErrors(parsed.error)), 400);
+  }
+  const check = await checkWebhookHost(parsed.data.host, (deps.webhookTargets ?? webhookTargetsFromEnv()).resolve);
+  if (!check.ok) {
+    return c.json(apiError("INVALID_WEBHOOK_HOST", check.reason, [{ field: "host", issue: check.reason }]), 400);
+  }
+  const record = await deps.repo.allowWebhookHost(check.host, MAX_WEBHOOK_HOSTS, getPrincipal(c).workspaceId);
+  if (record === null) {
+    return c.json(
+      apiError("WEBHOOK_HOSTS_LIMIT", `a workspace may allow at most ${MAX_WEBHOOK_HOSTS} webhook hosts`),
+      409,
+    );
+  }
+  return c.json(webhookHostRecordSchema.parse(record), 200);
+}
+
+/** Removes a host from the workspace's webhook hosts; a host that is not there is a no-op (204). */
+export async function removeWebhookHostHandler(c: Context, deps: EvaluatorApiDeps): Promise<Response> {
+  const host = (c.req.param("host") ?? "").trim().toLowerCase().replace(/^\[(.*)\]$/, "$1");
+  await deps.repo.removeWebhookHost(host, getPrincipal(c).workspaceId);
+  return c.body(null, 204);
 }
 
 /** A monitor's webhook deliveries, newest first. A monitor of another workspace is a 404. */

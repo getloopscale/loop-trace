@@ -140,6 +140,14 @@ export const monitorDeliveriesResponseSchema = z
     ),
   })
   .strict();
+/** The body of `POST /v1/webhook-hosts` (#119): one public host name or IP literal, no scheme, port or path. */
+export const webhookHostBodySchema = z
+  .object({ host: z.string().min(1).max(255).describe("A public host name or IP address, such as hooks.example.com") })
+  .strict();
+/** A host the workspace's monitor webhooks may reach. */
+export const webhookHostRecordSchema = z.object({ host: z.string(), createdAt: ISO }).strict();
+/** The hosts the workspace allowed, by name. */
+export const webhookHostsListResponseSchema = z.object({ hosts: z.array(webhookHostRecordSchema) }).strict();
 /**
  * M136 — the list envelope carries BOTH keys during the deprecation window.
  *

@@ -1,8 +1,9 @@
 /**
  * The one network call of monitor alerts: a signed POST to a monitor's webhook.
  *
- * The URL is checked again before every send, since what a name resolves to can change after
- * the monitor was saved. The connection then goes only to an address that passes the same
+ * The URL is checked again before every send, against the hosts the monitor's workspace allows
+ * now, since what a name resolves to, and what the workspace allows, can change after the
+ * monitor was saved. The connection then goes only to an address that passes the same
  * check: the request's own DNS lookup is replaced by one that refuses a forbidden address, so
  * a name that answers with a public address to the check and a private one to the connection
  * (DNS rebinding) is still refused. Redirects are not followed; a 3xx is a failed try.
@@ -72,17 +73,58 @@ function describeError(err: unknown): string {
   return text.slice(0, ERROR_MAX_CHARS);
 }
 
+/** What the network POST is given: the headers and body to send, and how long to wait. */
+export interface WebhookPostRequest {
+  headers: Record<string, string | number>;
+  body: string;
+  /** Whether the operator's allowlist names the host, so the connection may reach a refused address. */
+  operatorAllowed: boolean;
+  timeoutMs: number;
+}
+
+/** The network call itself, made only after the URL passed every check. Resolves; never rejects. */
+export type WebhookPost = (url: URL, request: WebhookPostRequest) => Promise<WebhookSendResult>;
+
 /**
- * POSTs `body` to `url` with the Standard Webhooks headers, signed with `secret` at the
- * current time. Resolves with the outcome; never rejects.
+ * POSTs over the network. The connection's own DNS lookup refuses every forbidden address unless
+ * the operator named the host, so a name that answers the check with a public address and the
+ * connection with a private one (DNS rebinding) is still refused. Redirects are not followed.
+ */
+export const postOverNetwork: WebhookPost = (url, request) => {
+  const send = url.protocol === "https:" ? httpsRequest : httpRequest;
+  return new Promise<WebhookSendResult>((resolve) => {
+    const req = send(
+      url,
+      {
+        method: "POST",
+        headers: request.headers,
+        lookup: guardedLookup(request.operatorAllowed),
+        signal: AbortSignal.timeout(request.timeoutMs),
+      },
+      (res) => {
+        // The body is not kept: a receiver's answer is not ours to store.
+        res.resume();
+        res.on("end", () => resolve({ status: res.statusCode ?? null, error: null }));
+        res.on("error", (err) => resolve({ status: res.statusCode ?? null, error: describeError(err) }));
+      },
+    );
+    req.on("error", (err) => resolve({ status: null, error: describeError(err) }));
+    req.end(request.body);
+  });
+};
+
+/**
+ * POSTs `body` to `url` with the Standard Webhooks headers, signed with `secret` at the current
+ * time, once the URL passes `checkWebhookUrl` for the hosts its workspace allowed. Resolves with
+ * the outcome; never rejects.
  */
 export async function sendWebhook(
-  target: { url: string; secret: string },
+  target: { url: string; secret: string; workspaceHosts: readonly string[] },
   message: { id: string; body: string },
   policy: WebhookTargetPolicy,
-  opts: { timeoutMs?: number; nowSeconds?: () => number } = {},
+  opts: { timeoutMs?: number; nowSeconds?: () => number; post?: WebhookPost } = {},
 ): Promise<WebhookSendResult> {
-  const check = await checkWebhookUrl(target.url, policy);
+  const check = await checkWebhookUrl(target.url, policy, target.workspaceHosts);
   if (!check.ok) return { status: null, error: check.reason };
 
   const url = new URL(target.url);
@@ -93,33 +135,17 @@ export async function sendWebhook(
   } catch (err) {
     return { status: null, error: describeError(err) };
   }
-  const allowed = policy.allowlist.includes(webhookHost(url));
-  const send = url.protocol === "https:" ? httpsRequest : httpRequest;
-
-  return new Promise<WebhookSendResult>((resolve) => {
-    const req = send(
-      url,
-      {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "content-length": Buffer.byteLength(message.body),
-          "user-agent": "looptrace-webhooks",
-          "webhook-id": message.id,
-          "webhook-timestamp": String(timestamp),
-          "webhook-signature": signature,
-        },
-        lookup: guardedLookup(allowed),
-        signal: AbortSignal.timeout(opts.timeoutMs ?? WEBHOOK_TIMEOUT_MS),
-      },
-      (res) => {
-        // The body is not kept: a receiver's answer is not ours to store.
-        res.resume();
-        res.on("end", () => resolve({ status: res.statusCode ?? null, error: null }));
-        res.on("error", (err) => resolve({ status: res.statusCode ?? null, error: describeError(err) }));
-      },
-    );
-    req.on("error", (err) => resolve({ status: null, error: describeError(err) }));
-    req.end(message.body);
+  return (opts.post ?? postOverNetwork)(url, {
+    headers: {
+      "content-type": "application/json",
+      "content-length": Buffer.byteLength(message.body),
+      "user-agent": "looptrace-webhooks",
+      "webhook-id": message.id,
+      "webhook-timestamp": String(timestamp),
+      "webhook-signature": signature,
+    },
+    body: message.body,
+    operatorAllowed: policy.allowlist.includes(webhookHost(url)),
+    timeoutMs: opts.timeoutMs ?? WEBHOOK_TIMEOUT_MS,
   });
 }

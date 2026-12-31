@@ -22,6 +22,9 @@ import {
   monitorBreachesHandler,
   monitorBreachWindowHandler,
   monitorDeliveriesHandler,
+  listWebhookHostsHandler,
+  allowWebhookHostHandler,
+  removeWebhookHostHandler,
 } from "../handlers/evaluators.js";
 import { createCalibrationHandler, listCalibrationsHandler } from "../handlers/calibrations.js";
 import { listEvaluationsHandler } from "../handlers/evaluations.js";
@@ -45,6 +48,10 @@ export function registerEvaluatorRoutes(app: Hono, evaluators?: EvaluatorApiDeps
     app.get("/v1/evaluators/:id/evaluations", requireScopeOnPrincipal("observability:read"), (c) => listEvaluationsHandler(c, ev));
     // M133 — poll an async evaluator-run job's status/progress (read scope; the run itself is write).
     app.get("/v1/evaluator-run-jobs/:id", requireScopeOnPrincipal("observability:read"), (c) => getEvaluatorRunJobHandler(c, ev));
+    // #119: the hosts the workspace's monitor webhooks may reach, besides the operator's.
+    app.get("/v1/webhook-hosts", requireScopeOnPrincipal("observability:read"), (c) => listWebhookHostsHandler(c, ev));
+    app.post("/v1/webhook-hosts", bodyLimit413(EVALUATOR_MAX_BYTES), requireScopeOnPrincipal("observability:write"), (c) => allowWebhookHostHandler(c, ev));
+    app.delete("/v1/webhook-hosts/:host", requireScopeOnPrincipal("observability:delete"), (c) => removeWebhookHostHandler(c, ev));
     // M136 — /v1/monitors is canonical. "Guard" promised request-path enforcement looptrace does
     // not do (and, per the references, should not): GUARDRAIL is a span KIND labelling the inline
     // blocker in the user's own app. A threshold over async verdicts is a Monitor.

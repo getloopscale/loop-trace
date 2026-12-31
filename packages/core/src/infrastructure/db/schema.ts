@@ -779,6 +779,22 @@ export const monitorWebhookDeliveries = pgTable(
 );
 
 /**
+ * The hosts a workspace's monitor webhooks may reach (#119), besides those the operator names in
+ * `LOOPTRACE_WEBHOOK_ALLOWED_HOSTS`. Each is a public host name or IP literal, lowercase, checked
+ * when it is allowed; the address checks still run on every save and send. Workspace-leading
+ * (M22), and one workspace's rows never apply to another's monitors.
+ */
+export const webhookHosts = pgTable(
+  "webhook_hosts",
+  {
+    workspaceId: workspaceIdCol(),
+    host: text("host").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.workspaceId, t.host] })],
+);
+
+/**
  * A calibration run of an evaluator against a ground truth source over a period (#74): the figures
  * it measured, the mapping it used, and the judge it measured (model and prompt hash), kept so two
  * runs of a judge can be compared. Written once, never updated. Workspace-leading (M22); deleting

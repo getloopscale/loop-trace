@@ -87,6 +87,10 @@ const EXPECTED_DATA_ROUTES = new Set([
   "POST /v1/traces/:traceId/enqueue-for-labeling",
   "POST /v1/traces/:traceId/replay",
   "POST /v1/traces/:traceId/tags",
+  // #119: the hosts a workspace's monitor webhooks may reach.
+  "GET /v1/webhook-hosts",
+  "POST /v1/webhook-hosts",
+  "DELETE /v1/webhook-hosts/:host",
 ]);
 
 function verifier(): AuthVerifier {
@@ -196,7 +200,7 @@ describe("M37 route guard enumeration", () => {
         .map((route) => `${route.method} ${route.path}`),
     );
     expect(liveRoutes).toEqual(EXPECTED_DATA_ROUTES);
-    expect(liveRoutes.size).toBe(74); // #105: + GET /v1/evaluators/:id/evaluations; #78: + POST /v1/datasets/:datasetId/synthetic-jobs and its GET; #77: + GET /v1/metrics/catalog; #74: + POST and GET /v1/evaluators/:id/calibrations; #71: + GET /v1/monitors/:id/deliveries and its /v1/guards alias; #73: + the external-run items, finish and paired-comparison routes; M116: + POST /v1/runs; M133: + GET /v1/evaluator-run-jobs/:id; M135: + GET /v1/guards/:id/breach-window; M136: + 5 canonical /v1/monitors* (the /v1/guards* set stays as the deprecated alias, removed next release → back to 56); M140: + GET /v1/analytics/usage-by-user; M15 (loopprompt): + GET /v1/analytics/prompt-usage
+    expect(liveRoutes.size).toBe(77); // #119: + GET, POST and DELETE /v1/webhook-hosts; #105: + GET /v1/evaluators/:id/evaluations; #78: + POST /v1/datasets/:datasetId/synthetic-jobs and its GET; #77: + GET /v1/metrics/catalog; #74: + POST and GET /v1/evaluators/:id/calibrations; #71: + GET /v1/monitors/:id/deliveries and its /v1/guards alias; #73: + the external-run items, finish and paired-comparison routes; M116: + POST /v1/runs; M133: + GET /v1/evaluator-run-jobs/:id; M135: + GET /v1/guards/:id/breach-window; M136: + 5 canonical /v1/monitors* (the /v1/guards* set stays as the deprecated alias, removed next release → back to 56); M140: + GET /v1/analytics/usage-by-user; M15 (loopprompt): + GET /v1/analytics/prompt-usage
   });
 
   it("asserts every mounted data route carries a per-verb scope middleware", () => {

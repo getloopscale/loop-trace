@@ -19,10 +19,11 @@ import type {
   EvaluatorRepository,
   EvaluatorRecord,
   MonitorDeliveryRecord,
-  MonitorRecord, MonitorBreachWindow } from "../../../domain/evaluation/evaluator-repository.js";
+  MonitorRecord, MonitorBreachWindow,
+  WebhookHostRecord } from "../../../domain/evaluation/evaluator-repository.js";
 import { generateWebhookSecret } from "../../../domain/evaluation/monitor-webhook.js";
 import { traceSatisfiesFilterSql } from "./monitor-filter-sql.js";
-import { datasetItems, evaluatorCalibrations, evaluators, monitors, monitorWebhookDeliveries, spanEvaluations } from "../schema.js";
+import { datasetItems, evaluatorCalibrations, evaluators, monitors, monitorWebhookDeliveries, spanEvaluations, webhookHosts } from "../schema.js";
 
 /** The monitor's filter over the verdict `se`, read from the joined monitor row `g` (#115). */
 const MONITOR_FILTER = traceSatisfiesFilterSql("g.filter");
@@ -354,6 +355,45 @@ export class DrizzleEvaluatorRepository implements EvaluatorRepository, MetricRe
       .orderBy(desc(monitorWebhookDeliveries.createdAt))
       .limit(DELIVERY_HISTORY_LIMIT);
     return rows.map(toDeliveryRecord);
+  }
+
+  async listWebhookHosts(workspaceId: string = DEFAULT_WORKSPACE_ID): Promise<WebhookHostRecord[]> {
+    const rows = await this.db
+      .select()
+      .from(webhookHosts)
+      .where(eq(webhookHosts.workspaceId, workspaceId))
+      .orderBy(webhookHosts.host);
+    return rows.map((r) => ({ host: r.host, createdAt: r.createdAt.toISOString() }));
+  }
+
+  async allowWebhookHost(
+    host: string,
+    limit: number,
+    workspaceId: string = DEFAULT_WORKSPACE_ID,
+  ): Promise<WebhookHostRecord | null> {
+    // One statement: the host is inserted only while the workspace holds fewer than `limit`
+    // others, and a host allowed before is read back as it was.
+    const res = await this.db.execute(sql`
+      WITH inserted AS (
+        INSERT INTO ${webhookHosts} (workspace_id, host)
+        SELECT ${workspaceId}, ${host}
+         WHERE (SELECT count(*) FROM ${webhookHosts} WHERE workspace_id = ${workspaceId} AND host <> ${host}) < ${limit}
+        ON CONFLICT (workspace_id, host) DO NOTHING
+        RETURNING host, created_at
+      )
+      SELECT host, created_at FROM inserted
+      UNION ALL
+      SELECT host, created_at FROM ${webhookHosts} WHERE workspace_id = ${workspaceId} AND host = ${host}
+      LIMIT 1`);
+    const row = res.rows[0] as { host: string; created_at: Date | string } | undefined;
+    if (row === undefined) return null;
+    return { host: row.host, createdAt: new Date(row.created_at).toISOString() };
+  }
+
+  async removeWebhookHost(host: string, workspaceId: string = DEFAULT_WORKSPACE_ID): Promise<void> {
+    await this.db
+      .delete(webhookHosts)
+      .where(and(eq(webhookHosts.workspaceId, workspaceId), eq(webhookHosts.host, host)));
   }
 
   async writeVerdict(

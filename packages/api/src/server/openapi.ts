@@ -89,7 +89,13 @@ import {
   MAX_LIMIT,
   MAX_OFFSET,
 } from "@looptrace/core";
-import { syntheticCaseJobResponseSchema, syntheticCasesRequestSchema } from "@looptrace/core/evaluation";
+import {
+  syntheticCaseJobResponseSchema,
+  syntheticCasesRequestSchema,
+  webhookHostBodySchema,
+  webhookHostRecordSchema,
+  webhookHostsListResponseSchema,
+} from "@looptrace/core/evaluation";
 
 import { evaluatorRunRequestSchema, evaluatorUpdateSchema } from "./handlers/evaluators.js";
 import { replayRequestBodySchema } from "./handlers/replay.js";
@@ -143,6 +149,10 @@ function namedSchemas(): Record<string, z.ZodTypeAny> {
     MonitorRecord: monitorRecordSchema,
     CreatedMonitorRecord: createdMonitorRecordSchema,
     MonitorDeliveriesResponse: monitorDeliveriesResponseSchema,
+    // #119: the hosts a workspace's monitor webhooks may reach.
+    WebhookHostRecord: webhookHostRecordSchema,
+    WebhookHostsListResponse: webhookHostsListResponseSchema,
+    WebhookHostBody: webhookHostBodySchema,
     GuardsListResponse: monitorsListResponseSchema,
     RunResultResponse: runResultResponseSchema,
     CalibrationRecord: calibrationRecordSchema,
@@ -273,6 +283,8 @@ const RESPONSE_FOR_ROUTE: Record<string, string> = {
     "GET /:id/breach-window": "MonitorBreachWindowResponse",
   }),
   "GET /v1/evaluator-run-jobs/:id": "EvaluatorRunJob",
+  "GET /v1/webhook-hosts": "WebhookHostsListResponse",
+  "POST /v1/webhook-hosts": "WebhookHostRecord",
   "POST /v1/evaluators/:id/calibrations": "CalibrationRecord",
   "GET /v1/evaluators/:id/calibrations": "CalibrationsListResponse",
   "GET /v1/evaluators/:id/evaluations": "EvaluationsListResponse",
@@ -320,6 +332,7 @@ const SUCCESS_STATUS_FOR_ROUTE: Record<string, { status: string; description: st
   "DELETE /v1/evaluators/:id": NO_CONTENT,
   "DELETE /v1/traces/:traceId/ask/feedback": NO_CONTENT,
   ...monitorRoutes({ "DELETE /:id": NO_CONTENT }),
+  "DELETE /v1/webhook-hosts/:host": NO_CONTENT,
 };
 
 /**
@@ -345,6 +358,7 @@ const REQUEST_FOR_ROUTE: Record<string, RequestBody> = {
   "PUT /v1/evaluators/:id": { component: "EvaluatorUpdateBody" },
   "POST /v1/evaluators/:id/run": { component: "EvaluatorRunRequestBody", required: false },
   ...monitorRoutes({ "POST ": { component: "MonitorCreateBody" } }),
+  "POST /v1/webhook-hosts": { component: "WebhookHostBody" },
   "POST /v1/datasets": { component: "DatasetNameBody" },
   "PUT /v1/datasets/:datasetId": { component: "DatasetNameBody" },
   "POST /v1/datasets/:datasetId/items": { component: "DatasetItemCreateBody" },

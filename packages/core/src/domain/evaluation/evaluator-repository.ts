@@ -31,6 +31,12 @@ export interface MonitorDeliveryRecord {
   completedAt?: string;
 }
 
+/** A host the workspace's monitor webhooks may reach (#119). */
+export interface WebhookHostRecord {
+  host: string;
+  createdAt: string;
+}
+
 export interface EvaluatorRepository {
   /** Create-or-update on `(workspace_id, name)` — idempotent (D2/D6). */
   createEvaluator(ev: Evaluator, workspaceId?: string): Promise<EvaluatorRecord>;
@@ -47,6 +53,16 @@ export interface EvaluatorRepository {
   deleteMonitor(id: string, workspaceId?: string): Promise<void>;
   /** The monitor's deliveries, newest first, or null when no such monitor is in the workspace. */
   listMonitorDeliveries(monitorId: string, workspaceId?: string): Promise<MonitorDeliveryRecord[] | null>;
+
+  /** The hosts the workspace allowed for its webhooks, by name. */
+  listWebhookHosts(workspaceId?: string): Promise<WebhookHostRecord[]>;
+  /**
+   * Allows `host` (already checked and lowercase) and returns its record; one allowed before is
+   * returned as it was. Null when the workspace already holds `limit` other hosts.
+   */
+  allowWebhookHost(host: string, limit: number, workspaceId?: string): Promise<WebhookHostRecord | null>;
+  /** Removes `host` from the workspace's hosts; nothing happens when it is not there. */
+  removeWebhookHost(host: string, workspaceId?: string): Promise<void>;
 
   /**
    * Idempotent verdict write into `span_evaluations` (upsert on the workspace-leading

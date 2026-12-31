@@ -10,6 +10,11 @@
  *
  * The SSRF rules live here too, so the check made when a monitor is saved and the one made
  * before every send are the same function.
+ *
+ * A webhook reaches only a host its workspace allowed (`/v1/webhook-hosts`) or one the operator
+ * named in `LOOPTRACE_WEBHOOK_ALLOWED_HOSTS`. A workspace may allow only a public host
+ * ({@link checkWebhookHost}), and allowing it never lifts the address checks: the host is
+ * resolved and checked again on every save and every send. Only the operator's list does that.
  */
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { BlockList, isIP } from "node:net";
@@ -183,7 +188,7 @@ export function parseWebhookAllowlist(raw: string | undefined): string[] {
 }
 
 export interface WebhookTargetPolicy {
-  /** Hosts a webhook may reach whatever they resolve to, over http too. */
+  /** The operator's hosts: a webhook may reach them whatever they resolve to, over http too. */
   allowlist: readonly string[];
   /** Every address a host name resolves to. */
   resolve: (host: string) => Promise<string[]>;
@@ -191,17 +196,62 @@ export interface WebhookTargetPolicy {
 
 export type WebhookUrlCheck = { ok: true } | { ok: false; reason: string };
 
-/** The URL's host as compared against the allowlist and resolved: lowercase, IPv6 without brackets. */
+/** How many webhook hosts one workspace may allow. */
+export const MAX_WEBHOOK_HOSTS = 100;
+
+const REFUSED_ADDRESS_REASON = "resolves to a private, loopback, link-local or metadata address";
+
+/** The URL's host as compared against the allowlists and resolved: lowercase, IPv6 without brackets. */
 export function webhookHost(url: URL): string {
   return url.hostname.toLowerCase().replace(/^\[(.*)\]$/, "$1");
 }
 
+/** The addresses `host` reaches: itself when it is an IP literal, else what it resolves to (none on error). */
+async function addressesOf(host: string, resolve: WebhookTargetPolicy["resolve"]): Promise<string[]> {
+  if (isIP(host) !== 0) return [host];
+  try {
+    return await resolve(host);
+  } catch {
+    return [];
+  }
+}
+
+/** A DNS name of letters, digits and hyphens: labels of 1 to 63, none starting or ending with a hyphen. */
+const HOST_NAME = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/;
+
+export type WebhookHostCheck = { ok: true; host: string } | { ok: false; reason: string };
+
 /**
- * Whether a webhook may be sent to `raw`. Refused: anything but http and https, credentials
- * in the URL, plain http to a host the allowlist does not name, and a host that resolves to
- * nothing or to any refused address. A host on the allowlist is accepted as it is.
+ * Whether a workspace may allow `raw` as a webhook host, and the host as it is stored. It must be
+ * a bare host name or IP literal (no scheme, port, path or wildcard) that reaches only public
+ * addresses: an address that is refused, or a name that resolves to nothing or to any refused
+ * address, is refused, whatever the operator's allowlist says.
  */
-export async function checkWebhookUrl(raw: string, policy: WebhookTargetPolicy): Promise<WebhookUrlCheck> {
+export async function checkWebhookHost(
+  raw: string,
+  resolve: WebhookTargetPolicy["resolve"],
+): Promise<WebhookHostCheck> {
+  const host = raw.trim().toLowerCase().replace(/^\[(.*)\]$/, "$1");
+  if (isIP(host) === 0 && !HOST_NAME.test(host)) {
+    return { ok: false, reason: "host must be a host name or an IP address, with no scheme, port or path" };
+  }
+  const addresses = await addressesOf(host, resolve);
+  if (addresses.length === 0) return { ok: false, reason: "host does not resolve" };
+  if (addresses.some(isRefusedAddress)) return { ok: false, reason: `host is or ${REFUSED_ADDRESS_REASON}` };
+  return { ok: true, host };
+}
+
+/**
+ * Whether a webhook may be sent to `raw` for a workspace that allowed `workspaceHosts`. Refused:
+ * anything but http and https, credentials in the URL, a host neither the operator nor the
+ * workspace allowed, plain http to a host the operator did not name, and a host that resolves to
+ * nothing or to any refused address. A host on the operator's allowlist is accepted as it is.
+ */
+export async function checkWebhookUrl(
+  raw: string,
+  policy: WebhookTargetPolicy,
+  workspaceHosts: readonly string[],
+): Promise<WebhookUrlCheck> {
   let url: URL;
   try {
     url = new URL(raw);
@@ -216,24 +266,16 @@ export async function checkWebhookUrl(raw: string, policy: WebhookTargetPolicy):
   }
   const host = webhookHost(url);
   if (policy.allowlist.includes(host)) return { ok: true };
-  let addresses: string[];
-  if (isIP(host) !== 0) {
-    addresses = [host];
-  } else {
-    try {
-      addresses = await policy.resolve(host);
-    } catch {
-      addresses = [];
-    }
-  }
-  if (addresses.length === 0) return { ok: false, reason: "webhookUrl host does not resolve" };
-  if (addresses.some(isRefusedAddress)) {
+  if (!workspaceHosts.includes(host)) {
     return {
       ok: false,
-      reason:
-        "webhookUrl resolves to a private, loopback, link-local or metadata address; " +
-        "LOOPTRACE_WEBHOOK_ALLOWED_HOSTS must name the host to allow it",
+      reason: "webhookUrl host is not allowed for this workspace; allow it with POST /v1/webhook-hosts",
     };
+  }
+  const addresses = await addressesOf(host, policy.resolve);
+  if (addresses.length === 0) return { ok: false, reason: "webhookUrl host does not resolve" };
+  if (addresses.some(isRefusedAddress)) {
+    return { ok: false, reason: `webhookUrl ${REFUSED_ADDRESS_REASON}` };
   }
   if (url.protocol !== "https:") {
     return { ok: false, reason: "webhookUrl must use https unless LOOPTRACE_WEBHOOK_ALLOWED_HOSTS names its host" };

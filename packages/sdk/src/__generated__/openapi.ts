@@ -3846,6 +3846,20 @@ export interface components {
                 completedAt?: string;
             }[];
         };
+        WebhookHostRecord: {
+            host: string;
+            createdAt: string;
+        };
+        WebhookHostsListResponse: {
+            hosts: {
+                host: string;
+                createdAt: string;
+            }[];
+        };
+        WebhookHostBody: {
+            /** @description A public host name or IP address, such as hooks.example.com */
+            host: string;
+        };
         GuardsListResponse: {
             monitors: {
                 id: string;

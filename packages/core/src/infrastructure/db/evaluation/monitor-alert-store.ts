@@ -4,7 +4,7 @@
  *
  * The daemon spans every workspace, so it runs on a connection that row security does not
  * confine (a role that bypasses it, or `looptrace_worker` with the policies of migrations 0033
- * and 0042), and every statement here still names the workspace of the row it touches.
+ *, 0042 and 0051), and every statement here still names the workspace of the row it touches.
  *
  * The per-trace breach predicate mirrors `evaluateMonitor` (domain/evaluation/evaluator.ts)
  * and the CASE of `DrizzleEvaluatorRepository.listBreachingTraces`, with the monitor's
@@ -213,6 +213,8 @@ export interface ClaimedDelivery {
   attempts: number;
   webhookUrl: string | null;
   webhookSecret: string | null;
+  /** The hosts the delivery's workspace allowed (#119), read with the claim. */
+  workspaceHosts: string[];
 }
 
 /**
@@ -236,7 +238,8 @@ export async function claimDueDeliveries(q: Queryable, limit: number, staleMs: n
          FROM due WHERE d.id = due.id
        RETURNING d.id, d.workspace_id, d.monitor_id, d.payload, d.attempts
      )
-     SELECT c.*, m.webhook_url, m.webhook_secret
+     SELECT c.*, m.webhook_url, m.webhook_secret,
+            ARRAY(SELECT h.host FROM webhook_hosts h WHERE h.workspace_id = c.workspace_id) AS workspace_hosts
        FROM claimed c
        LEFT JOIN monitors m ON m.id = c.monitor_id AND m.workspace_id = c.workspace_id`,
     [limit, staleMs],
@@ -249,6 +252,7 @@ export async function claimDueDeliveries(q: Queryable, limit: number, staleMs: n
     attempts: Number(r["attempts"]),
     webhookUrl: r["webhook_url"] == null ? null : String(r["webhook_url"]),
     webhookSecret: r["webhook_secret"] == null ? null : String(r["webhook_secret"]),
+    workspaceHosts: ((r["workspace_hosts"] as unknown[] | null) ?? []).map(String),
   }));
 }
 
@@ -304,13 +308,14 @@ export async function pruneSettledDeliveries(q: Queryable, days: number): Promis
 }
 
 /**
- * Whether this connection sees the monitors and deliveries of every workspace. On any other
+ * Whether this connection sees the monitors, deliveries and webhook hosts of every workspace. On any other
  * connection the daemon would see nothing.
  */
 export function alertsSeeEveryWorkspace(q: Queryable): Promise<boolean> {
   return seesEveryWorkspace(q, [
     "public.monitors",
     "public.monitor_webhook_deliveries",
+    "public.webhook_hosts",
     "public.span_evaluations",
     "public.evaluators",
   ]);
