@@ -344,6 +344,13 @@
       "when": 1798668916492,
       "tag": "0050_trace_status_from_root_spans",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1798678979934,
+      "tag": "0051_recompute_traces_past_row_security",
+      "breakpoints": true
     }
   ]
 }
