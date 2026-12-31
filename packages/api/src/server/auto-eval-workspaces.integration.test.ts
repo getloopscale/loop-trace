@@ -118,7 +118,7 @@ suite("automatic evaluation across workspaces (integration, #84)", () => {
       logs.push(String(line));
     });
 
-    const { app, pool, stop } = await bootstrap(ownerUri);
+    const { app, pool, stop, drain } = await bootstrap(ownerUri);
     const superuser = new pg.Pool({ connectionString: uriFor(DATABASE), max: 1 });
     const ownerRaw = new pg.Pool({ connectionString: ownerUri, max: 1 });
     try {
@@ -173,6 +173,8 @@ suite("automatic evaluation across workspaces (integration, #84)", () => {
         expect(ingested.status, await ingested.clone().text()).toBe(200);
       }
 
+      // The ingest answers before its enqueue finishes (ADR D5); wait for the enqueues it left running.
+      await drain();
       // The ingest hook delays a job so a trace still arriving is scored whole; make both due now.
       const due = await superuser.query("UPDATE eval_jobs SET run_after = now() - interval '1 second'");
       expect(due.rowCount).toBe(2);

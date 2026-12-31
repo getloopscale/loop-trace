@@ -12,6 +12,12 @@ export interface ShutdownDeps {
   pool: { end: () => Promise<void> };
   /** Clears the background timers (retention/eval sweep) — from `bootstrap`. */
   stop: () => void;
+  /**
+   * Resolves once the background work requests started has finished (the auto-eval enqueue of an
+   * ingest), so the pool is not closed under it. Awaited after the server closes, inside the same
+   * deadline. Never rejects.
+   */
+  drain?: () => Promise<void>;
   /** Max ms to await in-flight requests before a forced close. */
   drainMs: number;
   /** Injected exit (default process.exit) — overridden in tests. */
@@ -42,7 +48,11 @@ export async function gracefulShutdown(deps: ShutdownDeps): Promise<void> {
       settled = true;
       resolve();
     };
-    deps.server.close(() => done()); // fires when all in-flight requests have finished
+    // Fires when all in-flight requests have finished; then wait for the work they left running.
+    deps.server.close(() => {
+      if (deps.drain === undefined) done();
+      else void deps.drain().then(done, done);
+    });
     const t = setTimer(() => {
       log({ level: "warn", msg: "shutdown: drain deadline reached, forcing close" });
       done();

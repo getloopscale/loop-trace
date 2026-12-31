@@ -52,6 +52,7 @@ import { ApiKeyAuthVerifier } from "./auth/api-key-verifier.js";
 import { runPrune } from "./retention-run.js";
 import { startRetentionScheduler } from "./retention-scheduler.js";
 import { makeEnqueueAutoEval, startAutoEval } from "./auto-eval-wiring.js";
+import { PendingWork } from "./pending-work.js";
 import { buildMonitorAlertDeps, startMonitorAlerts } from "./monitor-alerts/monitor-alerts.js";
 
 const HOUR_MS = 3_600_000;
@@ -89,7 +90,7 @@ function openRetentionPool(rawPool: pg.Pool): pg.Pool {
 export async function bootstrap(
   uri: string,
   webDistDir: string = DEFAULT_WEB_DIST,
-): Promise<{ app: Hono; pool: pg.Pool; stop: () => void }> {
+): Promise<{ app: Hono; pool: pg.Pool; stop: () => void; drain: () => Promise<void> }> {
   // Two views of one database, and the split is the security boundary.
   //
   // `rawPool` runs the work that has no tenant and must not pretend to have
@@ -198,9 +199,14 @@ export async function bootstrap(
   const enqueueAutoEval = makeEnqueueAutoEval(pool, (ws) =>
     evaluatorRepo.listEvaluators(ws),
   );
+  // The ingest answers before its enqueue finishes (ADR D5), so the enqueues still running are
+  // tracked: shutdown waits for them before it closes the pool, which would otherwise drop the
+  // evaluation of a trace that was already accepted (#129).
+  const pendingEnqueues = new PendingWork();
   const ingestDeps = {
-    // M134 — auto-eval enqueue (ADR D5: fire-and-forget, counted on failure).
-    enqueueAutoEval,
+    // M134 — auto-eval enqueue (ADR D5: not awaited by the response, counted on failure).
+    enqueueAutoEval: (...args: Parameters<typeof enqueueAutoEval>) =>
+      pendingEnqueues.track(enqueueAutoEval(...args)),
     limiter: ingestLimiter,
     maxBodyBytes: parseMaxIngestBytes(process.env),
     maxDecompressedBytes: parseMaxDecompressedBytes(process.env),
@@ -398,7 +404,7 @@ export async function bootstrap(
     // A worker pool opened for the daemons is closed here; one shared with retention is closed by retention.
     if (workerPool !== undefined && workerPool !== rawPool && workerPool !== retentionPool) void workerPool.end();
   };
-  return { app, pool, stop };
+  return { app, pool, stop, drain: () => pendingEnqueues.settled() };
 }
 
 /**
@@ -421,9 +427,10 @@ export async function main(): Promise<void> {
   let app: Hono;
   let pool: pg.Pool;
   let stop: () => void;
+  let drain: () => Promise<void>;
   try {
     console.error(JSON.stringify({ level: "info", msg: "migrating" }));
-    ({ app, pool, stop } = await bootstrap(uri, webDistDir));
+    ({ app, pool, stop, drain } = await bootstrap(uri, webDistDir));
   } catch (err) {
     console.error(
       JSON.stringify({
@@ -450,6 +457,7 @@ export async function main(): Promise<void> {
     server,
     pool,
     stop,
+    drain,
     drainMs: parseShutdownDrainMs(process.env),
   });
   console.error(JSON.stringify({ level: "info", msg: "listening", port }));
