@@ -2402,6 +2402,7 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["TraceListResponse"];
+                        "text/csv": components["schemas"]["TraceListCsv"];
                     };
                 };
                 /** @description Validation failure — see details[] */
@@ -4903,6 +4904,8 @@ export interface components {
             built_at: string;
             node: string;
         };
+        /** @description The trace page as CSV (one header row, then one row per trace), sent as an attachment. */
+        TraceListCsv: string;
     };
     responses: never;
     parameters: never;

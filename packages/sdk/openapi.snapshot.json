@@ -2255,6 +2255,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/TraceListResponse"
                 }
+              },
+              "text/csv": {
+                "schema": {
+                  "$ref": "#/components/schemas/TraceListCsv"
+                }
               }
             }
           },
@@ -10348,6 +10353,10 @@
           "node"
         ],
         "additionalProperties": false
+      },
+      "TraceListCsv": {
+        "type": "string",
+        "description": "The trace page as CSV (one header row, then one row per trace), sent as an attachment."
       }
     },
     "parameters": {}
