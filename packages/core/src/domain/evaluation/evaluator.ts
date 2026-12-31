@@ -22,8 +22,17 @@ import type { Span } from "../observability/span.js";
 import { MONITOR_SEVERITIES, parseWebhookSecret } from "./monitor-webhook.js";
 
 import { ABSTAIN_LABEL, type JudgeClient, type Verdict } from "./verdict.js";
+import {
+  MAX_MONITOR_FILTER_CLAUSES,
+  MAX_MONITOR_FILTER_VALUES,
+  monitorFilterClauseSchema,
+  traceFilterClauseSchema,
+  type MonitorFilterClause,
+} from "./trace-filter.js";
 
 export { ABSTAIN_LABEL, type JudgeClient, type Verdict };
+// A monitor filter clause is the span attribute clause of an evaluator filter (#123): one schema.
+export { MAX_MONITOR_FILTER_CLAUSES, MAX_MONITOR_FILTER_VALUES, monitorFilterClauseSchema, type MonitorFilterClause };
 
 /**
  * The evaluator seam (grill Q1). `metric` names a metric of the built-in catalog (#77); `decisions`
@@ -76,7 +85,10 @@ export const evaluatorSchema = z
     // upgrading an evaluator never silently starts judge spend.
     autoEnabled: z.boolean().default(false),
     sampling: z.number().min(0).max(1).default(1),
-    filter: z.array(z.unknown()).default([]),
+    // Which traces the evaluator judges, on its own and when run: column clauses and span
+    // attribute clauses (`trace-filter.ts`). The handlers check it with `validateFilter` first,
+    // so a bad clause answers INVALID_FILTER with the reason.
+    filter: z.array(traceFilterClauseSchema).default([]),
   })
   .and(
     z.discriminatedUnion("kind", [
@@ -91,34 +103,6 @@ export type Evaluator = z.infer<typeof evaluatorSchema>;
 
 /** The most traces a rate monitor may look back over. */
 export const MAX_MONITOR_WINDOW = 1000;
-
-/** The most clauses a monitor filter may hold, and the most values one `anyOf` clause may list. */
-export const MAX_MONITOR_FILTER_CLAUSES = 10;
-export const MAX_MONITOR_FILTER_VALUES = 50;
-
-/** A span attribute key as OpenTelemetry names them: `agent.version`, `gen_ai.request.model`. */
-const attributeKey = z
-  .string()
-  .regex(/^[A-Za-z0-9_.:-]{1,128}$/, "attribute must be 1 to 128 characters of [A-Za-z0-9_.:-]");
-const attributeValue = z.string().max(1024);
-
-/**
- * One clause of a monitor filter. A trace satisfies it when some span of the trace, in the same
- * workspace, carries the attribute with the value (`eq`) or with one of the values (`anyOf`).
- * Values are compared as text, as `attributes ->> key` reads them.
- */
-export const monitorFilterClauseSchema = z.discriminatedUnion("op", [
-  z.object({ attribute: attributeKey, op: z.literal("eq"), value: attributeValue }).strict(),
-  z
-    .object({
-      attribute: attributeKey,
-      op: z.literal("anyOf"),
-      value: z.array(attributeValue).min(1).max(MAX_MONITOR_FILTER_VALUES),
-    })
-    .strict(),
-]);
-
-export type MonitorFilterClause = z.infer<typeof monitorFilterClauseSchema>;
 
 /**
  * A flag-only guard over an evaluator's verdict.

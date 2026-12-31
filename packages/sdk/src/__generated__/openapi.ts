@@ -4438,7 +4438,23 @@ export interface components {
             /** @default 1 */
             sampling: number;
             /** @default [] */
-            filter: unknown[];
+            filter: (({
+                attribute: string;
+                /** @enum {string} */
+                op: "eq";
+                value: string;
+            } | {
+                attribute: string;
+                /** @enum {string} */
+                op: "anyOf";
+                value: string[];
+            }) | {
+                /** @enum {string} */
+                column: "name" | "model" | "provider" | "sessionId" | "statusCode" | "toolName";
+                /** @enum {string} */
+                op: "eq" | "contains" | "notContains" | "startsWith" | "endsWith" | "anyOf" | "noneOf";
+                value: string | string[];
+            })[];
         } & ({
             /** @enum {string} */
             kind: "rule";
@@ -4659,7 +4675,23 @@ export interface components {
             enabled?: boolean;
             autoEnabled?: boolean;
             sampling?: number;
-            filter?: unknown[];
+            filter?: (({
+                attribute: string;
+                /** @enum {string} */
+                op: "eq";
+                value: string;
+            } | {
+                attribute: string;
+                /** @enum {string} */
+                op: "anyOf";
+                value: string[];
+            }) | {
+                /** @enum {string} */
+                column: "name" | "model" | "provider" | "sessionId" | "statusCode" | "toolName";
+                /** @enum {string} */
+                op: "eq" | "contains" | "notContains" | "startsWith" | "endsWith" | "anyOf" | "noneOf";
+                value: string | string[];
+            })[];
             /** @enum {string} */
             kind?: "rule" | "llm_judge" | "metric" | "decisions";
             config?: {

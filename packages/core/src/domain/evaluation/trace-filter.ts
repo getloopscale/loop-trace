@@ -1,7 +1,10 @@
+import { z } from "zod";
+
 import type { Span } from "../observability/span.js";
 
 /**
- * M134 T2.2 — the predicate that decides WHICH TRACES trigger an evaluator.
+ * M134 T2.2 — the predicate that decides WHICH TRACES an evaluator judges: the
+ * traces its automatic evaluation queues, and the traces a run over it scores (#123).
  *
  * Not to be confused with an evaluator's `target`, which selects WHICH SPANS
  * INSIDE a trace get scored. They are orthogonal and deliberately share no code
@@ -12,7 +15,43 @@ import type { Span } from "../observability/span.js";
  * references had to re-fetch the entity and, for anything outside a small
  * column allowlist, fall back to an analytical query per config per trace —
  * the dominant cost of job creation there. Here the common case costs nothing.
+ *
+ * A filter holds two kinds of clause. A column clause (`{column, op, value}`) is decided here, in
+ * memory, by `matchesFilter`. A span attribute clause (`{attribute, op, value}`, #123) is the
+ * clause a monitor filter takes (#115) and is decided in SQL by the one fragment monitors use
+ * (`traceSatisfiesFilterSql`), over every stored span of the trace, so an evaluator and a monitor
+ * never disagree on which traces carry `agent.version = v2`. Only a filter with an attribute
+ * clause pays for that query; `splitFilter` tells the two kinds apart.
  */
+
+/** The most clauses a monitor filter may hold, and the most values one `anyOf` clause may list. */
+export const MAX_MONITOR_FILTER_CLAUSES = 10;
+export const MAX_MONITOR_FILTER_VALUES = 50;
+
+/** A span attribute key as OpenTelemetry names them: `agent.version`, `gen_ai.request.model`. */
+const attributeKey = z
+  .string()
+  .regex(/^[A-Za-z0-9_.:-]{1,128}$/, "attribute must be 1 to 128 characters of [A-Za-z0-9_.:-]");
+const attributeValue = z.string().max(1024);
+
+/**
+ * One span attribute clause, of a monitor filter or of an evaluator filter. A trace satisfies it
+ * when some span of the trace, in the same workspace, carries the attribute with the value (`eq`)
+ * or with one of the values (`anyOf`). Values are compared as text, as `attributes ->> key` reads
+ * them.
+ */
+export const monitorFilterClauseSchema = z.discriminatedUnion("op", [
+  z.object({ attribute: attributeKey, op: z.literal("eq"), value: attributeValue }).strict(),
+  z
+    .object({
+      attribute: attributeKey,
+      op: z.literal("anyOf"),
+      value: z.array(attributeValue).min(1).max(MAX_MONITOR_FILTER_VALUES),
+    })
+    .strict(),
+]);
+
+export type MonitorFilterClause = z.infer<typeof monitorFilterClauseSchema>;
 
 /** Columns a filter may reference. Shared with the write-time validator (EC-7). */
 export const KNOWN_FILTER_COLUMNS = [
@@ -39,6 +78,39 @@ export interface FilterClause {
   column: FilterColumn;
   op: FilterOperator;
   value: string | string[];
+}
+
+/** One clause of an evaluator filter: a column clause or a span attribute clause. */
+export type TraceFilterClause = FilterClause | MonitorFilterClause;
+
+/**
+ * What a run asks of the store for the span attribute clauses of a filter. The clauses are
+ * decided in SQL, so the engine cannot decide them over the spans it holds.
+ */
+export interface TraceAttributeSelection {
+  /** Of `traceIds`, in their order, those whose spans satisfy every clause. */
+  tracesSatisfying(workspaceId: string, clauses: readonly MonitorFilterClause[], traceIds: readonly string[]): Promise<string[]>;
+  /** The most recently updated traces whose spans satisfy every clause, at most `limit`, newest first. */
+  newestTracesSatisfying(workspaceId: string, clauses: readonly MonitorFilterClause[], limit: number): Promise<string[]>;
+}
+
+/** True for a span attribute clause, which names an `attribute` instead of a `column`. */
+function isAttributeClause(clause: unknown): boolean {
+  return typeof clause === "object" && clause !== null && "attribute" in clause;
+}
+
+/**
+ * A stored filter split into the clauses `matchesFilter` decides and the span attribute clauses
+ * the SQL fragment decides. The filter was checked by `validateFilter` when it was written.
+ */
+export function splitFilter(filter: readonly unknown[]): { columns: FilterClause[]; attributes: MonitorFilterClause[] } {
+  const columns: FilterClause[] = [];
+  const attributes: MonitorFilterClause[] = [];
+  for (const clause of filter) {
+    if (isAttributeClause(clause)) attributes.push(clause as MonitorFilterClause);
+    else columns.push(clause as FilterClause);
+  }
+  return { columns, attributes };
 }
 
 /**
@@ -109,6 +181,9 @@ function spanSatisfies(span: Span, clause: FilterClause): boolean {
  * The asymmetry is load-bearing. Evaluating a negative clause as "some span
  * does not contain X" would make it trivially true on any multi-span trace —
  * the opposite of what the operator asked for.
+ *
+ * It takes the column clauses of a filter only (`splitFilter`): a span attribute clause has no
+ * column and is decided in SQL.
  */
 export function matchesFilter(
   spans: readonly Span[],
@@ -139,6 +214,35 @@ const KNOWN_OPERATORS: readonly FilterOperator[] = [
 ];
 
 /**
+ * A column clause as the API document describes it. `validateFilter` holds the finer rules (the
+ * value a set operator needs), and runs before the body is parsed. Keys beyond the three are kept
+ * as stored before, so the schema only names the shape.
+ */
+const columnFilterClauseSchema = z
+  .object({
+    column: z.enum(KNOWN_FILTER_COLUMNS),
+    op: z.enum(KNOWN_OPERATORS as [FilterOperator, ...FilterOperator[]]),
+    value: z.union([z.string(), z.array(z.string())]),
+  })
+  .passthrough();
+
+/** One clause of an evaluator filter, for the request body schema and the API document. */
+export const traceFilterClauseSchema = z
+  .union([monitorFilterClauseSchema, columnFilterClauseSchema])
+  .describe(
+    "A span attribute clause holds when some span of the trace carries `attribute` with `value` (eq) or with one of the values (anyOf); at most 10 per filter. A column clause tests a span column.",
+  );
+
+/** The first problem zod found in a span attribute clause, as one line. */
+function attributeClauseProblem(raw: unknown): string | null {
+  const parsed = monitorFilterClauseSchema.safeParse(raw);
+  if (parsed.success) return null;
+  const issue = parsed.error.issues[0];
+  const at = issue !== undefined && issue.path.length > 0 ? `${issue.path.join(".")}: ` : "";
+  return `${at}${issue?.message ?? "invalid span attribute clause"}`;
+}
+
+/**
  * Write-time validation (M134 T2.3 / EC-7). Returns a human-readable reason, or
  * `null` when the filter is storable.
  *
@@ -156,9 +260,18 @@ export function validateFilter(filter: unknown): string | null {
   if (filter === undefined || filter === null) return null;
   if (!Array.isArray(filter)) return "filter must be an array of clauses";
 
+  let attributeClauses = 0;
   for (const [i, raw] of filter.entries()) {
     if (typeof raw !== "object" || raw === null) {
       return `filter[${i}] must be an object`;
+    }
+    // A span attribute clause takes the monitor filter's schema whole (#123): the same key rule,
+    // `eq` and `anyOf` only, and no other key, so a clause naming a column as well is refused.
+    if (isAttributeClause(raw)) {
+      attributeClauses += 1;
+      const problem = attributeClauseProblem(raw);
+      if (problem !== null) return `filter[${i}]: ${problem}`;
+      continue;
     }
     const { column, op, value } = raw as Record<string, unknown>;
 
@@ -177,6 +290,10 @@ export function validateFilter(filter: unknown): string | null {
     if (!wantsArray && typeof value !== "string") {
       return `filter[${i}]: operator "${op}" requires value to be a string`;
     }
+  }
+  // Each span attribute clause is a query on the stored spans: bounded as a monitor filter is.
+  if (attributeClauses > MAX_MONITOR_FILTER_CLAUSES) {
+    return `filter holds ${attributeClauses} span attribute clauses; at most ${MAX_MONITOR_FILTER_CLAUSES} are allowed`;
   }
   return null;
 }

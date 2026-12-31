@@ -21,6 +21,7 @@ import { resolveJudge, type EvaluatorJudges } from "./judge-endpoint.js";
 import { DEFAULT_METRIC_THRESHOLD, evaluateMetric, metricDefinition, readsReference, type MetricOutcome } from "./metric-catalog.js";
 import { metricInputs } from "./metric-inputs.js";
 import { promptHash } from "./prompt-hash.js";
+import { matchesFilter, splitFilter, type TraceAttributeSelection } from "./trace-filter.js";
 import { DEFAULT_WORKSPACE_ID } from "../principal.js";
 import type { Span } from "../observability/span.js";
 import type { SpanRepository, TraceTreeNode } from "../observability/span-repository.js";
@@ -45,8 +46,22 @@ export interface EngineDeps {
    * configured, and such an evaluator fails closed per span with the reason.
    */
   decisions?: EvaluatorDecisions;
+  /**
+   * Where a run asks which traces satisfy the span attribute clauses of an evaluator's filter
+   * (#123). Absent: a run over an evaluator with such a clause fails, rather than judging traces
+   * the filter does not select.
+   */
+  traceSelection?: TraceAttributeSelection;
   /** Per-backfill trace cap (D7). */
   backfillMax: number;
+}
+
+/** Raised when a run needs the span attribute selection and the engine was built without one. */
+export class TraceSelectionUnavailableError extends Error {
+  constructor(evaluator: string) {
+    super(`evaluator "${evaluator}" filters on a span attribute, and this server has no trace selection wired`);
+    this.name = "TraceSelectionUnavailableError";
+  }
 }
 
 /**
@@ -171,17 +186,28 @@ export async function runEvaluator(
   };
   if (!ev.enabled) return result;
 
+  // The evaluator's filter decides which traces it judges, on a run as on ingest (#123). Its span
+  // attribute clauses are asked of the store; its column clauses are decided over each trace's
+  // spans below.
+  const { columns, attributes } = splitFilter(((ev as { filter?: unknown[] }).filter ?? []) as unknown[]);
+  const selection = attributes.length > 0 ? deps.traceSelection : undefined;
+  if (attributes.length > 0 && selection === undefined) throw new TraceSelectionUnavailableError(ev.name);
+
   // Resolve the trace id set (bounded by the cap, D7).
   const cap = Math.min(opts.limit ?? deps.backfillMax, deps.backfillMax);
   let traceIds: string[];
   if (opts.traceIds) {
     traceIds = opts.traceIds.slice(0, cap);
     result.truncated = opts.traceIds.length > cap;
+    if (selection !== undefined) traceIds = await selection.tracesSatisfying(workspaceId, attributes, traceIds);
   } else {
     // Fetch cap+1 so "exactly cap traces" is NOT a false-positive truncation (EC-10):
-    // truncated iff strictly MORE than cap exist; then process only the first cap.
-    const list = await deps.spanRepo.listTraces({ limit: cap + 1 }, workspaceId);
-    const all = list.traces.map((t) => t.traceId);
+    // truncated iff strictly MORE than cap exist; then process only the first cap. With span
+    // attribute clauses the store lists only the traces they select, so the cap counts those.
+    const all =
+      selection !== undefined
+        ? await selection.newestTracesSatisfying(workspaceId, attributes, cap + 1)
+        : (await deps.spanRepo.listTraces({ limit: cap + 1 }, workspaceId)).traces.map((t) => t.traceId);
     result.truncated = all.length > cap;
     traceIds = all.slice(0, cap);
   }
@@ -193,6 +219,7 @@ export async function runEvaluator(
     if (tree == null) continue;
     const flat: FlatSpan[] = [];
     flatten(tree, flat);
+    if (columns.length > 0 && !matchesFilter(flat.map((f) => f.span), columns)) continue;
     // Target selector (D3): empty target → the root span only; else span-query filter.
     const selected =
       ev.target.trim() === ""

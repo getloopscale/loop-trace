@@ -268,6 +268,7 @@ export {
 } from "./domain/evaluation/eval-job-claim.js";
 export {
   matchesFilter,
+  splitFilter,
   validateFilter,
   isKnownFilterColumn,
   KNOWN_FILTER_COLUMNS,
@@ -275,6 +276,8 @@ export {
   type FilterClause,
   type FilterColumn,
   type FilterOperator,
+  type TraceAttributeSelection,
+  type TraceFilterClause,
 } from "./domain/evaluation/trace-filter.js";
 // M133 — async evaluator-run jobs (registry + background orchestrator + view mapper).
 export {

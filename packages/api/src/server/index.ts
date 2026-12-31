@@ -34,6 +34,7 @@ import {
   evaluationRepoFromPool,
   createPool,
   spanRepoFromPool,
+  traceAttributeSelectionFromPool,
   tenantScopedPool,
   ensureSpanPartitions,
   assertRetentionSeesEveryWorkspace,
@@ -179,6 +180,8 @@ export async function bootstrap(
     ...(decisionsServer !== null ? { decisions: new EvaluatorDecisions({ baseUrl: decisionsServer.baseUrl, keyPolicy: judgeKeyPolicy }) } : {}),
     // #77: a metric evaluator reads its reference from the dataset items of the workspace.
     references: evaluatorRepo,
+    // #123: the span attribute clauses of an evaluator filter, asked of the same pool.
+    traceSelection: traceAttributeSelectionFromPool(pool),
     backfillMax: parseBackfillMax(process.env),
   };
   const copilotLimiter = new RateLimiter(parseCopilotRpm(process.env));
